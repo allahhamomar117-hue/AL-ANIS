@@ -175,12 +175,14 @@ CREATE TABLE IF NOT EXISTS point_transactions (
   reason       TEXT,
   kind         TEXT        NOT NULL DEFAULT 'manual'
                            CHECK (kind IN ('manual', 'attendance', 'recitation',
-                                           'adjustment', 'awqaf', 'assignment')),
+                                           'adjustment', 'awqaf', 'assignment', 'fajr')),
   reference_id INTEGER,
   created_by   INTEGER     REFERENCES users (id) ON DELETE SET NULL,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_points_student ON point_transactions (student_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_points_fajr_reference
+  ON point_transactions (kind, reference_id) WHERE kind = 'fajr';
 
 -- سجلّات شهادات وسبر الأوقاف
 CREATE TABLE IF NOT EXISTS awqaf_records (

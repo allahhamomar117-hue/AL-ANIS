@@ -166,7 +166,7 @@ function PodiumStudent({
 }) {
   return (
     <article
-      className={`relative flex min-w-0 flex-col items-center rounded-t-xl border border-b-0 px-2 pb-3 pt-4 text-center ${position === 1 ? "min-h-52 border-amber-200/40 bg-linear-to-b from-amber-300/15 to-amber-300/2 sm:min-h-60" : "min-h-44 border-white/10 bg-white/3 sm:min-h-52"}`}
+      className={`relative flex min-w-0 flex-col items-center overflow-hidden rounded-t-xl border border-b-0 px-2 pb-3 pt-4 text-center ${position === 1 ? "min-h-52 border-amber-200/40 bg-linear-to-b from-amber-300/15 to-amber-300/2 sm:min-h-60" : "min-h-44 border-white/10 bg-white/3 sm:min-h-52"}`}
     >
       {position === 1 && <CrownMark />}
       <span
@@ -185,15 +185,17 @@ function PodiumStudent({
       <p className="mt-0.5 w-full truncate text-xs text-white/55">
         {student.halaqa}
       </p>
-      <Metric student={student} tab={tab} t={t} />
-      {tab === "fajr" && student.totalFajr >= 3 && (
-        <RankBadge student={student} t={t} />
-      )}
-      {tab === "fajr" && student.prayedToday && (
-        <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-300/12 px-2 py-0.5 text-[9px] font-black text-emerald-200">
-          {t("fajr.prayedToday")}
-        </span>
-      )}
+      <div className="flex w-full min-w-0 flex-col items-center">
+        <Metric student={student} tab={tab} t={t} stacked />
+        {tab === "fajr" && student.totalFajr >= 3 && (
+          <RankBadge student={student} t={t} />
+        )}
+        {tab === "fajr" && student.prayedToday && (
+          <span className="mt-1 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-emerald-300/12 px-2 py-0.5 text-[10px] font-black text-emerald-100 sm:text-xs">
+            {t("fajr.prayedToday")}
+          </span>
+        )}
+      </div>
     </article>
   );
 }
@@ -219,7 +221,7 @@ function LeaderboardStudent({
   t: (key: string, options?: Record<string, unknown>) => string;
 }) {
   return (
-    <article className="flex min-h-17 items-center gap-3 py-2.5">
+    <article className="flex min-h-17 min-w-0 items-center gap-2 overflow-hidden py-2.5 sm:gap-3">
       <span className="w-9 shrink-0 text-center text-sm font-black tabular-nums text-white/55">
         #{student.rank}
       </span>
@@ -246,7 +248,7 @@ function LeaderboardStudent({
             : ""}
         </p>
       </div>
-      <div className="max-w-[42%] shrink-0 text-end sm:max-w-[38%]">
+      <div className="max-w-[42%] shrink-0 overflow-hidden text-end sm:max-w-[38%]">
         <Metric student={student} tab={tab} t={t} />
         {tab === "fajr" && student.rankTitle && (
           <RankBadge student={student} t={t} />
@@ -260,10 +262,12 @@ function Metric({
   student,
   tab,
   t,
+  stacked = false,
 }: {
   student: FajrLeaderboardRow;
   tab: BoardTab;
   t: (key: string, options?: Record<string, unknown>) => string;
+  stacked?: boolean;
 }) {
   const value =
     tab === "fajr"
@@ -275,18 +279,22 @@ function Metric({
           : student.attendance;
   const detail =
     tab === "fajr"
-      ? t("fajr.fajrCount", { count: student.totalFajr })
+      ? t("fajr.fajrLabel")
       : tab === "points"
         ? t("fajr.pointsValue")
         : tab === "recitation"
           ? t("fajr.assignments", { count: student.assignmentCount })
-          : t("fajr.attendanceRate", { rate: student.attendance });
+          : t("fajr.attendanceShort");
   return (
-    <p className="mt-1 flex min-w-0 items-center justify-end gap-1 text-base font-black tabular-nums text-amber-100 sm:text-lg">
-      <strong>
+    <p
+      className={`mt-1 flex min-w-0 max-w-full items-center gap-1 text-base font-black tabular-nums text-amber-100 sm:text-lg ${stacked ? "flex-col justify-center" : "justify-end"}`}
+    >
+      <strong className="shrink-0 text-xs sm:text-sm">
         {tab === "attendance" ? `${value}%` : numberFormat.format(value)}
       </strong>
-      <span className="max-w-28 truncate text-[10px] font-semibold text-white/60 sm:max-w-36 sm:text-xs">
+      <span
+        className={`inline-flex min-w-0 max-w-full items-center gap-1 truncate text-[10px] font-semibold text-white/65 sm:text-xs ${stacked ? "justify-center text-center" : "shrink-0"}`}
+      >
         {tab === "fajr" ? (
           <Flame className="inline size-4 text-orange-300" />
         ) : tab === "recitation" ? (

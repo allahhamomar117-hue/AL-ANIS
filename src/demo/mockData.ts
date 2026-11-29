@@ -52,6 +52,8 @@ export interface DemoFajrAttendance {
   recordedBy: number;
 }
 
+export const DEMO_FAJR_POINTS_PER_PRAYER = 20;
+
 const departments: Department[] = ["PRIMARY", "MIDDLE_HIGH", "INTENSIVE"];
 
 export const DEMO_HALAQAT: Halaqa[] = [
@@ -246,11 +248,31 @@ export const DEMO_TRIBE_LOGS: TribeLog[] = DEMO_STUDENTS.slice(0, 8).map((studen
 }));
 
 export function createInitialDemoData(): DemoData {
+  const students = structuredClone(DEMO_STUDENTS);
+  const fajrAttendance = structuredClone(DEMO_FAJR_ATTENDANCE);
+  const pointTransactions = structuredClone(DEMO_POINT_TRANSACTIONS);
+  let nextPointId = Math.max(0, ...pointTransactions.map((transaction) => transaction.id)) + 1;
+
+  for (const attendance of fajrAttendance) {
+    const student = students.find((item) => item.id === attendance.studentId);
+    if (!student) continue;
+    student.points += DEMO_FAJR_POINTS_PER_PRAYER;
+    pointTransactions.push({
+      id: nextPointId++,
+      studentId: attendance.studentId,
+      delta: DEMO_FAJR_POINTS_PER_PRAYER,
+      reason: `حضور صلاة الفجر ${attendance.date}`,
+      kind: "fajr",
+      referenceId: attendance.id,
+      createdAt: `${attendance.date}T04:30:00.000Z`,
+      createdBy: "الأستاذ أحمد",
+    });
+  }
   return {
-    students: structuredClone(DEMO_STUDENTS),
+    students,
     halaqat: structuredClone(DEMO_HALAQAT),
     attendanceSessions: structuredClone(DEMO_ATTENDANCE_SESSIONS),
-    pointTransactions: structuredClone(DEMO_POINT_TRANSACTIONS),
+    pointTransactions,
     assignments: structuredClone(DEMO_ASSIGNMENTS),
     recitations: structuredClone(DEMO_RECITATIONS),
     staff: structuredClone(DEMO_STAFF),
@@ -260,7 +282,7 @@ export function createInitialDemoData(): DemoData {
     tribeFlagSettings: structuredClone(DEMO_TRIBE_SETTINGS),
     tribeStudents: structuredClone(DEMO_TRIBE_STUDENTS),
     tribeLogs: structuredClone(DEMO_TRIBE_LOGS),
-    fajrAttendance: structuredClone(DEMO_FAJR_ATTENDANCE),
+    fajrAttendance,
     recentActivity: structuredClone(DEMO_RECENT_ACTIVITY),
   };
 }

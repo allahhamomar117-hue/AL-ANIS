@@ -21,7 +21,7 @@ export type Department = (typeof DEPARTMENTS)[number];
 export type AttendanceStatus = "present" | "absent" | "late" | "excused";
 export type RecitationType = "full" | "half" | "more" | "surah";
 export type Rating = "excellent" | "good" | "needs";
-export type PointKind = "manual" | "attendance" | "recitation" | "adjustment";
+export type PointKind = "manual" | "attendance" | "recitation" | "adjustment" | "awqaf" | "assignment" | "fajr";
 
 export interface AuthUser {
   id: number;

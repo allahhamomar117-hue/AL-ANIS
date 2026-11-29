@@ -174,12 +174,14 @@ CREATE TABLE IF NOT EXISTS point_transactions (
   reason        TEXT,
   kind          TEXT    NOT NULL DEFAULT 'manual'
                         CHECK (kind IN ('manual', 'attendance', 'recitation',
-                                        'adjustment', 'awqaf', 'assignment')),
+                                        'adjustment', 'awqaf', 'assignment', 'fajr')),
   reference_id  INTEGER,                          -- معرّف التلاوة أو الجلسة أو السبر أو الإنجاز
   created_by    INTEGER REFERENCES users (id) ON DELETE SET NULL,
   created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_points_student ON point_transactions (student_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_points_fajr_reference
+  ON point_transactions (kind, reference_id) WHERE kind = 'fajr';
 
 -- سجلّات شهادات وسبر الأوقاف: ترشيح الطالب لدورة سبر (شهر) ونتيجته فيها.
 -- سجلّ واحد لكل طالب في كل شهر — الترشيح المكرّر يُنتج حالتين متضاربتين.

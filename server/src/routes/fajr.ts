@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
-import { db, type SqlParam } from "../db/index.js";
+import { db, tx, type SqlParam } from "../db/index.js";
 import { asyncHandler, parse } from "../lib/http.js";
 import { idParam, isoDate, today } from "../lib/schemas.js";
 import { requireRole } from "../middleware/auth.js";
 import { applyScope, assertHalaqaAccess, assertStudentAccess } from "../services/scope.js";
+import { addPoints, FAJR_POINTS_PER_PRAYER, revertPointsFor } from "../services/points.js";
 
 export const fajrRouter = Router();
 export const fajrLeaderboardRouter = Router();
@@ -116,17 +117,44 @@ fajrRouter.post(
     await assertStudentAccess(req.user!, body.studentId);
 
     if (body.prayed) {
-      await db().run(
-        `INSERT INTO fajr_attendance (student_id, date, recorded_by)
-         VALUES (?, ?, ?)
-         ON CONFLICT (student_id, date) DO NOTHING`,
-        [body.studentId, body.date, req.user!.id],
-      );
+      await tx(async () => {
+        await db().run(
+          `INSERT INTO fajr_attendance (student_id, date, recorded_by)
+           VALUES (?, ?, ?)
+           ON CONFLICT (student_id, date) DO NOTHING`,
+          [body.studentId, body.date, req.user!.id],
+        );
+        const attendance = await db().get<{ id: number }>(
+          "SELECT id FROM fajr_attendance WHERE student_id = ? AND date = ?",
+          [body.studentId, body.date],
+        );
+        if (!attendance) throw new Error("تعذّر تثبيت حضور الفجر");
+
+        const bonus = await db().get<{ id: number }>(
+          "SELECT id FROM point_transactions WHERE kind = 'fajr' AND reference_id = ?",
+          [attendance.id],
+        );
+        if (!bonus) {
+          await addPoints({
+            studentId: body.studentId,
+            delta: FAJR_POINTS_PER_PRAYER,
+            reason: `حضور صلاة الفجر ${body.date}`,
+            kind: "fajr",
+            referenceId: attendance.id,
+            createdBy: req.user!.id,
+          });
+        }
+      });
     } else {
-      await db().run(
-        "DELETE FROM fajr_attendance WHERE student_id = ? AND date = ?",
-        [body.studentId, body.date],
-      );
+      await tx(async () => {
+        const attendance = await db().get<{ id: number }>(
+          "SELECT id FROM fajr_attendance WHERE student_id = ? AND date = ?",
+          [body.studentId, body.date],
+        );
+        if (!attendance) return;
+        await revertPointsFor("fajr", attendance.id);
+        await db().run("DELETE FROM fajr_attendance WHERE id = ?", [attendance.id]);
+      });
     }
 
     res.json({ data: { studentId: body.studentId, date: body.date, prayed: body.prayed } });

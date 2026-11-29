@@ -11,6 +11,7 @@ import { getDemoSnapshot, getDemoUser, isDemoMode, updateDemoData } from "./demo
 import {
   createDemoFajrLeaderboard,
   createDemoLeaderboard,
+  DEMO_FAJR_POINTS_PER_PRAYER,
   type DemoData,
 } from "./mockData";
 
@@ -150,10 +151,36 @@ export async function handleDemoApiRequest(
     const studentId = numberOf(bodyRecord.studentId);
     const date = stringOf(bodyRecord.date, localToday());
     const prayed = bodyRecord.prayed === true;
+    const existing = getDemoSnapshot().data.fajrAttendance.find(
+      (entry) => entry.studentId === studentId && entry.date === date,
+    );
     updateDemoData((data) => {
-      data.fajrAttendance = data.fajrAttendance.filter((entry) => !(entry.studentId === studentId && entry.date === date));
-      if (prayed && findStudent(data, studentId)) {
-        data.fajrAttendance.push({ id: nextId(data.fajrAttendance.map((entry) => entry.id)), studentId, date, recordedBy: getDemoUser()?.id ?? 1 });
+      if (prayed && !existing) {
+        const attendanceId = nextId(data.fajrAttendance.map((entry) => entry.id));
+        const student = findStudent(data, studentId);
+        if (!student) return;
+        data.fajrAttendance.push({ id: attendanceId, studentId, date, recordedBy: getDemoUser()?.id ?? 1 });
+        student.points += DEMO_FAJR_POINTS_PER_PRAYER;
+        data.pointTransactions.unshift({
+          id: nextId(data.pointTransactions.map((transaction) => transaction.id)),
+          studentId,
+          delta: DEMO_FAJR_POINTS_PER_PRAYER,
+          reason: `حضور صلاة الفجر ${date}`,
+          kind: "fajr",
+          referenceId: attendanceId,
+          createdAt: new Date().toISOString(),
+          createdBy: getDemoUser()?.name ?? "زائر",
+        });
+      } else if (!prayed && existing) {
+        const student = findStudent(data, studentId);
+        const bonus = data.pointTransactions.find(
+          (transaction) => transaction.kind === "fajr" && transaction.referenceId === existing.id,
+        );
+        if (student && bonus) student.points -= bonus.delta;
+        data.pointTransactions = data.pointTransactions.filter(
+          (transaction) => transaction.kind !== "fajr" || transaction.referenceId !== existing.id,
+        );
+        data.fajrAttendance = data.fajrAttendance.filter((entry) => entry.id !== existing.id);
       }
     });
     return { data: { studentId, date, prayed } };

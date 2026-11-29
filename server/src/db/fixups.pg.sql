@@ -301,6 +301,47 @@ BEGIN
   END IF;
 END $$;
 
+-- @fixup نقاط رجال الفجر
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'point_transactions_kind_check'
+      AND pg_get_constraintdef(oid) NOT LIKE '%fajr%'
+  ) THEN
+    ALTER TABLE point_transactions DROP CONSTRAINT point_transactions_kind_check;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'point_transactions_kind_check'
+  ) THEN
+    ALTER TABLE point_transactions
+      ADD CONSTRAINT point_transactions_kind_check
+      CHECK (kind IN ('manual', 'attendance', 'recitation', 'adjustment',
+                      'awqaf', 'assignment', 'fajr'));
+  END IF;
+END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_points_fajr_reference
+  ON point_transactions (kind, reference_id) WHERE kind = 'fajr';
+
+WITH inserted AS (
+  INSERT INTO point_transactions
+    (student_id, delta, reason, kind, reference_id, created_by, created_at)
+  SELECT f.student_id, 20, 'مكافأة صلاة الفجر', 'fajr', f.id, f.recorded_by, f.created_at
+  FROM fajr_attendance f
+  ON CONFLICT (kind, reference_id) WHERE kind = 'fajr' DO NOTHING
+  RETURNING student_id, delta
+), totals AS (
+  SELECT student_id, SUM(delta) AS delta
+  FROM inserted
+  GROUP BY student_id
+)
+UPDATE students s
+SET points = s.points + totals.delta
+FROM totals
+WHERE totals.student_id = s.id;
+
 -- @fixup المقرَّرات: الجدولان
 -- ── المقرَّرات (الواجبات): assignments و student_assignments ──────────
 --

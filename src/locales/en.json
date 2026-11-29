@@ -460,7 +460,8 @@
     "noStudents": "No students match this filter.",
     "boardTitle": "Fajr Men",
     "totalPrayers": "Total recorded Fajr prayers",
-    "fajrCount": "{{count}} Fajr prayers",
+    "fajrLabel": "Fajr",
+    "attendanceShort": "Attendance",
     "pointsValue": "points",
     "streak": "🔥 {{count}} days",
     "prayedToday": "Prayed today ✨",
@@ -486,7 +487,6 @@
     "tvPoints": "Points board",
     "tvFajr": "Fajr Men 🕌",
     "tvTop": "Fajr champions",
-    "attendanceRate": "{{rate}}% attendance",
     "recitationPages": "{{count}} recited pages",
     "assignments": "{{count}} assignments"
   },

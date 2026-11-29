@@ -463,7 +463,8 @@
     "noStudents": "لا يوجد طلاب مطابقون لهذه التصفية.",
     "boardTitle": "رجال الفجر",
     "totalPrayers": "إجمالي صلوات الفجر المسجلة",
-    "fajrCount": "{{count}} صلاة فجر",
+    "fajrLabel": "فجر",
+    "attendanceShort": "حضور",
     "pointsValue": "نقطة",
     "streak": "🔥 {{count}} يوم",
     "prayedToday": "صلى اليوم ✨",
@@ -489,7 +490,6 @@
     "tvPoints": "لوحة النقاط",
     "tvFajr": "رجال الفجر 🕌",
     "tvTop": "أبطال الفجر",
-    "attendanceRate": "نسبة الحضور {{rate}}%",
     "recitationPages": "{{count}} صفحة تسميع",
     "assignments": "{{count}} مقرر منجز"
   },

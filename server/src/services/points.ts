@@ -20,6 +20,8 @@ export type PointKind =
    */
   | "assignment";
 
+export const FAJR_POINTS_PER_PRAYER = 20;
+
 export interface PointEntry {
   studentId: number;
   delta: number;

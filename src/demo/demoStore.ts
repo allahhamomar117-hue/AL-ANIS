@@ -7,7 +7,7 @@ import {
 } from "./mockData";
 
 const STORAGE_KEY = "anis.demo";
-const DATA_VERSION = 4;
+const DATA_VERSION = 6;
 
 export interface DemoSnapshot {
   dataVersion: number;
