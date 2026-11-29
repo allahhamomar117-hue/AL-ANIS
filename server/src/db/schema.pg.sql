@@ -10,15 +10,28 @@
 -- =====================================================================
 
 -- المستخدمون: المدير والمشرفون والمدرّسون
+CREATE TABLE IF NOT EXISTS mosques (
+  id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name       TEXT        NOT NULL,
+  slug       TEXT        NOT NULL UNIQUE,
+  logo_url   TEXT,
+  is_active  BOOLEAN     NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO mosques (id, name, slug, is_active)
+OVERRIDING SYSTEM VALUE VALUES (1, 'الأنيس', 'al-anis', TRUE)
+ON CONFLICT (id) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mosque_id     INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   name          TEXT        NOT NULL,
   username      TEXT,
   password_hash TEXT,
   phone_number  TEXT,
   country_code  TEXT        NOT NULL DEFAULT '963',
   role          TEXT        NOT NULL DEFAULT 'TEACHER'
-                            CHECK (role IN ('ADMIN', 'SUPERVISOR', 'TEACHER', 'VIEWER')),
+                            CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'TEACHER', 'VIEWER')),
   -- نطاق الإداري في جدول user_departments أدناه، لا في عمود هنا.
   fcm_token     TEXT,
   is_active     BOOLEAN     NOT NULL DEFAULT TRUE,
@@ -31,6 +44,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (username);
 -- القائمة الفارغة = المعهد كلّه (المدير العام)، وليست «بلا صلاحية».
 CREATE TABLE IF NOT EXISTS user_departments (
   user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  mosque_id  INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   department TEXT    NOT NULL
                      CHECK (department IN ('PRIMARY', 'MIDDLE_HIGH', 'INTENSIVE')),
   PRIMARY KEY (user_id, department)
@@ -53,6 +67,7 @@ CREATE INDEX IF NOT EXISTS idx_otp_phone ON otp_codes (country_code, phone_numbe
 -- الحلقات
 CREATE TABLE IF NOT EXISTS halaqat (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mosque_id     INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   name          TEXT        NOT NULL UNIQUE,
   teacher_id    INTEGER     REFERENCES users (id) ON DELETE SET NULL,
   schedule_time TEXT,
@@ -82,6 +97,7 @@ CREATE INDEX IF NOT EXISTS idx_halaqat_teacher ON halaqat (teacher_id);
 -- إسناد المدرّسين إلى الحلقات
 CREATE TABLE IF NOT EXISTS teacher_halaqat (
   user_id    INTEGER     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  mosque_id  INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   halaqa_id  INTEGER     NOT NULL REFERENCES halaqat (id) ON DELETE CASCADE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, halaqa_id)
@@ -91,6 +107,7 @@ CREATE INDEX IF NOT EXISTS idx_teacher_halaqat_user ON teacher_halaqat (user_id)
 -- الطلاب
 CREATE TABLE IF NOT EXISTS students (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mosque_id     INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   code          TEXT        NOT NULL UNIQUE,
   name          TEXT        NOT NULL,
   -- إلزامية: جدول students بلا عمود قسم، فانتماء الطالب إلى قسمٍ يمرّ
@@ -113,6 +130,7 @@ CREATE INDEX IF NOT EXISTS idx_students_halaqa ON students (halaqa_id);
 -- جلسة حضور واحدة لكل حلقة في اليوم
 CREATE TABLE IF NOT EXISTS attendance_sessions (
   id             INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mosque_id      INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   halaqa_id      INTEGER     NOT NULL REFERENCES halaqat (id) ON DELETE CASCADE,
   date           DATE        NOT NULL,
   teacher_status TEXT        NOT NULL DEFAULT 'present'
@@ -128,6 +146,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_date ON attendance_sessions (date);
 -- حضور الطلاب داخل الجلسة
 CREATE TABLE IF NOT EXISTS attendance_entries (
   id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mosque_id  INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   session_id INTEGER NOT NULL REFERENCES attendance_sessions (id) ON DELETE CASCADE,
   student_id INTEGER NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   status     TEXT    NOT NULL CHECK (status IN ('present', 'absent', 'late', 'excused')),
@@ -138,6 +157,7 @@ CREATE INDEX IF NOT EXISTS idx_entries_student ON attendance_entries (student_id
 -- Fajr prayer attendance: one record per student and date.
 CREATE TABLE IF NOT EXISTS fajr_attendance (
   id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mosque_id   INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   student_id  INTEGER     NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   date        DATE        NOT NULL,
   recorded_by INTEGER     REFERENCES users (id) ON DELETE SET NULL,
@@ -149,6 +169,7 @@ CREATE INDEX IF NOT EXISTS idx_fajr_date_student ON fajr_attendance (date, stude
 -- التلاوة والتسميع
 CREATE TABLE IF NOT EXISTS recitations (
   id             INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mosque_id      INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   student_id     INTEGER     NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   halaqa_id      INTEGER     REFERENCES halaqat (id) ON DELETE SET NULL,
   type           TEXT        NOT NULL CHECK (type IN ('full', 'half', 'more', 'surah')),
@@ -170,6 +191,7 @@ CREATE INDEX IF NOT EXISTS idx_recitations_surah ON recitations (surah_number);
 -- سجل النقاط
 CREATE TABLE IF NOT EXISTS point_transactions (
   id           INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mosque_id    INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   student_id   INTEGER     NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   delta        INTEGER     NOT NULL,
   reason       TEXT,
@@ -187,6 +209,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_points_fajr_reference
 -- سجلّات شهادات وسبر الأوقاف
 CREATE TABLE IF NOT EXISTS awqaf_records (
   id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mosque_id  INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   student_id INTEGER     NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   exam_month TEXT        NOT NULL,               -- شهر السبر بصيغة YYYY-MM
   status     TEXT        NOT NULL DEFAULT 'nominated'
@@ -217,6 +240,7 @@ CREATE INDEX IF NOT EXISTS idx_awqaf_student ON awqaf_records (student_id);
 -- الجدول، فالأعمدة موجودة قطعاً.
 CREATE TABLE IF NOT EXISTS assignments (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mosque_id     INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   halaqa_id     INTEGER     NOT NULL REFERENCES halaqat (id) ON DELETE CASCADE,
   title         TEXT        NOT NULL,             -- عنوان المقرَّر كما يكتبه الأستاذ
   date          DATE        NOT NULL,
@@ -234,6 +258,7 @@ CREATE INDEX IF NOT EXISTS idx_assignments_halaqa ON assignments (halaqa_id, dat
 -- واحد revertPointsFor('assignment', id) بلا فلترة يدوية على student_id.
 CREATE TABLE IF NOT EXISTS student_assignments (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  mosque_id     INTEGER     NOT NULL DEFAULT 1 REFERENCES mosques (id),
   assignment_id INTEGER     NOT NULL REFERENCES assignments (id) ON DELETE CASCADE,
   student_id    INTEGER     NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   completed_at  TIMESTAMPTZ NOT NULL DEFAULT now(),

@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Award, BookOpen, Check, Flame, Medal, Trophy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
-import { fajrApi, type FajrLeaderboardRow } from "../../lib/api";
+import { ApiError, fajrApi, type FajrLeaderboardRow } from "../../lib/api";
 import { qk } from "../../lib/api/queryKeys";
+import logo from "../../assets/logo.png";
 import Avatar from "../../shared/Avatar";
 import { ErrorState, LoadingState } from "../../shared/QueryState";
 
@@ -14,16 +15,30 @@ const numberFormat = new Intl.NumberFormat();
 
 export default function StudentBoard() {
   const { t } = useTranslation();
-  const { lang = "ar" } = useParams();
+  const { lang = "ar", slug } = useParams();
   const [tab, setTab] = useState<BoardTab>("points");
   const [fajrSort, setFajrSort] = useState<FajrSort>("prayers");
   const leaderboard = useQuery({
-    queryKey: qk.fajr.leaderboard(),
-    queryFn: () => fajrApi.leaderboard(),
+    queryKey: [...qk.fajr.leaderboard(), slug],
+    queryFn: () => fajrApi.leaderboard(undefined, { slug }),
+    enabled: Boolean(slug),
     refetchInterval: 30_000,
   });
 
+  if (!slug) return <PublicUnavailable lang={lang} />;
   if (leaderboard.isPending) return <LoadingState label={t("state.loading")} />;
+  if (
+    leaderboard.isError &&
+    leaderboard.error instanceof ApiError &&
+    leaderboard.error.status === 404
+  ) {
+    return (
+      <PublicUnavailable
+        lang={lang}
+        onRetry={() => void leaderboard.refetch()}
+      />
+    );
+  }
   if (leaderboard.isError) {
     return (
       <ErrorState
@@ -34,6 +49,7 @@ export default function StudentBoard() {
   }
 
   const source = leaderboard.data.data;
+  const mosque = leaderboard.data.mosque;
   const students = [...source]
     .sort((first, second) => {
       if (tab === "fajr") {
@@ -62,6 +78,21 @@ export default function StudentBoard() {
     >
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_50%_-20%,rgba(245,158,11,0.2),transparent_55%),linear-gradient(180deg,#0b1715_0%,#07100f_50%,#101317_100%)]" />
       <div className="relative mx-auto max-w-6xl px-4 pb-14 pt-5 sm:px-7 sm:pt-8">
+        <header className="mb-6 flex items-center justify-center gap-3 border-b border-white/10 pb-5 sm:mb-8">
+          <img
+            src={mosque.logoUrl || logo}
+            alt=""
+            className="size-12 shrink-0 rounded-full bg-white/10 object-contain p-1 sm:size-14"
+          />
+          <div className="min-w-0 text-center">
+            <h1 className="wrap-break-word text-xl font-black sm:text-2xl">
+              {mosque.name}
+            </h1>
+            <p className="mt-0.5 text-xs font-semibold text-white/55 sm:text-sm">
+              {t("fajr.navTitle")}
+            </p>
+          </div>
+        </header>
         <nav
           className="mb-7 grid grid-cols-2 gap-2 sm:mb-9 sm:grid-cols-4"
           aria-label={t("fajr.tabs.points")}
@@ -149,6 +180,37 @@ export default function StudentBoard() {
           </>
         )}
       </div>
+    </main>
+  );
+}
+
+function PublicUnavailable({
+  lang,
+  onRetry,
+}: {
+  lang: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <main
+      dir={lang === "ar" ? "rtl" : "ltr"}
+      className="grid min-h-dvh place-items-center bg-[#07100f] px-5 text-white"
+    >
+      <section className="max-w-md text-center" role="alert">
+        <h1 className="text-xl font-black">الجامع غير متاح</h1>
+        <p className="mt-2 text-sm leading-6 text-white/65">
+          الرابط غير صحيح أو أن هذا الجامع غير مفعّل حالياً.
+        </p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-5 min-h-11 rounded-lg border border-white/15 px-4 text-sm font-bold hover:bg-white/10"
+          >
+            إعادة المحاولة
+          </button>
+        )}
+      </section>
     </main>
   );
 }

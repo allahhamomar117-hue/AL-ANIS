@@ -11,7 +11,7 @@
  */
 import { closeDb, db, initDb } from "./index.js";
 
-const ROLES = ["ADMIN", "SUPERVISOR", "TEACHER", "VIEWER"] as const;
+const ROLES = ["SUPER_ADMIN", "ADMIN", "SUPERVISOR", "TEACHER", "VIEWER"] as const;
 type Role = (typeof ROLES)[number];
 
 interface UserRow {
@@ -81,7 +81,7 @@ async function main(): Promise<void> {
   if (!identifier) {
     await listUsers();
   } else if (!ROLES.includes(roleArg as Role)) {
-    console.error("الدور يجب أن يكون ADMIN أو SUPERVISOR أو TEACHER أو VIEWER.");
+    console.error("الدور يجب أن يكون SUPER_ADMIN أو ADMIN أو SUPERVISOR أو TEACHER أو VIEWER.");
     console.error('مثال:  npm run user:role -- "عمار شهوري" ADMIN');
     process.exit(1);
   } else {

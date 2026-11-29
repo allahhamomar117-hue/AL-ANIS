@@ -1,7 +1,20 @@
 /** أنواع البيانات القادمة من API الأنيس. */
 
 /** VIEWER: حساب شاشة العرض — لوحة الصدارة وحدها، للقراءة فقط. */
-export type Role = "ADMIN" | "SUPERVISOR" | "TEACHER" | "VIEWER";
+export type Role = "SUPER_ADMIN" | "ADMIN" | "SUPERVISOR" | "TEACHER" | "VIEWER";
+
+export interface PublicMosque {
+  id: number;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  isActive: boolean;
+}
+
+export interface MosqueSummary extends PublicMosque {
+  studentCount: number;
+  userCount: number;
+}
 
 /**
  * أقسام المعهد — مفاتيح ثابتة، الترجمة في locales تحت departments.
@@ -10,8 +23,10 @@ export type Role = "ADMIN" | "SUPERVISOR" | "TEACHER" | "VIEWER";
  * يحدّد من يرى ماذا — والمكثفة لا مقابل لها في المراحل.
  *
  * دلالة `null` تختلف بين الحقلين:
- *   AuthUser.departments / StaffUser.departments (فارغة) ⇒ مدير عام.
- *   Halaqa.department (null)                              ⇒ حلقة بلا قسم بعد.
+ *   AuthUser.departments / StaffUser.departments (فارغة) ⇒ كل أقسام الجامع؛
+ *     SUPER_ADMIN وحده يعبر إلى جوامع أخرى.
+ *   Halaqa.department (null)                              ⇒ حلقة بلا قسم بعد،
+ *     يراها مدير الجامع أو SUPER_ADMIN.
  *
  * ولا تلتبس الحالتان: أقسام الحساب قائمةٌ فارغُها أوسعُ نطاق، وقسم
  * الحلقة قيمةٌ مفردة فراغُها أضيقُه (لا يراها إلا المدير العام).
@@ -31,6 +46,14 @@ export interface AuthUser {
   phone_number: string | null;
   country_code: string;
   role: Role;
+  mosqueId: number;
+  mosque: {
+    id: number;
+    name: string;
+    slug: string;
+    logoUrl: string | null;
+    isActive: boolean;
+  };
   /**
    * أقسام الإداري.
    *

@@ -23,6 +23,8 @@ import type {
   LeaderboardRow,
   Paged,
   PointTransaction,
+  PublicMosque,
+  MosqueSummary,
   Rating,
   Recitation,
   RecitationType,
@@ -74,6 +76,22 @@ export const authApi = {
   me: () => api.get<{ user: AuthUser }>("/auth/me"),
 
   logout: () => setToken(null),
+};
+
+export const mosquesApi = {
+  publicBySlug: (slug: string) =>
+    api.get<{ mosque: PublicMosque }>(`/mosques/public/${encodeURIComponent(slug)}`),
+  list: () => api.get<{ data: MosqueSummary[] }>("/mosques"),
+  create: (body: {
+    name: string;
+    slug: string;
+    logoUrl?: string | null;
+    adminName: string;
+    adminUsername: string;
+    adminPassword: string;
+  }) => api.post<{ data: PublicMosque }>("/mosques", body),
+  update: (id: number, body: Partial<Pick<PublicMosque, "name" | "slug" | "logoUrl" | "isActive">>) =>
+    api.patch<{ data: PublicMosque }>(`/mosques/${id}`, body),
 };
 
 /* ==================== الحلقات ==================== */
@@ -248,11 +266,12 @@ export const fajrApi = {
       { studentId, date, prayed },
     ),
 
-  leaderboard: (date?: string) =>
+  leaderboard: (date?: string, tenant?: { slug?: string; mosqueId?: number }) =>
     api.get<{
+      mosque: PublicMosque;
       data: FajrLeaderboardRow[];
       meta: { date: string; totalFajr: number };
-    }>("/fajr/leaderboard", { date }),
+    }>("/fajr/leaderboard", { date, ...tenant }),
 };
 
 /* ==================== المقرَّرات (الواجبات) ==================== */

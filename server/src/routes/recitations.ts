@@ -15,7 +15,7 @@ import {
 } from "../lib/schemas.js";
 import { addPoints, recitationPoints, revertPointsFor } from "../services/points.js";
 import { findDuplicateRecitation } from "../services/recitationDuplicate.js";
-import { applyScope, assertHalaqaAccess, assertStudentAccess } from "../services/scope.js";
+import { applyScope, assertHalaqaAccess, assertStudentAccess, mosqueIdFor } from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
 
 export const recitationsRouter = Router();
@@ -63,9 +63,9 @@ const SELECT_RECITATION = `
          COALESCE(u.name, '')    AS "recordedBy",
          r.created_at            AS "createdAt"
   FROM recitations r
-  JOIN students s ON s.id = r.student_id
-  LEFT JOIN halaqat h ON h.id = r.halaqa_id
-  LEFT JOIN users u ON u.id = r.recorded_by
+  JOIN students s ON s.id = r.student_id AND s.mosque_id = r.mosque_id
+  LEFT JOIN halaqat h ON h.id = r.halaqa_id AND h.mosque_id = r.mosque_id
+  LEFT JOIN users u ON u.id = r.recorded_by AND u.mosque_id = r.mosque_id
 `;
 
 /**
@@ -191,9 +191,10 @@ recitationsRouter.get(
   "/:id",
   asyncHandler(async (req, res) => {
     const id = parse(idParam, req.params.id);
-    const row = await db().get<{ studentId: number }>(`${SELECT_RECITATION} WHERE r.id = ?`, [
-      id,
-    ]);
+    const row = await db().get<{ studentId: number }>(
+      `${SELECT_RECITATION} WHERE r.id = ? AND r.mosque_id = ?`,
+      [id, mosqueIdFor(req.user!)]
+    );
     if (!row) throw ApiError.notFound("سجل التلاوة غير موجود");
     await assertStudentAccess(req.user!, row.studentId);
     res.json({ data: row });
@@ -207,8 +208,9 @@ recitationsRouter.post(
     const body = parse(recitationBody, req.body);
 
     const student = await db().get<{ id: number; halaqaId: number | null }>(
-      `SELECT id, halaqa_id AS "halaqaId" FROM students WHERE id = ? AND ${visibleStudent("")}`,
-      [body.studentId]
+      `SELECT id, halaqa_id AS "halaqaId" FROM students
+       WHERE id = ? AND mosque_id = ? AND ${visibleStudent("")}`,
+      [body.studentId, mosqueIdFor(req.user!)]
     );
     if (!student) throw ApiError.notFound("الطالب غير موجود");
 
@@ -257,10 +259,11 @@ recitationsRouter.post(
 
       const info = await db().run(
         `INSERT INTO recitations
-           (student_id, halaqa_id, type, page_number, to_page, verse, page_completed,
+           (mosque_id, student_id, halaqa_id, type, page_number, to_page, verse, page_completed,
             surah_number, rating, notes, recited_at, recorded_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
+          mosqueIdFor(req.user!),
           body.studentId,
           halaqaId,
           body.type,
@@ -298,7 +301,7 @@ recitationsRouter.post(
     });
 
     res.status(201).json({
-      data: await db().get(`${SELECT_RECITATION} WHERE r.id = ?`, [id]),
+      data: await db().get(`${SELECT_RECITATION} WHERE r.id = ? AND r.mosque_id = ?`, [recitationId, mosqueIdFor(req.user!)]),
     });
   })
 );
@@ -309,8 +312,8 @@ recitationsRouter.patch(
   asyncHandler(async (req, res) => {
     const id = parse(idParam, req.params.id);
     const current = await db().get<RecitationRow>(
-      "SELECT * FROM recitations WHERE id = ?",
-      [id]
+      "SELECT * FROM recitations WHERE id = ? AND mosque_id = ?",
+      [id, mosqueIdFor(req.user!)]
     );
     if (!current) throw ApiError.notFound("سجل التلاوة غير موجود");
     await assertStudentAccess(req.user!, current.student_id);
@@ -355,7 +358,7 @@ recitationsRouter.patch(
            type = ?, page_number = ?, to_page = ?, verse = ?,
            page_completed = ?, rating = ?, notes = ?,
            recited_at = ?
-         WHERE id = ?`,
+         WHERE id = ? AND mosque_id = ?`,
         [
           nextType,
           nextPage,
@@ -369,13 +372,14 @@ recitationsRouter.patch(
           body.notes !== undefined ? body.notes : current.notes,
           body.recitedAt ?? current.recited_at,
           id,
+          mosqueIdFor(req.user!),
         ]
       );
 
       // النقاط تتبع التقييم والمقدار معاً، فأي تغيّر في أيّهما يوجب إعادة الاحتساب
       const next = await db().get<RecitationRow>(
-        "SELECT * FROM recitations WHERE id = ?",
-        [id]
+        "SELECT * FROM recitations WHERE id = ? AND mosque_id = ?",
+        [id, mosqueIdFor(req.user!)]
       );
 
       const affectsPoints =
@@ -403,7 +407,7 @@ recitationsRouter.patch(
       }
     });
 
-    res.json({ data: await db().get(`${SELECT_RECITATION} WHERE r.id = ?`, [id]) });
+    res.json({ data: await db().get(`${SELECT_RECITATION} WHERE r.id = ? AND r.mosque_id = ?`, [id, mosqueIdFor(req.user!)]) });
   })
 );
 
@@ -414,15 +418,15 @@ recitationsRouter.delete(
     const id = parse(idParam, req.params.id);
 
     const existing = await db().get<{ studentId: number }>(
-      `SELECT student_id AS "studentId" FROM recitations WHERE id = ?`,
-      [id]
+      `SELECT student_id AS "studentId" FROM recitations WHERE id = ? AND mosque_id = ?`,
+      [id, mosqueIdFor(req.user!)]
     );
     if (!existing) throw ApiError.notFound("سجل التلاوة غير موجود");
     await assertStudentAccess(req.user!, existing.studentId);
 
     const info = await tx(async () => {
       await revertPointsFor("recitation", id);
-      return db().run("DELETE FROM recitations WHERE id = ?", [id]);
+      return db().run("DELETE FROM recitations WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
     });
 
     if (info.changes === 0) throw ApiError.notFound("سجل التلاوة غير موجود");

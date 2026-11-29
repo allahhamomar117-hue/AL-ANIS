@@ -8,7 +8,7 @@ import { ApiError, asyncHandler } from "../lib/http.js";
  * VIEWER: حساب شاشة العرض في المسجد — يقرأ لوحة الصدارة ولا شيء غيرها.
  * راجع VIEWER_ALLOWED أدناه.
  */
-export const ROLES = ["ADMIN", "SUPERVISOR", "TEACHER", "VIEWER"] as const;
+export const ROLES = ["SUPER_ADMIN", "ADMIN", "SUPERVISOR", "TEACHER", "VIEWER"] as const;
 export type Role = (typeof ROLES)[number];
 
 /**
@@ -37,11 +37,14 @@ export interface AuthUser {
   id: number;
   name: string;
   role: Role;
+  mosqueId: number;
+  scopeMosqueId?: number;
   /**
    * أقسام الإداري (الجدول الوسيط user_departments).
    *
-   * القائمة الفارغة = المعهد كامل (المدير العام)، وقسم فأكثر = تلك
-   * الأقسام وحدها. لا معنى لها للمدرّس — نطاقه حلقاته المسندة إليه.
+  * القائمة الفارغة = كل أقسام الجامع للحساب الإداري، وقسم فأكثر = تلك
+  * الأقسام وحدها. SUPER_ADMIN وحده يعبر حدود الجوامع. لا معنى لها
+  * للمدرّس — نطاقه حلقاته المسندة إليه.
    *
    * مرتّبة دائماً بترتيب DEPARTMENTS: القائمة تُعرض للمستخدم وتدخل في
    * مقارنات، وترتيبٌ يتبع ما تصادف في القاعدة يجعل الشاشة تتبدّل بلا سبب.
@@ -58,8 +61,8 @@ declare global {
   }
 }
 
-export function signToken(user: { id: number }): string {
-  return jwt.sign({ sub: String(user.id) }, config.jwtSecret, {
+export function signToken(user: { id: number; mosqueId: number }): string {
+  return jwt.sign({ sub: String(user.id), mosqueId: user.mosqueId }, config.jwtSecret, {
     expiresIn: config.jwtExpiresIn,
   } as jwt.SignOptions);
 }
@@ -77,20 +80,52 @@ export const requireAuth = asyncHandler(async (req: Request, _res: Response, nex
     return next(ApiError.unauthorized("رمز الدخول غير صالح أو منتهي"));
   }
 
-  const row = await db().get<Omit<AuthUser, "departments">>(
-    "SELECT id, name, role FROM users WHERE id = ? AND is_active = TRUE",
+  const row = await db().get<{
+    id: number;
+    name: string;
+    role: Role;
+    mosque_id: number | null;
+    mosque_is_active: boolean | number | null;
+  }>(
+    `SELECT u.id, u.name, u.role, u.mosque_id, m.is_active AS mosque_is_active
+     FROM users u LEFT JOIN mosques m ON m.id = u.mosque_id
+     WHERE u.id = ? AND u.is_active = TRUE`,
     [Number(payload.sub)]
   );
 
   if (!row) return next(ApiError.unauthorized("المستخدم غير موجود"));
 
-  const user: AuthUser = { ...row, departments: await loadDepartments(row.id) };
+  const user: AuthUser = {
+    id: row.id,
+    name: row.name,
+    role: row.role,
+    mosqueId: row.mosque_id ?? 1,
+    departments: await loadDepartments(row.id),
+  };
 
   // دور غير معروف (بيانات قديمة أو معدّلة يدوياً) يُعامل كأقلّ صلاحية
   // بدل أن ينهار أول فحص صلاحيات يعتمد عليه
   if (!ROLES.includes(user.role)) {
     console.warn(`[auth] دور غير معروف "${user.role}" للمستخدم ${user.id} — يُعامل كمدرّس`);
     user.role = "TEACHER";
+  }
+
+  user.scopeMosqueId = user.mosqueId;
+  if (user.role === "SUPER_ADMIN" && req.query.mosqueId !== undefined) {
+    const requestedMosqueId = Number(req.query.mosqueId);
+    if (!Number.isSafeInteger(requestedMosqueId) || requestedMosqueId < 1) {
+      return next(ApiError.badRequest("معرّف الجامع غير صالح"));
+    }
+    const mosque = await db().get<{ id: number }>(
+      "SELECT id FROM mosques WHERE id = ?",
+      [requestedMosqueId]
+    );
+    if (!mosque) return next(ApiError.notFound("الجامع غير موجود"));
+    user.scopeMosqueId = requestedMosqueId;
+  }
+
+  if (!row.mosque_is_active && user.role !== "SUPER_ADMIN") {
+    return next(ApiError.forbidden("هذا الجامع غير مفعّل حالياً. يرجى التواصل مع إدارة النظام."));
   }
 
   /*
@@ -160,7 +195,7 @@ export async function loadDepartments(userId: number): Promise<Department[]> {
 export function requireRole(...roles: Role[]) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) return next(ApiError.unauthorized());
-    if (!roles.includes(req.user.role)) {
+    if (req.user.role !== "SUPER_ADMIN" && !roles.includes(req.user.role)) {
       return next(ApiError.forbidden("هذه العملية تتطلب صلاحية أعلى"));
     }
     next();
@@ -168,22 +203,14 @@ export function requireRole(...roles: Role[]) {
 }
 
 /**
- * إدارة حسابات الكادر محصورة بالمدير (ADMIN) وحده.
+ * إدارة حسابات الكادر محصورة بمدير الجامع (ADMIN) أو مدير النظام.
  * المشرف يرى كل البيانات لكنه لا ينشئ حسابات ولا يغيّر الأدوار،
  * منعاً للتضارب في الصلاحيات.
  */
 export const requireUserManager = requireRole("ADMIN");
 
 /**
- * المدير العام وحده: دور ADMIN مع نطاق المعهد كامل (department = NULL).
- *
- * لا يُكتب بـ requireRole لأن القسم ليس دوراً — راجع «لا يوجد دور
- * SUPER_ADMIN» في services/scope.ts. وهو الحارس الوحيد في المشروع الذي
- * يقرأ البعد الثاني (النطاق) لا الأول (الدور)، فيُستعمل حيث يكون المورد
- * شأناً للمعهد كلّه لا لدورةٍ بعينها.
- *
- * ملاحظة: يأتي بعد requireAuth دائماً، وقد رفض ذاك أصلاً كل قسم غير
- * معروف للإداريين — فلا يصل إلى هنا حسابٌ نطاقه null بسبب انحراف بيانات.
+ * مدير النظام وحده، مستقلّ عن مدير الجامع ADMIN.
  */
 export function requireSuperAdmin(
   req: Request,
@@ -191,7 +218,7 @@ export function requireSuperAdmin(
   next: NextFunction
 ): void {
   if (!req.user) return next(ApiError.unauthorized());
-  if (req.user.role !== "ADMIN" || req.user.departments.length !== 0) {
+  if (req.user.role !== "SUPER_ADMIN") {
     return next(ApiError.forbidden("هذه العملية للمدير العام وحده"));
   }
   next();

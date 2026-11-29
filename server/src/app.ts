@@ -17,6 +17,7 @@ import { reportsRouter } from "./routes/reports.js";
 import { statisticsRouter } from "./routes/statistics.js";
 import { studentsRouter } from "./routes/students.js";
 import { usersRouter } from "./routes/users.js";
+import { mosquesRouter } from "./routes/mosques.js";
 
 export function createApp() {
   const app = express();
@@ -48,6 +49,7 @@ export function createApp() {
   });
 
   app.use("/api/auth", authRouter);
+  app.use("/api/mosques", mosquesRouter);
   app.use("/api/fajr/leaderboard", fajrLeaderboardRouter);
 
   // كل ما دون ذلك يتطلب تسجيل دخول

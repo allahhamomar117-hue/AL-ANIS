@@ -11,6 +11,7 @@ import {
   assertHalaqaAccess,
   canAccessDepartment,
   departmentScope,
+  mosqueIdFor,
 } from "../services/scope.js";
 import { hashPassword } from "../lib/password.js";
 
@@ -50,7 +51,7 @@ usersRouter.use(requireUserManager);
 const selectUser = (): string => `
   SELECT u.id, u.name, u.username, u.role,
          (SELECT ${groupConcat("ud.department", ",")} FROM user_departments ud
-           WHERE ud.user_id = u.id) AS "departmentsRaw",
+            WHERE ud.user_id = u.id AND ud.mosque_id = u.mosque_id) AS "departmentsRaw",
          u.is_active AS "isActive",
          u.created_at AS "createdAt",
          (u.password_hash IS NOT NULL) AS "hasPassword",
@@ -58,13 +59,17 @@ const selectUser = (): string => `
            WHERE h.is_active = TRUE
              AND (h.teacher_id = u.id
                   OR EXISTS (SELECT 1 FROM teacher_halaqat th
-                              WHERE th.user_id = u.id AND th.halaqa_id = h.id))
+                              WHERE th.user_id = u.id AND th.halaqa_id = h.id
+                                AND th.mosque_id = u.mosque_id))
+             AND h.mosque_id = u.mosque_id
          ) AS "halaqatCount",
          (SELECT ${groupConcat("h.name", "، ")} FROM halaqat h
            WHERE h.is_active = TRUE
              AND (h.teacher_id = u.id
                   OR EXISTS (SELECT 1 FROM teacher_halaqat th
-                              WHERE th.user_id = u.id AND th.halaqa_id = h.id))
+                              WHERE th.user_id = u.id AND th.halaqa_id = h.id
+                                AND th.mosque_id = u.mosque_id))
+             AND h.mosque_id = u.mosque_id
          ) AS "halaqatNames"
   FROM users u
 `;
@@ -83,8 +88,11 @@ function withDepartments<T extends Record<string, unknown>>(row: T) {
   return { ...rest, departments: department.options.filter((d) => owned.has(d)) };
 }
 
-const byId = async (id: number) => {
-  const row = await db().get<Record<string, unknown>>(`${selectUser()} WHERE u.id = ?`, [id]);
+const byId = async (id: number, mosqueId: number) => {
+  const row = await db().get<Record<string, unknown>>(
+    `${selectUser()} WHERE u.id = ? AND u.mosque_id = ?`,
+    [id, mosqueId]
+  );
   return row ? withDepartments(row) : row;
 };
 
@@ -95,10 +103,13 @@ const byId = async (id: number) => {
  * PATCH ولا DELETE — المعرّف يصل من المسار لا من قائمة مفلترة.
  */
 async function assertUserInScope(actor: AuthUser, id: number): Promise<void> {
-  if (departmentScope(actor) === null) return;   // مدير عام
-
-  const exists = await db().get<{ id: number }>("SELECT id FROM users WHERE id = ?", [id]);
+  const exists = await db().get<{ id: number; mosque_id: number }>(
+    "SELECT id, mosque_id FROM users WHERE id = ? AND mosque_id = ?",
+    [id, mosqueIdFor(actor)]
+  );
   if (!exists) throw ApiError.notFound("المستخدم غير موجود");
+  if (actor.role === "SUPER_ADMIN") return;
+  if (departmentScope(actor) === null) return;
 
   /*
    * التقاطع لا التطابق: الهدف قد يخدم قسمين والمُنفِّذ واحداً منهما، وهو
@@ -137,8 +148,11 @@ function assertMayGrantAdmin(
   nextRole: string,
   currentRole: string | null
 ): void {
+  if (nextRole === "SUPER_ADMIN" && actor.role !== "SUPER_ADMIN") {
+    throw ApiError.forbidden("ترقية مدير النظام متاحة لمدير النظام وحده");
+  }
   if (nextRole !== "ADMIN" || currentRole === "ADMIN") return;
-  if (departmentScope(actor) === null) return;   // مدير عام
+  if (actor.role === "SUPER_ADMIN" || departmentScope(actor) === null) return;
 
   throw ApiError.forbidden("تعيين المديرين للمدير العام وحده");
 }
@@ -172,14 +186,18 @@ function resolveDepartments(
 }
 
 /** مزامنة كاملة لأقسام الحساب. يجب أن تُستدعى داخل معاملة. */
-async function syncUserDepartments(userId: number, departments: Department[]): Promise<void> {
-  await db().run("DELETE FROM user_departments WHERE user_id = ?", [userId]);
+async function syncUserDepartments(
+  userId: number,
+  mosqueId: number,
+  departments: Department[]
+): Promise<void> {
+  await db().run("DELETE FROM user_departments WHERE user_id = ? AND mosque_id = ?", [userId, mosqueId]);
 
   for (const dept of departments) {
     await db().run(
-      `INSERT INTO user_departments (user_id, department) VALUES (?, ?)
+      `INSERT INTO user_departments (user_id, mosque_id, department) VALUES (?, ?, ?)
        ON CONFLICT (user_id, department) DO NOTHING`,
-      [userId, dept]
+      [userId, mosqueId, dept]
     );
   }
 }
@@ -195,30 +213,36 @@ async function syncUserDepartments(userId: number, departments: Department[]): P
  *
  * يجب أن تُستدعى داخل معاملة.
  */
-async function syncUserHalaqat(userId: number, halaqaIds: number[]): Promise<void> {
+async function syncUserHalaqat(
+  userId: number,
+  mosqueId: number,
+  halaqaIds: number[]
+): Promise<void> {
   const wanted = [...new Set(halaqaIds)];
 
-  await db().run("DELETE FROM teacher_halaqat WHERE user_id = ?", [userId]);
+  await db().run("DELETE FROM teacher_halaqat WHERE user_id = ? AND mosque_id = ?", [userId, mosqueId]);
 
   for (const halaqaId of wanted) {
     await db().run(
-      `INSERT INTO teacher_halaqat (user_id, halaqa_id) VALUES (?, ?)
+      `INSERT INTO teacher_halaqat (user_id, mosque_id, halaqa_id) VALUES (?, ?, ?)
        ON CONFLICT (user_id, halaqa_id) DO NOTHING`,
-      [userId, halaqaId]
+      [userId, mosqueId, halaqaId]
     );
   }
 
   const keep = wanted.length ? `AND id NOT IN (${wanted.map(() => "?").join(", ")})` : "";
-  await db().run(`UPDATE halaqat SET teacher_id = NULL WHERE teacher_id = ? ${keep}`, [
-    userId,
-    ...wanted,
-  ]);
+  await db().run(
+    `UPDATE halaqat SET teacher_id = NULL
+      WHERE teacher_id = ? AND mosque_id = ? ${keep}`,
+    [userId, mosqueId, ...wanted]
+  );
 }
 
 /** عدد المديرين الفاعلين — لمنع فقدان آخر حساب قادر على إدارة الحسابات. */
-async function activeAdminCount(): Promise<number> {
+async function activeAdminCount(mosqueId: number): Promise<number> {
   const row = await db().get<{ n: number }>(
-    "SELECT COUNT(*) AS n FROM users WHERE role = 'ADMIN' AND is_active = TRUE"
+    "SELECT COUNT(*) AS n FROM users WHERE role = 'ADMIN' AND is_active = TRUE AND mosque_id = ?",
+    [mosqueId]
   );
   return row?.n ?? 0;
 }
@@ -245,6 +269,8 @@ usersRouter.get(
 
     const where: string[] = [];
     const params: SqlParam[] = [];
+    where.push("u.mosque_id = ?");
+    params.push(mosqueIdFor(req.user!));
     if (!q.includeInactive) where.push("u.is_active = TRUE");
     if (q.role) {
       where.push("u.role = ?");
@@ -319,22 +345,22 @@ usersRouter.post(
       const info = await db().run(
         // بلا هاتف: العمود يقبل NULL منذ ترقية 006، وكل NULL مميّز في
         // القاعدتين فلا يتضارب مع القيد الفريد (country_code, phone_number).
-        `INSERT INTO users (name, username, password_hash, role)
-         VALUES (?, ?, ?, ?)`,
-        [body.name, body.username, hashPassword(body.password), body.role]
+        `INSERT INTO users (mosque_id, name, username, password_hash, role)
+         VALUES (?, ?, ?, ?, ?)`,
+        [mosqueIdFor(req.user!), body.name, body.username, hashPassword(body.password), body.role]
       );
 
-      await syncUserDepartments(Number(info.lastInsertRowid), departments);
+      await syncUserDepartments(Number(info.lastInsertRowid), mosqueIdFor(req.user!), departments);
 
       for (const halaqaId of body.halaqaIds ?? []) {
         await db().run(
-          `INSERT INTO teacher_halaqat (user_id, halaqa_id) VALUES (?, ?)
+          `INSERT INTO teacher_halaqat (user_id, mosque_id, halaqa_id) VALUES (?, ?, ?)
            ON CONFLICT (user_id, halaqa_id) DO NOTHING`,
-          [info.lastInsertRowid, halaqaId]
+          [info.lastInsertRowid, mosqueIdFor(req.user!), halaqaId]
         );
       }
 
-      return byId(info.lastInsertRowid);
+      return byId(info.lastInsertRowid, mosqueIdFor(req.user!));
     });
 
     res.status(201).json({ data: created });
@@ -351,11 +377,11 @@ usersRouter.get(
     const data = await db().all(
       `SELECT h.id, h.name, (h.teacher_id = ?) AS "isPrimary"
        FROM halaqat h
-       WHERE h.teacher_id = ?
+       WHERE h.mosque_id = ? AND (h.teacher_id = ?
           OR EXISTS (SELECT 1 FROM teacher_halaqat th
-                      WHERE th.user_id = ? AND th.halaqa_id = h.id)
+                 WHERE th.user_id = ? AND th.halaqa_id = h.id AND th.mosque_id = h.mosque_id))
        ORDER BY h.sort_order, h.name`,
-      [id, id, id]
+      [id, mosqueIdFor(req.user!), id, id]
     );
 
     res.json({ data });
@@ -375,7 +401,10 @@ usersRouter.put(
       req.body
     );
 
-    const user = await db().get<{ id: number }>("SELECT id FROM users WHERE id = ?", [id]);
+    const user = await db().get<{ id: number }>(
+      "SELECT id FROM users WHERE id = ? AND mosque_id = ?",
+      [id, mosqueIdFor(req.user!)]
+    );
     if (!user) throw ApiError.notFound("المستخدم غير موجود");
 
     await assertUserInScope(req.user!, id);
@@ -383,14 +412,19 @@ usersRouter.put(
       await assertHalaqaAccess(req.user!, halaqaId);
     }
 
-    await tx(() => syncUserHalaqat(id, halaqaIds));
+    const target = await db().get<{ mosque_id: number }>(
+      "SELECT mosque_id FROM users WHERE id = ? AND mosque_id = ?",
+      [id, mosqueIdFor(req.user!)]
+    );
+    await tx(() => syncUserHalaqat(id, target?.mosque_id ?? mosqueIdFor(req.user!), halaqaIds));
 
     res.json({
       data: await db().all(
         `SELECT h.id, h.name FROM halaqat h
          JOIN teacher_halaqat th ON th.halaqa_id = h.id
-         WHERE th.user_id = ? ORDER BY h.sort_order, h.name`,
-        [id]
+         WHERE th.user_id = ? AND th.mosque_id = ? AND h.mosque_id = ?
+         ORDER BY h.sort_order, h.name`,
+        [id, mosqueIdFor(req.user!), mosqueIdFor(req.user!)]
       ),
     });
   })
@@ -419,13 +453,14 @@ usersRouter.patch(
 
     const current = await db().get<{
       id: number;
+      mosque_id: number;
       name: string;
       username: string | null;
       password_hash: string | null;
       phone_number: string | null;
       role: string;
       is_active: number;
-    }>("SELECT * FROM users WHERE id = ?", [id]);
+    }>("SELECT * FROM users WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
     if (!current) throw ApiError.notFound("المستخدم غير موجود");
 
     await assertUserInScope(req.user!, id);
@@ -446,12 +481,12 @@ usersRouter.patch(
 
     // لا يجوز إفراغ المنظومة من المديرين: آخر مدير فاعل لا يُخفَّض ولا يُعطَّل.
     const losesAdmin = current.role === "ADMIN" && (nextRole !== "ADMIN" || !nextActive);
-    if (losesAdmin && (await activeAdminCount()) <= 1) {
+    if (losesAdmin && (await activeAdminCount(current.mosque_id)) <= 1) {
       throw ApiError.badRequest("لا يمكن إزالة آخر حساب مدير");
     }
 
     // المدير لا يسحب صلاحيته من نفسه بالخطأ فيفقد الوصول إلى هذه الصفحة
-    if (req.user!.id === id && (nextRole !== "ADMIN" || !nextActive)) {
+    if (req.user!.id === id && (nextRole !== current.role || !nextActive)) {
       throw ApiError.badRequest("لا يمكنك تعديل دور حسابك أو تعطيله");
     }
 
@@ -466,7 +501,7 @@ usersRouter.patch(
         `UPDATE users
             SET name = ?, username = ?, password_hash = ?,
                 role = ?, is_active = ?
-          WHERE id = ?`,
+          WHERE id = ? AND mosque_id = ?`,
         [
           body.name ?? current.name,
           body.username ?? current.username,
@@ -474,17 +509,18 @@ usersRouter.patch(
           nextRole,
           nextActive,
           id,
+          mosqueIdFor(req.user!),
         ]
       );
 
       // القائمة المرسلة هي الحالة النهائية للأقسام، لا إضافة عليها
-      await syncUserDepartments(id, nextDepartments);
+      await syncUserDepartments(id, current.mosque_id, nextDepartments);
 
       // القائمة المرسلة هي الحالة النهائية للنطاق، لا إضافة عليه
-      if (body.halaqaIds) await syncUserHalaqat(id, body.halaqaIds);
+      if (body.halaqaIds) await syncUserHalaqat(id, current.mosque_id, body.halaqaIds);
     });
 
-    res.json({ data: await byId(id) });
+    res.json({ data: await byId(id, mosqueIdFor(req.user!)) });
   })
 );
 
@@ -506,17 +542,21 @@ usersRouter.put(
       req.body
     );
 
-    const current = await db().get<{ id: number }>("SELECT id FROM users WHERE id = ?", [id]);
+    const current = await db().get<{ id: number }>(
+      "SELECT id FROM users WHERE id = ? AND mosque_id = ?",
+      [id, mosqueIdFor(req.user!)]
+    );
     if (!current) throw ApiError.notFound("المستخدم غير موجود");
 
     await assertUserInScope(req.user!, id);
 
-    await db().run("UPDATE users SET password_hash = ? WHERE id = ?", [
+    await db().run("UPDATE users SET password_hash = ? WHERE id = ? AND mosque_id = ?", [
       hashPassword(password),
       id,
+      mosqueIdFor(req.user!),
     ]);
 
-    res.json({ data: await byId(id) });
+    res.json({ data: await byId(id, mosqueIdFor(req.user!)) });
   })
 );
 
@@ -526,21 +566,21 @@ usersRouter.delete(
   asyncHandler(async (req, res) => {
     const id = parse(idParam, req.params.id);
 
-    const current = await db().get<{ id: number; role: string }>(
-      "SELECT id, role FROM users WHERE id = ?",
-      [id]
+    const current = await db().get<{ id: number; role: string; mosque_id: number }>(
+      "SELECT id, role, mosque_id FROM users WHERE id = ? AND mosque_id = ?",
+      [id, mosqueIdFor(req.user!)]
     );
     if (!current) throw ApiError.notFound("المستخدم غير موجود");
 
     await assertUserInScope(req.user!, id);
 
     if (req.user!.id === id) throw ApiError.badRequest("لا يمكنك تعطيل حسابك");
-    if (current.role === "ADMIN" && (await activeAdminCount()) <= 1) {
+    if (current.role === "ADMIN" && (await activeAdminCount(current.mosque_id)) <= 1) {
       throw ApiError.badRequest("لا يمكن إزالة آخر حساب مدير");
     }
 
-    await db().run("UPDATE users SET is_active = FALSE WHERE id = ?", [id]);
-    res.json({ data: await byId(id) });
+    await db().run("UPDATE users SET is_active = FALSE WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
+    res.json({ data: await byId(id, mosqueIdFor(req.user!)) });
   })
 );
 
@@ -557,33 +597,35 @@ usersRouter.delete(
   asyncHandler(async (req, res) => {
     const id = parse(idParam, req.params.id);
 
-    const current = await db().get<{ id: number; role: string; name: string }>(
-      "SELECT id, role, name FROM users WHERE id = ?",
-      [id]
+    const current = await db().get<{ id: number; role: string; name: string; mosque_id: number }>(
+      "SELECT id, role, name, mosque_id FROM users WHERE id = ? AND mosque_id = ?",
+      [id, mosqueIdFor(req.user!)]
     );
     if (!current) throw ApiError.notFound("المستخدم غير موجود");
 
     await assertUserInScope(req.user!, id);
 
     if (req.user!.id === id) throw ApiError.badRequest("لا يمكنك حذف حسابك");
-    if (current.role === "ADMIN" && (await activeAdminCount()) <= 1) {
+    if (current.role === "ADMIN" && (await activeAdminCount(current.mosque_id)) <= 1) {
       throw ApiError.badRequest("لا يمكن إزالة آخر حساب مدير");
     }
 
     // فكّ الارتباطات صراحةً لا اتكالاً على المفتاح الأجنبي: PRAGMA foreign_keys
     // معطّل داخل معاملات SQLite، فلن يُطبَّق SET NULL/CASCADE من تلقائه.
     await tx(async () => {
-      await db().run("UPDATE halaqat SET teacher_id = NULL WHERE teacher_id = ?", [id]);
-      await db().run("DELETE FROM teacher_halaqat WHERE user_id = ?", [id]);
+      await db().run("UPDATE halaqat SET teacher_id = NULL WHERE teacher_id = ? AND mosque_id = ?", [id, current.mosque_id]);
+      await db().run("DELETE FROM teacher_halaqat WHERE user_id = ? AND mosque_id = ?", [id, current.mosque_id]);
+      await db().run("DELETE FROM user_departments WHERE user_id = ? AND mosque_id = ?", [id, current.mosque_id]);
       await db().run(
-        "UPDATE attendance_sessions SET recorded_by = NULL WHERE recorded_by = ?",
-        [id]
+        "UPDATE attendance_sessions SET recorded_by = NULL WHERE recorded_by = ? AND mosque_id = ?",
+        [id, current.mosque_id]
       );
-      await db().run("UPDATE recitations SET recorded_by = NULL WHERE recorded_by = ?", [id]);
-      await db().run("UPDATE point_transactions SET created_by = NULL WHERE created_by = ?", [
+      await db().run("UPDATE recitations SET recorded_by = NULL WHERE recorded_by = ? AND mosque_id = ?", [id, current.mosque_id]);
+      await db().run("UPDATE point_transactions SET created_by = NULL WHERE created_by = ? AND mosque_id = ?", [
         id,
+        current.mosque_id,
       ]);
-      await db().run("DELETE FROM users WHERE id = ?", [id]);
+      await db().run("DELETE FROM users WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
     });
 
     res.json({ data: { id, name: current.name } });

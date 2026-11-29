@@ -104,6 +104,28 @@ BEGIN
   END IF;
 END $$;
 
+-- @fixup عزل جداول القبائل الموجودة
+DO $$
+DECLARE
+  target_table TEXT;
+BEGIN
+  FOREACH target_table IN ARRAY ARRAY[
+    'tribes', 'badges', 'tribe_badges', 'tribe_flag_settings',
+    'tribe_students', 'tribe_logs'
+  ] LOOP
+    IF to_regclass(format('%I.%I', 'public', target_table)) IS NOT NULL THEN
+      EXECUTE format(
+        'ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES public.mosques (id)',
+        target_table
+      );
+      EXECUTE format(
+        'CREATE INDEX IF NOT EXISTS %I ON public.%I (mosque_id)',
+        'idx_' || target_table || '_mosque', target_table
+      );
+    END IF;
+  END LOOP;
+END $$;
+
 -- @fixup جدول حضور الفجر
 CREATE TABLE IF NOT EXISTS fajr_attendance (
   id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -524,5 +546,66 @@ BEGIN
       ADD CONSTRAINT users_role_check
       CHECK (role IN ('ADMIN', 'SUPERVISOR', 'TEACHER', 'VIEWER'));
     RAISE NOTICE 'أُضيف قيد users_role_check موسَّعاً بـ VIEWER';
+  END IF;
+END $$;
+
+-- @fixup تعدد الجوامع والأدوار
+CREATE TABLE IF NOT EXISTS mosques (
+  id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name       TEXT        NOT NULL,
+  slug       TEXT        NOT NULL UNIQUE,
+  logo_url   TEXT,
+  is_active  BOOLEAN     NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO mosques (id, name, slug, is_active)
+OVERRIDING SYSTEM VALUE VALUES (1, 'الأنيس', 'al-anis', TRUE)
+ON CONFLICT (id) DO NOTHING;
+SELECT setval(pg_get_serial_sequence('mosques', 'id'), GREATEST(COALESCE((SELECT MAX(id) FROM mosques), 1), 1), TRUE);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE user_departments ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE halaqat ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE teacher_halaqat ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE attendance_entries ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE fajr_attendance ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE recitations ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE point_transactions ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE awqaf_records ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE student_assignments ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+
+CREATE INDEX IF NOT EXISTS idx_users_mosque ON users (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_user_departments_mosque ON user_departments (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_halaqat_mosque ON halaqat (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_teacher_halaqat_mosque ON teacher_halaqat (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_students_mosque ON students (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_attendance_sessions_mosque ON attendance_sessions (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_attendance_entries_mosque ON attendance_entries (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_fajr_attendance_mosque ON fajr_attendance (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_recitations_mosque ON recitations (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_point_transactions_mosque ON point_transactions (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_awqaf_records_mosque ON awqaf_records (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_assignments_mosque ON assignments (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_student_assignments_mosque ON student_assignments (mosque_id);
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'users_role_check'
+      AND pg_get_constraintdef(oid) NOT LIKE '%SUPER_ADMIN%'
+  ) THEN
+    ALTER TABLE users DROP CONSTRAINT users_role_check;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'users_role_check'
+  ) THEN
+    ALTER TABLE users
+      ADD CONSTRAINT users_role_check
+      CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'TEACHER', 'VIEWER'));
   END IF;
 END $$;

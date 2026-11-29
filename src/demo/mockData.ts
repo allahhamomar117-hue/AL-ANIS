@@ -21,7 +21,7 @@ import type {
   TribeStudent,
 } from "../types/tribes";
 
-export type DemoRole = Extract<AuthUser["role"], "ADMIN" | "TEACHER" | "SUPERVISOR">;
+export type DemoRole = Extract<AuthUser["role"], "SUPER_ADMIN" | "ADMIN" | "TEACHER" | "SUPERVISOR">;
 
 export interface DemoData {
   students: Student[];
@@ -297,6 +297,8 @@ export function toDemoUser(role: DemoRole): AuthUser {
     phone_number: null,
     country_code: "963",
     role,
+    mosqueId: 1,
+    mosque: { id: 1, name: "الأنيس", slug: "al-anis", logoUrl: null, isActive: true },
     departments: [],
     halaqa_id: primaryHalaqa?.id ?? null,
     halaqa_name: primaryHalaqa?.name ?? null,

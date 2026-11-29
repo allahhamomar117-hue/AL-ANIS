@@ -1,5 +1,5 @@
 import { createContext, use } from "react";
-import type { AuthUser, Department, Role } from "../lib/api/types";
+import type { AuthUser, Department, PublicMosque, Role } from "../lib/api/types";
 
 export interface AuthContextValue {
   /** المستخدم الحالي، أو null إن لم تكن هناك جلسة. */
@@ -13,7 +13,7 @@ export interface AuthContextValue {
    * خاماً تُنتج قيداً لا وجود له على الخادم.
    */
   departments: Department[];
-  /** مدير عام: إداريّ بلا أقسام — يرى الأقسام كلها ويسند الحسابات إليها. */
+  /** مدير النظام: يملك الصلاحيات الكاملة، ويعمل افتراضياً على جامع حسابه. */
   isSuperAdmin: boolean;
   /** حلقة المدرّس الافتراضية؛ null للمدير والمشرف. */
   halaqaId: number | null;
@@ -40,6 +40,10 @@ export interface AuthContextValue {
   login: (username: string, password: string) => Promise<AuthUser>;
   logout: () => void;
   refresh: () => void;
+  /** يبدّل نطاق السوبر أدمن ويحفظ الاختيار للجلسة التالية. */
+  selectMosque: (id: number | null) => void;
+  /** يحدّث بيانات الجامع النشط فور نجاح PATCH. */
+  updateMosque: (mosque: PublicMosque) => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

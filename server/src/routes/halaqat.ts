@@ -10,6 +10,7 @@ import {
   assertDepartmentAccess,
   assertHalaqaAccess,
   departmentScope,
+  mosqueIdFor,
 } from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
 
@@ -48,7 +49,7 @@ const SELECT_HALAQA = `
                   (SELECT tu.name
                      FROM teacher_halaqat th
                      JOIN users tu ON tu.id = th.user_id
-                    WHERE th.halaqa_id = h.id
+                     WHERE th.halaqa_id = h.id AND th.mosque_id = h.mosque_id
                     ORDER BY tu.name
                     LIMIT 1),
                   '')                       AS teacher,
@@ -59,7 +60,7 @@ const SELECT_HALAQA = `
          h.is_active                        AS "isActive",
          h.sort_order                       AS "sortOrder",
          (SELECT COUNT(*) FROM students s
-           WHERE s.halaqa_id = h.id AND ${visibleStudent("s")}) AS students
+           WHERE s.halaqa_id = h.id AND s.mosque_id = h.mosque_id AND ${visibleStudent("s")}) AS students
   FROM halaqat h
   LEFT JOIN users u ON u.id = h.teacher_id
 `;
@@ -90,9 +91,12 @@ function cleanName(name: string): string {
 }
 
 /** اسم مكرّر (بعد التوحيد) يربك كل قوائم اختيار الحلقات، فيُرفض. */
-async function assertNameFree(name: string, exceptId?: number): Promise<void> {
+async function assertNameFree(name: string, mosqueId: number, exceptId?: number): Promise<void> {
   const target = cleanName(name).toLowerCase();
-  const rows = await db().all<{ id: number; name: string }>("SELECT id, name FROM halaqat");
+  const rows = await db().all<{ id: number; name: string }>(
+    "SELECT id, name FROM halaqat WHERE mosque_id = ?",
+    [mosqueId]
+  );
 
   const clash = rows.some(
     (row) => row.id !== exceptId && cleanName(row.name).toLowerCase() === target
@@ -189,7 +193,7 @@ halaqatRouter.patch(
     }
 
     for (const id of ids) {
-      const exists = await db().get("SELECT 1 FROM halaqat WHERE id = ?", [id]);
+      const exists = await db().get("SELECT 1 FROM halaqat WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
       if (!exists) throw ApiError.notFound(`الحلقة ${id} غير موجودة`);
       await assertHalaqaAccess(req.user!, id);
     }
@@ -197,7 +201,7 @@ halaqatRouter.patch(
     // معاملة واحدة: ترتيبٌ نصفُه قديم ونصفُه جديد أسوأ من ترتيبٍ لم يُحفظ
     await tx(async () => {
       for (const [index, id] of ids.entries()) {
-        await db().run("UPDATE halaqat SET sort_order = ? WHERE id = ?", [index + 1, id]);
+        await db().run("UPDATE halaqat SET sort_order = ? WHERE id = ? AND mosque_id = ?", [index + 1, id, mosqueIdFor(req.user!)]);
       }
     });
 
@@ -212,7 +216,7 @@ halaqatRouter.get(
     const id = parse(idParam, req.params.id);
     await assertHalaqaAccess(req.user!, id);
 
-    const halaqa = await db().get(`${SELECT_HALAQA} WHERE h.id = ?`, [id]);
+    const halaqa = await db().get(`${SELECT_HALAQA} WHERE h.id = ? AND h.mosque_id = ?`, [id, mosqueIdFor(req.user!)]);
     if (!halaqa) throw ApiError.notFound("الحلقة غير موجودة");
     res.json({ data: halaqa });
   })
@@ -225,7 +229,7 @@ halaqatRouter.get(
     const id = parse(idParam, req.params.id);
     await assertHalaqaAccess(req.user!, id);
 
-    const exists = await db().get("SELECT 1 FROM halaqat WHERE id = ?", [id]);
+    const exists = await db().get("SELECT 1 FROM halaqat WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
     if (!exists) throw ApiError.notFound("الحلقة غير موجودة");
 
     const data = await db().all(
@@ -235,15 +239,15 @@ halaqatRouter.get(
               s.points,
               s.avatar_url AS "avatarUrl",
               (SELECT r.recited_at FROM recitations r
-                WHERE r.student_id = s.id
+                WHERE r.student_id = s.id AND r.mosque_id = s.mosque_id
                 ORDER BY r.recited_at DESC, r.id DESC LIMIT 1) AS "lastRecitation",
               (SELECT r.page_number FROM recitations r
-                WHERE r.student_id = s.id
+                WHERE r.student_id = s.id AND r.mosque_id = s.mosque_id
                 ORDER BY r.recited_at DESC, r.id DESC LIMIT 1) AS "lastPage"
        FROM students s
-       WHERE s.halaqa_id = ? AND ${visibleStudent("s")}
+      WHERE s.halaqa_id = ? AND s.mosque_id = ? AND ${visibleStudent("s")}
        ORDER BY s.name`,
-      [id]
+      [id, mosqueIdFor(req.user!)]
     );
 
     res.json({ data });
@@ -256,7 +260,14 @@ halaqatRouter.post(
   requireRole("ADMIN"),
   asyncHandler(async (req, res) => {
     const body = parse(halaqaBody, req.body);
-    await assertNameFree(body.name);
+    await assertNameFree(body.name, mosqueIdFor(req.user!));
+    if (body.teacher_id != null) {
+      const teacher = await db().get(
+        "SELECT id FROM users WHERE id = ? AND mosque_id = ?",
+        [body.teacher_id, mosqueIdFor(req.user!)]
+      );
+      if (!teacher) throw ApiError.badRequest("الأستاذ لا يتبع هذا الجامع");
+    }
 
     /*
      * الحلقة تتبع قسماً واحداً، والمُنشئ قد يخدم أكثر من قسم (الترقية
@@ -279,9 +290,10 @@ halaqatRouter.post(
       body.department !== undefined ? body.department : scope === null ? null : scope[0];
 
     const info = await db().run(
-      `INSERT INTO halaqat (name, teacher_id, stage, department, schedule_time, location)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO halaqat (mosque_id, name, teacher_id, stage, department, schedule_time, location)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
+        mosqueIdFor(req.user!),
         cleanName(body.name),
         body.teacher_id ?? null,
         body.stage ?? null,
@@ -292,7 +304,7 @@ halaqatRouter.post(
     );
 
     res.status(201).json({
-      data: await db().get(`${SELECT_HALAQA} WHERE h.id = ?`, [info.lastInsertRowid]),
+      data: await db().get(`${SELECT_HALAQA} WHERE h.id = ? AND h.mosque_id = ?`, [info.lastInsertRowid, mosqueIdFor(req.user!)]),
     });
   })
 );
@@ -309,8 +321,8 @@ halaqatRouter.patch(
     );
 
     const current = await db().get<Record<string, SqlParam>>(
-      "SELECT * FROM halaqat WHERE id = ?",
-      [id]
+      "SELECT * FROM halaqat WHERE id = ? AND mosque_id = ?",
+      [id, mosqueIdFor(req.user!)]
     );
     if (!current) throw ApiError.notFound("الحلقة غير موجودة");
 
@@ -326,13 +338,20 @@ halaqatRouter.patch(
       assertDepartmentAccess(req.user!, body.department);
     }
 
-    if (body.name !== undefined) await assertNameFree(body.name, id);
+    if (body.name !== undefined) await assertNameFree(body.name, mosqueIdFor(req.user!), id);
+    if (body.teacher_id != null) {
+      const teacher = await db().get(
+        "SELECT id FROM users WHERE id = ? AND mosque_id = ?",
+        [body.teacher_id, mosqueIdFor(req.user!)]
+      );
+      if (!teacher) throw ApiError.badRequest("الأستاذ لا يتبع هذا الجامع");
+    }
 
     await db().run(
       `UPDATE halaqat
        SET name = ?, teacher_id = ?, stage = ?, department = ?,
            schedule_time = ?, location = ?, is_active = ?
-       WHERE id = ?`,
+      WHERE id = ? AND mosque_id = ?`,
       [
         body.name !== undefined ? cleanName(body.name) : current.name,
         body.teacher_id !== undefined ? body.teacher_id : current.teacher_id,
@@ -343,10 +362,11 @@ halaqatRouter.patch(
         // منطقيّ صريح: عمود Postgres من نوع boolean لا يقبل 0/1
         body.is_active !== undefined ? body.is_active : Boolean(current.is_active),
         id,
+        mosqueIdFor(req.user!),
       ]
     );
 
-    res.json({ data: await db().get(`${SELECT_HALAQA} WHERE h.id = ?`, [id]) });
+    res.json({ data: await db().get(`${SELECT_HALAQA} WHERE h.id = ? AND h.mosque_id = ?`, [id, mosqueIdFor(req.user!)]) });
   })
 );
 
@@ -367,15 +387,15 @@ halaqatRouter.delete(
       req.query
     );
 
-    const halaqa = await db().get<{ id: number }>("SELECT id FROM halaqat WHERE id = ?", [id]);
+    const halaqa = await db().get<{ id: number }>("SELECT id FROM halaqat WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
     if (!halaqa) throw ApiError.notFound("الحلقة غير موجودة");
 
     await assertHalaqaAccess(req.user!, id);
 
     // المؤرشفون لا يُحسبون: تعطيل الحلقة لا يستدعي نقل من أنهى دورته
     const counted = await db().get<{ n: number }>(
-      `SELECT COUNT(*) AS n FROM students WHERE halaqa_id = ? AND ${visibleStudent("")}`,
-      [id]
+      `SELECT COUNT(*) AS n FROM students WHERE halaqa_id = ? AND mosque_id = ? AND ${visibleStudent("")}`,
+      [id, mosqueIdFor(req.user!)]
     );
     const students = counted?.n ?? 0;
 
@@ -391,8 +411,8 @@ halaqatRouter.delete(
       if (reassignTo === id) throw ApiError.badRequest("لا يمكن نقل الطلاب إلى الحلقة نفسها");
 
       const target = await db().get(
-        "SELECT id FROM halaqat WHERE id = ? AND is_active = TRUE",
-        [reassignTo]
+        "SELECT id FROM halaqat WHERE id = ? AND is_active = TRUE AND mosque_id = ?",
+        [reassignTo, mosqueIdFor(req.user!)]
       );
       if (!target) throw ApiError.badRequest("حلقة الوجهة غير موجودة أو معطّلة");
 
@@ -403,14 +423,16 @@ halaqatRouter.delete(
 
     await tx(async () => {
       if (reassignTo !== undefined) {
-        await db().run("UPDATE students SET halaqa_id = ? WHERE halaqa_id = ?", [
+        await db().run("UPDATE students SET halaqa_id = ? WHERE halaqa_id = ? AND mosque_id = ?", [
           reassignTo,
           id,
+          mosqueIdFor(req.user!),
         ]);
       }
-      await db().run("DELETE FROM teacher_halaqat WHERE halaqa_id = ?", [id]);
-      await db().run("UPDATE halaqat SET is_active = FALSE, teacher_id = NULL WHERE id = ?", [
+      await db().run("DELETE FROM teacher_halaqat WHERE halaqa_id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
+      await db().run("UPDATE halaqat SET is_active = FALSE, teacher_id = NULL WHERE id = ? AND mosque_id = ?", [
         id,
+        mosqueIdFor(req.user!),
       ]);
     });
 

@@ -28,6 +28,17 @@ export function assetUrl(path: string | null | undefined): string | undefined {
 }
 
 const TOKEN_KEY = "anis.token";
+const MOSQUE_SCOPE_KEY = "anis.mosqueId";
+
+export function getSelectedMosqueId(): number | null {
+  const value = Number(localStorage.getItem(MOSQUE_SCOPE_KEY));
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
+export function setSelectedMosqueId(id: number | null): void {
+  if (id) localStorage.setItem(MOSQUE_SCOPE_KEY, String(id));
+  else localStorage.removeItem(MOSQUE_SCOPE_KEY);
+}
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -73,8 +84,13 @@ async function request<T>(
   }
 
   const token = getToken();
+  const query = { ...options.query };
+  const selectedMosqueId = getSelectedMosqueId();
+  if (token && selectedMosqueId && !path.includes("/public/") && !path.startsWith("/auth/")) {
+    query.mosqueId = selectedMosqueId;
+  }
 
-  const res = await fetch(`${API_BASE_URL}/api${withQuery(path, options.query)}`, {
+  const res = await fetch(`${API_BASE_URL}/api${withQuery(path, query)}`, {
     method,
     headers: {
       ...(options.body ? { "Content-Type": "application/json" } : {}),

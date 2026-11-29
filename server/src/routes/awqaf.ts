@@ -31,7 +31,7 @@ import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { idParam } from "../lib/schemas.js";
 import { requireSuperAdmin } from "../middleware/auth.js";
 import { addPoints, revertPointsFor } from "../services/points.js";
-import { applyStudentScope, assertStudentAccess } from "../services/scope.js";
+import { applyStudentScope, assertStudentAccess, mosqueIdFor } from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
 
 export const awqafRouter = Router();
@@ -81,9 +81,9 @@ const SELECT_RECORD = `
          a.created_at                AS "createdAt",
          a.updated_at                AS "updatedAt"
   FROM awqaf_records a
-  JOIN students s ON s.id = a.student_id
-  LEFT JOIN halaqat h ON h.id = s.halaqa_id
-  LEFT JOIN users u ON u.id = a.created_by
+  JOIN students s ON s.id = a.student_id AND s.mosque_id = a.mosque_id
+  LEFT JOIN halaqat h ON h.id = s.halaqa_id AND h.mosque_id = s.mosque_id
+  LEFT JOIN users u ON u.id = a.created_by AND u.mosque_id = a.mosque_id
 `;
 
 /**
@@ -158,8 +158,8 @@ awqafRouter.get(
     const id = parse(idParam, req.params.id);
 
     const record = await db().get<{ studentId: number }>(
-      `${SELECT_RECORD} WHERE a.id = ?`,
-      [id]
+      `${SELECT_RECORD} WHERE a.id = ? AND a.mosque_id = ?`,
+      [id, mosqueIdFor(req.user!)]
     );
     if (!record) throw ApiError.notFound("السجل غير موجود");
 
@@ -188,24 +188,24 @@ awqafRouter.post(
 
     // المؤرشف لا يُرشَّح لسبر جديد؛ سجلّاته السابقة تبقى كما هي
     const student = await db().get<{ id: number }>(
-      `SELECT id FROM students WHERE id = ? AND ${visibleStudent("")}`,
-      [body.studentId]
+      `SELECT id FROM students WHERE id = ? AND mosque_id = ? AND ${visibleStudent("")}`,
+      [body.studentId, mosqueIdFor(req.user!)]
     );
     if (!student) throw ApiError.badRequest("الطالب غير موجود أو مؤرشف");
 
     // القاعدة تمنع التكرار بقيد UNIQUE، لكن رسالتها العامة ("السجل موجود
     // مسبقاً") لا تدلّ على السبب — نفحص أولاً لنردّ رسالة تشرح الحالة.
     const clash = await db().get<{ id: number }>(
-      "SELECT id FROM awqaf_records WHERE student_id = ? AND exam_month = ?",
-      [body.studentId, body.examMonth]
+      "SELECT id FROM awqaf_records WHERE student_id = ? AND exam_month = ? AND mosque_id = ?",
+      [body.studentId, body.examMonth, mosqueIdFor(req.user!)]
     );
     if (clash) throw ApiError.conflict("الطالب مرشّح في هذا الشهر مسبقاً");
 
     const recordId = await tx(async () => {
       const info = await db().run(
-        `INSERT INTO awqaf_records (student_id, exam_month, status, juz, created_by)
-         VALUES (?, ?, ?, ?, ?)`,
-        [body.studentId, body.examMonth, body.status, body.juz, req.user!.id]
+        `INSERT INTO awqaf_records (mosque_id, student_id, exam_month, status, juz, created_by)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [mosqueIdFor(req.user!), body.studentId, body.examMonth, body.status, body.juz, req.user!.id]
       );
 
       // الترشيح يبدأ عادةً بـ nominated، لكن المسار يقبل status صراحةً —
@@ -225,7 +225,7 @@ awqafRouter.post(
     });
 
     res.status(201).json({
-      data: await db().get(`${SELECT_RECORD} WHERE a.id = ?`, [recordId]),
+      data: await db().get(`${SELECT_RECORD} WHERE a.id = ? AND a.mosque_id = ?`, [recordId, mosqueIdFor(req.user!)]),
     });
   })
 );
@@ -254,8 +254,8 @@ awqafRouter.patch(
       juz: number | null;
     }>(
       `SELECT student_id AS "studentId", exam_month AS "examMonth", status, juz
-       FROM awqaf_records WHERE id = ?`,
-      [id]
+      FROM awqaf_records WHERE id = ? AND mosque_id = ?`,
+          [id, mosqueIdFor(req.user!)]
     );
     if (!current) throw ApiError.notFound("السجل غير موجود");
 
@@ -265,8 +265,8 @@ awqafRouter.patch(
 
     if (nextMonth !== current.examMonth) {
       const clash = await db().get<{ id: number }>(
-        "SELECT id FROM awqaf_records WHERE student_id = ? AND exam_month = ? AND id <> ?",
-        [current.studentId, nextMonth, id]
+        "SELECT id FROM awqaf_records WHERE student_id = ? AND exam_month = ? AND id <> ? AND mosque_id = ?",
+        [current.studentId, nextMonth, id, mosqueIdFor(req.user!)]
       );
       if (clash) throw ApiError.conflict("الطالب مرشّح في هذا الشهر مسبقاً");
     }
@@ -278,8 +278,8 @@ awqafRouter.patch(
       await db().run(
         `UPDATE awqaf_records
          SET status = ?, exam_month = ?, juz = ?, updated_at = ${nowExpr()}
-         WHERE id = ?`,
-        [nextStatus, nextMonth, nextJuz, id]
+         WHERE id = ? AND mosque_id = ?`,
+        [nextStatus, nextMonth, nextJuz, id, mosqueIdFor(req.user!)]
       );
 
       // مكافأة النجاح. الشرط على الانتقال لا على الحالة الجديدة وحدها:
@@ -303,7 +303,7 @@ awqafRouter.patch(
       }
     });
 
-    res.json({ data: await db().get(`${SELECT_RECORD} WHERE a.id = ?`, [id]) });
+    res.json({ data: await db().get(`${SELECT_RECORD} WHERE a.id = ? AND a.mosque_id = ?`, [id, mosqueIdFor(req.user!)]) });
   })
 );
 
@@ -324,8 +324,8 @@ awqafRouter.delete(
     // الوجود يُفحص قبل الحذف لا بعده: بدونه لا سبيل لمعرفة صاحب السجلّ
     // فيُحرَس، و changes === 0 وحدها لا تفرّق بين «غير موجود» و«ممنوع»
     const record = await db().get<{ studentId: number }>(
-      `SELECT student_id AS "studentId" FROM awqaf_records WHERE id = ?`,
-      [id]
+      `SELECT student_id AS "studentId" FROM awqaf_records WHERE id = ? AND mosque_id = ?`,
+      [id, mosqueIdFor(req.user!)]
     );
     if (!record) throw ApiError.notFound("السجل غير موجود");
 
@@ -333,7 +333,7 @@ awqafRouter.delete(
 
     await tx(async () => {
       await revertPointsFor("awqaf", id);
-      return db().run("DELETE FROM awqaf_records WHERE id = ?", [id]);
+      return db().run("DELETE FROM awqaf_records WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
     });
 
     res.status(204).end();

@@ -6,8 +6,10 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, authApi, getToken, setToken } from "../lib/api";
+import { ApiError, authApi, getToken, mosquesApi, setToken } from "../lib/api";
+import { getSelectedMosqueId, setSelectedMosqueId } from "../lib/api/client";
 import { qk } from "../lib/api/queryKeys";
+import type { PublicMosque } from "../lib/api/types";
 import { AuthContext, type AuthContextValue } from "./authContext";
 import {
   exitDemoMode,
@@ -34,6 +36,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * إلى الجلسة الجديدة (كان يسبب ارتداداً إلى /login بعد الدخول).
    */
   const [, setTokenRevision] = useState(0);
+  const [selectedMosqueId, setSelectedMosqueState] = useState<number | null>(
+    getSelectedMosqueId,
+  );
+  const [mosqueOverride, setMosqueOverride] = useState<PublicMosque | null>(
+    null,
+  );
   const token = demo.isDemoMode ? null : getToken();
 
   const session = useQuery({
@@ -47,11 +55,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: 5 * 60_000,
   });
 
+  const mosqueList = useQuery({
+    queryKey: ["mosques", "all"],
+    queryFn: () => mosquesApi.list(),
+    enabled: session.data?.role === "SUPER_ADMIN" && !demo.isDemoMode,
+    staleTime: 60_000,
+  });
+
   const login = useCallback(
     async (username: string, password: string) => {
       // الترتيب مهم: نحصل على الرمز أولاً. تفريغ الذاكرة قبل ذلك يُطلق
       // إعادة جلب لـ /auth/me بلا رمز، فيفشل 401 ويُفسد الجلسة الجديدة.
       const { user } = await authApi.login(username, password);
+      setSelectedMosqueId(null);
+      setSelectedMosqueState(null);
+      setMosqueOverride(null);
       queryClient.clear();
       setTokenRevision((revision) => revision + 1);
       return user;
@@ -61,14 +79,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     exitDemoMode();
+    setSelectedMosqueId(null);
+    setSelectedMosqueState(null);
+    setMosqueOverride(null);
     setToken(null);
     setTokenRevision((revision) => revision + 1);
     localStorage.removeItem("canResend");
     queryClient.clear();
   }, [queryClient]);
 
-  const user = demo.isDemoMode ? getDemoUser() : (session.data ?? null);
+  const sessionUser = demo.isDemoMode ? getDemoUser() : (session.data ?? null);
+  const selectedMosque =
+    sessionUser?.role === "SUPER_ADMIN"
+      ? (mosqueList.data?.data.find(
+          (mosque) => mosque.id === selectedMosqueId,
+        ) ?? null)
+      : null;
+  const activeMosque = selectedMosque ?? sessionUser?.mosque ?? null;
+  const displayedMosque =
+    mosqueOverride?.id === activeMosque?.id ? mosqueOverride : activeMosque;
+  const user =
+    sessionUser && displayedMosque
+      ? {
+          ...sessionUser,
+          mosqueId: displayedMosque.id,
+          mosque: displayedMosque,
+        }
+      : sessionUser;
   const { isPending, isError, error, refetch } = session;
+
+  const selectMosque = useCallback(
+    (id: number | null) => {
+      setSelectedMosqueId(id);
+      setSelectedMosqueState(id);
+      setMosqueOverride(null);
+      void queryClient.invalidateQueries();
+    },
+    [queryClient],
+  );
+
+  const updateMosque = useCallback(
+    (mosque: PublicMosque) => {
+      setMosqueOverride(mosque);
+      queryClient.setQueryData<{
+        data: (PublicMosque & { studentCount: number; userCount: number })[];
+      }>(
+        ["mosques", "all"],
+        (current) =>
+          current && {
+            ...current,
+            data: current.data.map((item) =>
+              item.id === mosque.id ? { ...item, ...mosque } : item,
+            ),
+          },
+      );
+    },
+    [queryClient],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -90,15 +157,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user?.role === "VIEWER"
           ? user.departments
           : [],
-      isSuperAdmin:
-        (user?.role === "ADMIN" || user?.role === "SUPERVISOR") &&
-        user.departments.length === 0,
-      isAdmin: user?.role === "ADMIN" || user?.role === "SUPERVISOR",
+      isSuperAdmin: user?.role === "SUPER_ADMIN",
+      isAdmin:
+        user?.role === "SUPER_ADMIN" ||
+        user?.role === "ADMIN" ||
+        user?.role === "SUPERVISOR",
       isTeacher: user?.role === "TEACHER",
       isSupervisor: user?.role === "SUPERVISOR",
       isViewer: user?.role === "VIEWER",
-      canManageStudents: user?.role === "ADMIN",
-      canManageUsers: user?.role === "ADMIN",
+      canManageStudents: user?.role === "ADMIN" || user?.role === "SUPER_ADMIN",
+      canManageUsers: user?.role === "ADMIN" || user?.role === "SUPER_ADMIN",
       isLoading: !demo.isDemoMode && Boolean(token) && isPending,
       error: demo.isDemoMode
         ? null
@@ -110,6 +178,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       refresh: () => void refetch(),
+      selectMosque,
+      updateMosque,
     }),
     [
       user,
@@ -121,6 +191,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refetch,
       login,
       logout,
+      selectMosque,
+      updateMosque,
     ],
   );
 

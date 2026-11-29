@@ -14,6 +14,7 @@ import {
   applyScope,
   assertHalaqaAccess,
   assertStudentAccess,
+  mosqueIdFor,
 } from "../services/scope.js";
 import { existingStudent, STUDENT_STATUSES } from "../services/studentSql.js";
 
@@ -34,7 +35,7 @@ const SELECT_STUDENT = `
          s.is_active                AS "isActive",
          s.created_at               AS "createdAt"
   FROM students s
-  LEFT JOIN halaqat h ON h.id = s.halaqa_id
+  LEFT JOIN halaqat h ON h.id = s.halaqa_id AND h.mosque_id = s.mosque_id
 `;
 
 const studentBody = z.object({
@@ -78,11 +79,11 @@ function assertHalaqaGiven(halaqaId: number | null | undefined): asserts halaqaI
   );
 }
 
-async function nextStudentCode(): Promise<string> {
+async function nextStudentCode(mosqueId: number): Promise<string> {
   const year = new Date().getFullYear();
   const rows = await db().all<{ code: string }>(
-    "SELECT code FROM students WHERE code LIKE ?",
-    [`${year}%`]
+    "SELECT code FROM students WHERE code LIKE ? AND mosque_id = ?",
+    [`${year}%`, mosqueId]
   );
   const prefix = String(year);
   const highest = rows.reduce((max, row) => {
@@ -168,14 +169,17 @@ studentsRouter.get(
     const id = parse(idParam, req.params.id);
     await assertStudentAccess(req.user!, id);
 
-    const student = await db().get(`${SELECT_STUDENT} WHERE s.id = ?`, [id]);
+    const student = await db().get(
+      `${SELECT_STUDENT} WHERE s.id = ? AND s.mosque_id = ?`,
+      [id, mosqueIdFor(req.user!)]
+    );
     if (!student) throw ApiError.notFound("الطالب غير موجود");
 
     const attendance = await db().get<{ total: number; attended: number | null }>(
       `SELECT COUNT(*) AS total,
               SUM(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) AS attended
-       FROM attendance_entries WHERE student_id = ?`,
-      [id]
+      FROM attendance_entries WHERE student_id = ? AND mosque_id = ?`,
+          [id, mosqueIdFor(req.user!)]
     );
 
     const recitations = await db().get<{
@@ -186,8 +190,8 @@ studentsRouter.get(
       `SELECT COUNT(*) AS total,
               SUM(CASE WHEN rating = 'excellent' THEN 1 ELSE 0 END) AS excellent,
               MAX(recited_at) AS "lastDate"
-       FROM recitations WHERE student_id = ?`,
-      [id]
+      FROM recitations WHERE student_id = ? AND mosque_id = ?`,
+          [id, mosqueIdFor(req.user!)]
     );
 
     const sessions = attendance?.total ?? 0;
@@ -230,28 +234,29 @@ studentsRouter.post(
 
     const ids = [...new Set(studentIds)];
 
-    const halaqa = await db().get<{ id: number }>("SELECT id FROM halaqat WHERE id = ?", [
-      newHalaqaId,
-    ]);
+    const halaqa = await db().get<{ id: number }>(
+      "SELECT id FROM halaqat WHERE id = ? AND mosque_id = ?",
+      [newHalaqaId, mosqueIdFor(req.user!)]
+    );
     if (!halaqa) throw ApiError.notFound("الحلقة غير موجودة");
 
     const placeholders = ids.map(() => "?").join(", ");
 
     const moved = await tx(async () => {
       const found = await db().all<{ id: number }>(
-        `SELECT id FROM students WHERE id IN (${placeholders})`,
-        ids as SqlParam[]
+        `SELECT id FROM students WHERE id IN (${placeholders}) AND mosque_id = ?`,
+        [...ids, mosqueIdFor(req.user!)] as SqlParam[]
       );
       if (found.length !== ids.length) throw ApiError.notFound("بعض الطلاب غير موجودين");
 
       await db().run(
-        `UPDATE students SET halaqa_id = ? WHERE id IN (${placeholders})`,
-        [newHalaqaId, ...ids] as SqlParam[]
+        `UPDATE students SET halaqa_id = ? WHERE id IN (${placeholders}) AND mosque_id = ?`,
+        [newHalaqaId, ...ids, mosqueIdFor(req.user!)] as SqlParam[]
       );
 
       return db().all(
-        `${SELECT_STUDENT} WHERE s.id IN (${placeholders})`,
-        ids as SqlParam[]
+        `${SELECT_STUDENT} WHERE s.id IN (${placeholders}) AND s.mosque_id = ?`,
+        [...ids, mosqueIdFor(req.user!)] as SqlParam[]
       );
     });
 
@@ -270,12 +275,16 @@ studentsRouter.post(
     await assertHalaqaAccess(req.user!, body.halaqa_id);
     let info;
     for (let attempt = 0; ; attempt++) {
-      const code = body.code ?? (await nextStudentCode());
+      const generatedCode = body.code ?? (await nextStudentCode(mosqueIdFor(req.user!)));
+      const code =
+        body.code ??
+        (attempt === 0 ? generatedCode : `${generatedCode}${String(attempt).padStart(2, "0")}`);
       try {
         info = await db().run(
-          `INSERT INTO students (code, name, halaqa_id, birth_date, student_phone, parent_phone, avatar_url)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO students (mosque_id, code, name, halaqa_id, birth_date, student_phone, parent_phone, avatar_url)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           [
+            mosqueIdFor(req.user!),
             code,
             body.name,
             body.halaqa_id,
@@ -292,7 +301,7 @@ studentsRouter.post(
     }
 
     res.status(201).json({
-      data: await db().get(`${SELECT_STUDENT} WHERE s.id = ?`, [info.lastInsertRowid]),
+      data: await db().get(`${SELECT_STUDENT} WHERE s.id = ? AND s.mosque_id = ?`, [info.lastInsertRowid, mosqueIdFor(req.user!)]),
     });
   })
 );
@@ -324,8 +333,8 @@ studentsRouter.patch(
     }
 
     const current = await db().get<Record<string, SqlParam>>(
-      "SELECT * FROM students WHERE id = ?",
-      [id]
+      "SELECT * FROM students WHERE id = ? AND mosque_id = ?",
+      [id, mosqueIdFor(req.user!)]
     );
     if (!current) throw ApiError.notFound("الطالب غير موجود");
 
@@ -334,7 +343,7 @@ studentsRouter.patch(
          name = ?, code = ?, halaqa_id = ?, birth_date = ?,
          student_phone = ?, parent_phone = ?,
          avatar_url = ?, is_active = ?
-       WHERE id = ?`,
+      WHERE id = ? AND mosque_id = ?`,
       [
         body.name ?? current.name,
         body.code ?? current.code,
@@ -346,10 +355,11 @@ studentsRouter.patch(
         // منطقيّ صريح: عمود Postgres من نوع boolean لا يقبل 0/1
         body.is_active !== undefined ? body.is_active : Boolean(current.is_active),
         id,
+        mosqueIdFor(req.user!),
       ]
     );
 
-    res.json({ data: await db().get(`${SELECT_STUDENT} WHERE s.id = ?`, [id]) });
+    res.json({ data: await db().get(`${SELECT_STUDENT} WHERE s.id = ? AND s.mosque_id = ?`, [id, mosqueIdFor(req.user!)]) });
   })
 );
 
@@ -366,8 +376,8 @@ studentsRouter.delete(
     const hard = req.query.hard === "true";
 
     const info = hard
-      ? await db().run("DELETE FROM students WHERE id = ?", [id])
-      : await db().run("UPDATE students SET is_active = FALSE WHERE id = ?", [id]);
+      ? await db().run("DELETE FROM students WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)])
+      : await db().run("UPDATE students SET is_active = FALSE WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
 
     if (info.changes === 0) throw ApiError.notFound("الطالب غير موجود");
     res.status(204).end();
@@ -396,10 +406,13 @@ studentsRouter.patch(
 
     const { status } = parse(z.object({ status: z.enum(STUDENT_STATUSES) }), req.body);
 
-    const info = await db().run("UPDATE students SET status = ? WHERE id = ?", [status, id]);
+    const info = await db().run(
+      "UPDATE students SET status = ? WHERE id = ? AND mosque_id = ?",
+      [status, id, mosqueIdFor(req.user!)]
+    );
     if (info.changes === 0) throw ApiError.notFound("الطالب غير موجود");
 
-    res.json({ data: await db().get(`${SELECT_STUDENT} WHERE s.id = ?`, [id]) });
+    res.json({ data: await db().get(`${SELECT_STUDENT} WHERE s.id = ? AND s.mosque_id = ?`, [id, mosqueIdFor(req.user!)]) });
   })
 );
 
@@ -415,8 +428,8 @@ studentsRouter.get(
     const q = parse(pagination, req.query);
 
     const student = await db().get<{ points: number }>(
-      "SELECT points FROM students WHERE id = ?",
-      [id]
+      "SELECT points FROM students WHERE id = ? AND mosque_id = ?",
+      [id, mosqueIdFor(req.user!)]
     );
     if (!student) throw ApiError.notFound("الطالب غير موجود");
 
@@ -424,10 +437,10 @@ studentsRouter.get(
       `SELECT p.id, p.delta, p.reason, p.kind, p.reference_id AS "referenceId",
               p.created_at AS "createdAt", COALESCE(u.name, '') AS "createdBy"
        FROM point_transactions p
-       LEFT JOIN users u ON u.id = p.created_by
-       WHERE p.student_id = ?
+       LEFT JOIN users u ON u.id = p.created_by AND u.mosque_id = ?
+       WHERE p.student_id = ? AND p.mosque_id = ?
        ORDER BY p.id DESC LIMIT ? OFFSET ?`,
-      [id, q.limit, q.offset]
+      [mosqueIdFor(req.user!), id, mosqueIdFor(req.user!), q.limit, q.offset]
     );
 
     res.json({ data, meta: { balance: student.points } });
@@ -454,8 +467,8 @@ studentsRouter.post(
     );
 
     const student = await db().get<{ id: number; points: number }>(
-      "SELECT id, points FROM students WHERE id = ?",
-      [id]
+      "SELECT id, points FROM students WHERE id = ? AND mosque_id = ?",
+      [id, mosqueIdFor(req.user!)]
     );
     if (!student) throw ApiError.notFound("الطالب غير موجود");
 
@@ -476,7 +489,7 @@ studentsRouter.post(
      * أما الأستاذ والمشرف فلا يتجاوزان 25 إضافةً و10 خصماً في اليوم.
      * الإضافة والخصم يُحسبان منفصلين فلا يُرمَّم أحدهما بالآخر.
      */
-    if (req.user!.role !== "ADMIN") {
+    if (req.user!.role !== "ADMIN" && req.user!.role !== "SUPER_ADMIN") {
       const totals = await dailyManualTotals(req.user!.id, id);
       const used = delta > 0 ? totals.added : totals.deducted;
       const limit = delta > 0 ? DAILY_MANUAL_LIMITS.add : DAILY_MANUAL_LIMITS.deduct;
@@ -509,10 +522,10 @@ studentsRouter.post(
 /* ==================== الصورة الشخصية ==================== */
 
 /** يقرأ الطالب أو يرمي 404. */
-async function avatarOf(id: number): Promise<string | null> {
+async function avatarOf(id: number, mosqueId: number): Promise<string | null> {
   const row = await db().get<{ url: string | null }>(
-    "SELECT avatar_url AS url FROM students WHERE id = ?",
-    [id]
+    "SELECT avatar_url AS url FROM students WHERE id = ? AND mosque_id = ?",
+    [id, mosqueId]
   );
   if (!row) throw ApiError.notFound("الطالب غير موجود");
   return row.url;
@@ -529,15 +542,16 @@ studentsRouter.post(
   asyncHandler(async (req, res) => {
     const id = parse(idParam, req.params.id);
     const { data } = parse(z.object({ data: z.string().min(1) }), req.body);
+    await assertStudentAccess(req.user!, id);
 
-    const previous = await avatarOf(id);
+    const previous = await avatarOf(id, mosqueIdFor(req.user!));
     const url = await saveAvatar(data);
 
-    await db().run("UPDATE students SET avatar_url = ? WHERE id = ?", [url, id]);
+    await db().run("UPDATE students SET avatar_url = ? WHERE id = ? AND mosque_id = ?", [url, id, mosqueIdFor(req.user!)]);
     // بعد نجاح التحديث لا قبله: لو فشل الحفظ بقيت الصورة القديمة سليمة
     await deleteAvatar(previous);
 
-    res.status(201).json({ data: await db().get(`${SELECT_STUDENT} WHERE s.id = ?`, [id]) });
+    res.status(201).json({ data: await db().get(`${SELECT_STUDENT} WHERE s.id = ? AND s.mosque_id = ?`, [id, mosqueIdFor(req.user!)]) });
   })
 );
 
@@ -547,12 +561,13 @@ studentsRouter.delete(
   requireStudentManager,
   asyncHandler(async (req, res) => {
     const id = parse(idParam, req.params.id);
-    const previous = await avatarOf(id);
+    await assertStudentAccess(req.user!, id);
+    const previous = await avatarOf(id, mosqueIdFor(req.user!));
 
-    await db().run("UPDATE students SET avatar_url = NULL WHERE id = ?", [id]);
+    await db().run("UPDATE students SET avatar_url = NULL WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
     await deleteAvatar(previous);
 
-    res.json({ data: await db().get(`${SELECT_STUDENT} WHERE s.id = ?`, [id]) });
+    res.json({ data: await db().get(`${SELECT_STUDENT} WHERE s.id = ? AND s.mosque_id = ?`, [id, mosqueIdFor(req.user!)]) });
   })
 );
 
@@ -563,13 +578,16 @@ studentsRouter.post(
   asyncHandler(async (req, res) => {
     const id = parse(idParam, req.params.id);
     const { halaqa_id } = parse(z.object({ halaqa_id: z.number().int().positive() }), req.body);
+    await assertStudentAccess(req.user!, id);
+    await assertHalaqaAccess(req.user!, halaqa_id);
 
-    const info = await db().run("UPDATE students SET halaqa_id = ? WHERE id = ?", [
+    const info = await db().run("UPDATE students SET halaqa_id = ? WHERE id = ? AND mosque_id = ?", [
       halaqa_id,
       id,
+      mosqueIdFor(req.user!),
     ]);
     if (info.changes === 0) throw ApiError.notFound("الطالب غير موجود");
 
-    res.json({ data: await db().get(`${SELECT_STUDENT} WHERE s.id = ?`, [id]) });
+    res.json({ data: await db().get(`${SELECT_STUDENT} WHERE s.id = ? AND s.mosque_id = ?`, [id, mosqueIdFor(req.user!)]) });
   })
 );

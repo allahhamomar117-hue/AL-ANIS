@@ -29,6 +29,8 @@ import TribesAdmin from "./pages/TribesAdmin/TribesAdmin";
 import TribesTV from "./pages/TribesTV/TribesTV";
 import FajrAttendancePage from "./pages/Fajr/FajrAttendancePage";
 import StudentBoard from "./pages/Fajr/StudentBoard";
+import MosqueSettingsPage from "./pages/Settings/MosqueSettingsPage";
+import MosquesPage from "./pages/Settings/MosquesPage";
 import { getDemoSnapshot, subscribeDemoStore } from "./demo/demoStore";
 import { useAuth } from "./context/authContext";
 
@@ -58,7 +60,12 @@ function RequireFajrAccess({ children }: { children: ReactNode }) {
 
 function LegacyStudentRedirect() {
   const { lang = "ar" } = useParams();
-  return <Navigate to={`/${lang}/students`} replace />;
+  return <Navigate to={`/${lang}/m/al-anis/students`} replace />;
+}
+
+function LegacyTVRedirect() {
+  const { lang = "ar" } = useParams();
+  return <Navigate to={`/${lang}/m/al-anis/tv`} replace />;
 }
 
 const MainRoutes = () => {
@@ -71,21 +78,23 @@ const MainRoutes = () => {
       <Route path="/:lang/login" element={<LoginPage />} />
       <Route
         path="/students"
-        element={<Navigate to="/ar/students" replace />}
+        element={<Navigate to="/ar/m/al-anis/students" replace />}
       />
-      <Route path="/:lang/students" element={<StudentBoard />} />
+      <Route path="/:lang/students" element={<LegacyStudentRedirect />} />
+      <Route path="/:lang/m/:slug/students" element={<StudentBoard />} />
       <Route
         path="/tribes-mobile"
-        element={<Navigate to="/ar/students" replace />}
+        element={<Navigate to="/ar/m/al-anis/students" replace />}
       />
       <Route
-        path="/:lang/tribes-tv"
+        path="/:lang/m/:slug/tv"
         element={
           <DemoRestrictedRoute>
             <TribesTV />
           </DemoRestrictedRoute>
         }
       />
+      <Route path="/:lang/tribes-tv" element={<LegacyTVRedirect />} />
       <Route path="/:lang/tribes-mobile" element={<LegacyStudentRedirect />} />
 
       {/* المسارات القديمة تُحوَّل إلى الجديدة حفاظاً على الروابط المحفوظة */}
@@ -178,6 +187,22 @@ const MainRoutes = () => {
           }
         />
         <Route path="settings" element={<SettingsPage />} />
+        <Route
+          path="mosque-settings"
+          element={
+            <RequireManager>
+              <MosqueSettingsPage />
+            </RequireManager>
+          }
+        />
+        <Route
+          path="mosques"
+          element={
+            <RequireSuperAdmin>
+              <MosquesPage />
+            </RequireSuperAdmin>
+          }
+        />
 
         <Route
           path="admin/tribes"

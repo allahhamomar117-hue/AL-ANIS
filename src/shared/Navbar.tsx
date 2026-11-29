@@ -19,6 +19,10 @@ import {
   FaSignOutAlt,
   FaFlag,
   FaSun,
+  FaTv,
+  FaLink,
+  FaBuilding,
+  FaCog,
 } from "react-icons/fa";
 
 import ConfirmDialog from "./ConfirmDialog";
@@ -28,6 +32,7 @@ import { useAuth } from "../context/authContext";
 import { halaqatApi } from "../lib/api";
 import { useIntensiveHalaqat } from "../lib/api/useIntensiveHalaqat";
 import { isDemoMode } from "../demo/demoStore";
+import { useToast } from "./toast/toastContext";
 
 /**
  * تبويبات خارج دور المشرف التشغيلي: سجلّات الطلاب، ولوحة الصدارة
@@ -59,11 +64,16 @@ function ViewerNavbar() {
             lang === "ar" ? "rtl" : "ltr"
           }`}
       >
-        <img
-          src={logo}
-          alt="logo"
-          className="h-11 w-auto shrink-0 object-contain md:h-14"
-        />
+        <div className="flex min-w-0 items-center gap-2">
+          <img
+            src={me?.mosque.logoUrl || logo}
+            alt={me?.mosque.name ?? "logo"}
+            className="h-11 w-auto shrink-0 object-contain md:h-14"
+          />
+          <span className="hidden max-w-36 truncate text-sm font-bold text-gray-700 dark:text-gray-200 lg:block">
+            {me?.mosque.name}
+          </span>
+        </div>
         <div className="flex-1" />
         {me && (
           <span className="hidden text-sm font-semibold text-gray-700 dark:text-gray-200 sm:inline">
@@ -112,6 +122,7 @@ function StaffNavbar() {
   const location = useLocation();
   const { lang } = useParams();
   const { t } = useTranslation();
+  const { notify } = useToast();
 
   const isArabic = lang === "ar";
   const demoMode = isDemoMode();
@@ -143,6 +154,16 @@ function StaffNavbar() {
 
   const [quickPoints, setQuickPoints] = useState(false);
   const [dailyReport, setDailyReport] = useState(false);
+  const mosqueSlug = me?.mosque.slug ?? "al-anis";
+  const copyStudentPortal = async () => {
+    const url = `${window.location.origin}/${lang ?? "ar"}/m/${mosqueSlug}/students`;
+    try {
+      await navigator.clipboard.writeText(url);
+      notify("تم نسخ رابط بوابة الطلاب");
+    } catch {
+      notify("تعذّر نسخ الرابط من هذا المتصفح", "error");
+    }
+  };
 
   /* ===== Navigation Items ===== */
   /*
@@ -227,6 +248,20 @@ function StaffNavbar() {
       superAdminOnly: true,
     },
     {
+      key: "mosque-settings",
+      title: t("mosqueSettings.navTitle"),
+      icon: FaCog,
+      path: "mosque-settings",
+      adminOnly: true,
+    },
+    {
+      key: "mosques",
+      title: t("mosquesPage.navTitle"),
+      icon: FaBuilding,
+      path: "mosques",
+      superAdminOnly: true,
+    },
+    {
       key: "tribes-admin",
       title: "إدارة القبائل",
       icon: FaFlag,
@@ -260,12 +295,17 @@ function StaffNavbar() {
           }`}
       >
         {/* ===== Logo ===== */}
-        <img
-          src={logo}
-          alt="logo"
-          onClick={() => navigate(`/${lang}`)}
-          className="h-11 md:h-14 w-auto shrink-0 cursor-pointer object-contain"
-        />
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+          <img
+            src={me?.mosque.logoUrl || logo}
+            alt={me?.mosque.name ?? "logo"}
+            onClick={() => navigate(`/${lang}`)}
+            className="h-11 md:h-14 w-auto shrink-0 cursor-pointer object-contain"
+          />
+          <span className="hidden max-w-24 truncate text-xs font-bold text-gray-700 dark:text-gray-200 xl:block">
+            {me?.mosque.name}
+          </span>
+        </div>
 
         {/* ===== التنقّل — على الشاشات المتوسطة فأكبر فقط ===== */}
         <div className="hidden min-w-0 flex-1 overflow-x-auto scrollbar-hide md:mx-0 md:block xl:mx-1 2xl:mx-4">
@@ -293,6 +333,31 @@ function StaffNavbar() {
 
         {/* على الجوال: مساحة مرنة تدفع الأزرار إلى الطرف */}
         <div className="flex-1 md:hidden" />
+
+        <button
+          type="button"
+          onClick={() =>
+            window.open(
+              `/${lang ?? "ar"}/m/${mosqueSlug}/tv`,
+              "_blank",
+              "noopener,noreferrer",
+            )
+          }
+          title="فتح شاشة التلفاز لهذا الجامع"
+          aria-label="فتح شاشة التلفاز لهذا الجامع"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
+        >
+          <FaTv className="text-lg" />
+        </button>
+        <button
+          type="button"
+          onClick={() => void copyStudentPortal()}
+          title="نسخ رابط بوابة الطلاب لهذا الجامع"
+          aria-label="نسخ رابط بوابة الطلاب لهذا الجامع"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
+        >
+          <FaLink className="text-lg" />
+        </button>
 
         {/* ===== نقاط سريعة ===== */}
         <button

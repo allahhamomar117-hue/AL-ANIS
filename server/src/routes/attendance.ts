@@ -7,7 +7,7 @@ import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { attendanceStatus, idParam, isoDate, pagination, today } from "../lib/schemas.js";
 import { addPoints, revertPointsFor } from "../services/points.js";
 import { countedSession } from "../services/attendanceSql.js";
-import { applyScope, assertHalaqaAccess } from "../services/scope.js";
+import { applyScope, assertHalaqaAccess, mosqueIdFor } from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
 import type { AuthUser } from "../middleware/auth.js";
 
@@ -30,28 +30,29 @@ const SELECT_SESSION = `
          a.teacher_status       AS "teacherStatus",
          a.notes
   FROM attendance_sessions a
-  LEFT JOIN halaqat h ON h.id = a.halaqa_id
+  LEFT JOIN halaqat h ON h.id = a.halaqa_id AND h.mosque_id = a.mosque_id
 `;
 
 /** يتحقق أن الجلسة ضمن نطاق المستخدم (تُستخدم قبل تعديل أو حذف جلسة). */
 async function assertSessionAccess(user: AuthUser, sessionId: number): Promise<void> {
-  const row = await db().get<{ halaqaId: number }>(
-    `SELECT halaqa_id AS "halaqaId" FROM attendance_sessions WHERE id = ?`,
-    [sessionId]
+  const row = await db().get<{ halaqaId: number; mosqueId: number }>(
+    `SELECT halaqa_id AS "halaqaId", mosque_id AS "mosqueId"
+     FROM attendance_sessions WHERE id = ? AND mosque_id = ?`,
+    [sessionId, mosqueIdFor(user)]
   );
   if (!row) throw ApiError.notFound("الجلسة غير موجودة");
   await assertHalaqaAccess(user, row.halaqaId);
 }
 
-function entriesOf(sessionId: number) {
+function entriesOf(sessionId: number, mosqueId: number) {
   return db().all(
     `SELECT e.id, e.student_id AS "studentId", s.name, s.code,
             s.avatar_url AS "avatarUrl", e.status
      FROM attendance_entries e
      JOIN students s ON s.id = e.student_id
-     WHERE e.session_id = ?
+    WHERE e.session_id = ? AND e.mosque_id = ? AND s.mosque_id = ?
      ORDER BY s.name`,
-    [sessionId]
+    [sessionId, mosqueId, mosqueId]
   );
 }
 
@@ -106,7 +107,7 @@ attendanceRouter.get(
     // الجلسات قليلة في الصفحة الواحدة، فالتسلسل هنا أوضح من التوازي
     const data = [];
     for (const session of sessions) {
-      data.push({ ...session, students: await entriesOf(session.id) });
+      data.push({ ...session, students: await entriesOf(session.id, mosqueIdFor(req.user!)) });
     }
 
     res.json({ data });
@@ -128,14 +129,14 @@ attendanceRouter.get(
     const halaqa = await db().get(
       `SELECT h.id, h.name, COALESCE(u.name, '') AS teacher
        FROM halaqat h LEFT JOIN users u ON u.id = h.teacher_id
-       WHERE h.id = ?`,
-      [halaqaId]
+      WHERE h.id = ? AND h.mosque_id = ?`,
+          [halaqaId, mosqueIdFor(req.user!)]
     );
     if (!halaqa) throw ApiError.notFound("الحلقة غير موجودة");
 
     const session = await db().get<SessionRow>(
-      `${SELECT_SESSION} WHERE a.halaqa_id = ? AND a.date = ?`,
-      [halaqaId, date]
+      `${SELECT_SESSION} WHERE a.halaqa_id = ? AND a.date = ? AND a.mosque_id = ?`,
+      [halaqaId, date, mosqueIdFor(req.user!)]
     );
 
     const students = await db().all(
@@ -144,9 +145,9 @@ attendanceRouter.get(
        FROM students s
        LEFT JOIN attendance_entries e
          ON e.student_id = s.id AND e.session_id = ?
-       WHERE s.halaqa_id = ? AND ${visibleStudent("s")}
+      WHERE s.halaqa_id = ? AND s.mosque_id = ? AND ${visibleStudent("s")}
        ORDER BY s.name`,
-      [session?.id ?? -1, halaqaId]
+      [session?.id ?? -1, halaqaId, mosqueIdFor(req.user!)]
     );
 
     /*
@@ -160,8 +161,8 @@ attendanceRouter.get(
     const recorded = session
       ? Boolean(
           await db().get<{ id: number }>(
-            "SELECT id FROM attendance_entries WHERE session_id = ? LIMIT 1",
-            [session.id]
+            "SELECT id FROM attendance_entries WHERE session_id = ? AND mosque_id = ? LIMIT 1",
+            [session.id, mosqueIdFor(req.user!)]
           )
         )
       : false;
@@ -208,12 +209,15 @@ attendanceRouter.post(
 
     await assertHalaqaAccess(req.user!, body.halaqaId);
 
-    const halaqa = await db().get("SELECT id FROM halaqat WHERE id = ?", [body.halaqaId]);
+    const halaqa = await db().get(
+      "SELECT id FROM halaqat WHERE id = ? AND mosque_id = ?",
+      [body.halaqaId, mosqueIdFor(req.user!)]
+    );
     if (!halaqa) throw ApiError.notFound("الحلقة غير موجودة");
 
     const rows = await db().all<{ id: number }>(
-      `SELECT id FROM students WHERE halaqa_id = ? AND ${visibleStudent("")}`,
-      [body.halaqaId]
+      `SELECT id FROM students WHERE halaqa_id = ? AND mosque_id = ? AND ${visibleStudent("")}`,
+      [body.halaqaId, mosqueIdFor(req.user!)]
     );
     const validIds = new Set(rows.map((s) => s.id));
 
@@ -224,30 +228,33 @@ attendanceRouter.post(
 
     const sessionId = await tx(async () => {
       await db().run(
-        `INSERT INTO attendance_sessions (halaqa_id, date, teacher_status, notes, recorded_by)
-         VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO attendance_sessions (mosque_id, halaqa_id, date, teacher_status, notes, recorded_by)
+         VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (halaqa_id, date) DO UPDATE SET
            teacher_status = excluded.teacher_status,
            notes          = excluded.notes,
            recorded_by    = excluded.recorded_by,
            updated_at     = ${nowExpr()}`,
-        [body.halaqaId, body.date, body.teacherStatus, body.notes ?? null, req.user!.id]
+        [mosqueIdFor(req.user!), body.halaqaId, body.date, body.teacherStatus, body.notes ?? null, req.user!.id]
       );
 
       const session = await db().get<{ id: number }>(
-        "SELECT id FROM attendance_sessions WHERE halaqa_id = ? AND date = ?",
-        [body.halaqaId, body.date]
+        "SELECT id FROM attendance_sessions WHERE halaqa_id = ? AND date = ? AND mosque_id = ?",
+        [body.halaqaId, body.date, mosqueIdFor(req.user!)]
       );
       const id = session!.id;
 
       // إعادة النقاط الممنوحة سابقاً لهذه الجلسة قبل إعادة الاحتساب
       await revertPointsFor("attendance", id);
-      await db().run("DELETE FROM attendance_entries WHERE session_id = ?", [id]);
+      await db().run("DELETE FROM attendance_entries WHERE session_id = ? AND mosque_id = ?", [
+        id,
+        mosqueIdFor(req.user!),
+      ]);
 
       for (const student of body.students) {
         await db().run(
-          "INSERT INTO attendance_entries (session_id, student_id, status) VALUES (?, ?, ?)",
-          [id, student.id, student.status]
+          "INSERT INTO attendance_entries (mosque_id, session_id, student_id, status) VALUES (?, ?, ?, ?)",
+          [mosqueIdFor(req.user!), id, student.id, student.status]
         );
         if (student.status === "present" || student.status === "late") {
           await addPoints({
@@ -264,8 +271,11 @@ attendanceRouter.post(
       return id;
     });
 
-    const session = await db().get<SessionRow>(`${SELECT_SESSION} WHERE a.id = ?`, [sessionId]);
-    res.status(201).json({ data: { ...session, students: await entriesOf(sessionId) } });
+    const session = await db().get<SessionRow>(
+      `${SELECT_SESSION} WHERE a.id = ? AND a.mosque_id = ?`,
+      [sessionId, mosqueIdFor(req.user!)]
+    );
+    res.status(201).json({ data: { ...session, students: await entriesOf(sessionId, mosqueIdFor(req.user!)) } });
   })
 );
 
@@ -274,10 +284,13 @@ attendanceRouter.get(
   "/sessions/:id",
   asyncHandler(async (req, res) => {
     const id = parse(idParam, req.params.id);
-    const session = await db().get<SessionRow>(`${SELECT_SESSION} WHERE a.id = ?`, [id]);
+    const session = await db().get<SessionRow>(
+      `${SELECT_SESSION} WHERE a.id = ? AND a.mosque_id = ?`,
+      [id, mosqueIdFor(req.user!)]
+    );
     if (!session) throw ApiError.notFound("الجلسة غير موجودة");
     await assertHalaqaAccess(req.user!, session.halaqaId);
-    res.json({ data: { ...session, students: await entriesOf(id) } });
+    res.json({ data: { ...session, students: await entriesOf(id, mosqueIdFor(req.user!)) } });
   })
 );
 
@@ -290,22 +303,28 @@ attendanceRouter.patch(
     const { status } = parse(z.object({ status: attendanceStatus }), req.body);
 
     const session = await db().get<{ id: number; date: string; halaqaId: number }>(
-      `SELECT id, date, halaqa_id AS "halaqaId" FROM attendance_sessions WHERE id = ?`,
-      [sessionId]
+      `SELECT id, date, halaqa_id AS "halaqaId" FROM attendance_sessions
+       WHERE id = ? AND mosque_id = ?`,
+      [sessionId, mosqueIdFor(req.user!)]
     );
     if (!session) throw ApiError.notFound("الجلسة غير موجودة");
     await assertHalaqaAccess(req.user!, session.halaqaId);
+    const student = await db().get<{ id: number }>(
+      "SELECT id FROM students WHERE id = ? AND halaqa_id = ? AND mosque_id = ?",
+      [studentId, session.halaqaId, mosqueIdFor(req.user!)]
+    );
+    if (!student) throw ApiError.notFound("الطالب غير موجود في هذه الحلقة");
 
     await tx(async () => {
       const previous = await db().get<{ status: string }>(
-        "SELECT status FROM attendance_entries WHERE session_id = ? AND student_id = ?",
-        [sessionId, studentId]
+        "SELECT status FROM attendance_entries WHERE session_id = ? AND student_id = ? AND mosque_id = ?",
+        [sessionId, studentId, mosqueIdFor(req.user!)]
       );
 
       await db().run(
-        `INSERT INTO attendance_entries (session_id, student_id, status) VALUES (?, ?, ?)
+        `INSERT INTO attendance_entries (mosque_id, session_id, student_id, status) VALUES (?, ?, ?, ?)
          ON CONFLICT (session_id, student_id) DO UPDATE SET status = excluded.status`,
-        [sessionId, studentId, status]
+        [mosqueIdFor(req.user!), sessionId, studentId, status]
       );
 
       const wasPresent = previous ? ["present", "late"].includes(previous.status) : false;
@@ -325,7 +344,7 @@ attendanceRouter.patch(
       }
     });
 
-    res.json({ data: await entriesOf(sessionId) });
+    res.json({ data: await entriesOf(sessionId, mosqueIdFor(req.user!)) });
   })
 );
 
@@ -336,25 +355,40 @@ attendanceRouter.delete(
     const sessionId = parse(idParam, req.params.sessionId);
     const studentId = parse(idParam, req.params.studentId);
     await assertSessionAccess(req.user!, sessionId);
+    const session = await db().get<{ halaqaId: number }>(
+      "SELECT halaqa_id AS \"halaqaId\" FROM attendance_sessions WHERE id = ? AND mosque_id = ?",
+      [sessionId, mosqueIdFor(req.user!)]
+    );
+    const student = session
+      ? await db().get<{ id: number }>(
+          "SELECT id FROM students WHERE id = ? AND halaqa_id = ? AND mosque_id = ?",
+          [studentId, session.halaqaId, mosqueIdFor(req.user!)]
+        )
+      : null;
+    if (!student) throw ApiError.notFound("الطالب غير موجود في هذه الحلقة");
 
     const info = await tx(async () => {
       const result = await db().run(
-        "DELETE FROM attendance_entries WHERE session_id = ? AND student_id = ?",
-        [sessionId, studentId]
+        "DELETE FROM attendance_entries WHERE session_id = ? AND student_id = ? AND mosque_id = ?",
+        [sessionId, studentId, mosqueIdFor(req.user!)]
       );
 
       if (result.changes > 0) {
         const rows = await db().all<{ id: number; delta: number }>(
           `SELECT id, delta FROM point_transactions
-           WHERE kind = 'attendance' AND reference_id = ? AND student_id = ?`,
-          [sessionId, studentId]
+           WHERE kind = 'attendance' AND reference_id = ? AND student_id = ? AND mosque_id = ?`,
+          [sessionId, studentId, mosqueIdFor(req.user!)]
         );
         for (const row of rows) {
-          await db().run("UPDATE students SET points = points - ? WHERE id = ?", [
+          await db().run("UPDATE students SET points = points - ? WHERE id = ? AND mosque_id = ?", [
             row.delta,
             studentId,
+            mosqueIdFor(req.user!),
           ]);
-          await db().run("DELETE FROM point_transactions WHERE id = ?", [row.id]);
+          await db().run("DELETE FROM point_transactions WHERE id = ? AND mosque_id = ?", [
+            row.id,
+            mosqueIdFor(req.user!),
+          ]);
         }
       }
       return result;
@@ -374,7 +408,10 @@ attendanceRouter.delete(
 
     const info = await tx(async () => {
       await revertPointsFor("attendance", id);
-      return db().run("DELETE FROM attendance_sessions WHERE id = ?", [id]);
+      return db().run("DELETE FROM attendance_sessions WHERE id = ? AND mosque_id = ?", [
+        id,
+        mosqueIdFor(req.user!),
+      ]);
     });
 
     if (info.changes === 0) throw ApiError.notFound("الجلسة غير موجودة");

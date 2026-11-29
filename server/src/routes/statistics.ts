@@ -315,7 +315,7 @@ statisticsRouter.get(
                 SUM(CASE WHEN e.status = 'excused' THEN 1 ELSE 0 END) AS excused,
                 COUNT(*) AS total
          FROM attendance_entries e
-         JOIN attendance_sessions s ON s.id = e.session_id
+         JOIN attendance_sessions s ON s.id = e.session_id AND s.mosque_id = e.mosque_id
          ${whereOf(attendanceWindowWhere)}
          GROUP BY ${attendanceBucket}
          ORDER BY bucket`,

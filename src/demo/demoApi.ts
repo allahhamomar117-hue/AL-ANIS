@@ -114,6 +114,7 @@ export async function handleDemoApiRequest(
     (path === "/fajr/toggle" && method === "POST");
   if (
     isProtectedFajrRequest &&
+    user?.role !== "SUPER_ADMIN" &&
     user?.role !== "ADMIN" &&
     user?.role !== "TEACHER"
   ) {
@@ -125,6 +126,22 @@ export async function handleDemoApiRequest(
     return { token: "local-demo-session", user: user as AuthUser };
   }
   if (cleanPath.startsWith("/auth/") && method === "POST") return { message: "تم تنفيذ العملية في وضع التجربة", expires_in_minutes: 5 };
+
+  const publicMosqueMatch = cleanPath.match(/^\/mosques\/public\/([^/]+)$/);
+  if (publicMosqueMatch && method === "GET") {
+    if (decodeURIComponent(publicMosqueMatch[1]) !== "al-anis") {
+      throw new Error("الجامع غير موجود أو غير مفعّل");
+    }
+    return {
+      mosque: {
+        id: 1,
+        name: "الأنيس",
+        slug: "al-anis",
+        logoUrl: null,
+        isActive: true,
+      },
+    };
+  }
 
   if (cleanPath === "/fajr" && method === "GET") {
     const snapshot = getDemoSnapshot().data;
@@ -189,7 +206,11 @@ export async function handleDemoApiRequest(
     const date = queryString(query, "date", localToday());
     const data = getDemoSnapshot().data;
     const leaderboard = createDemoFajrLeaderboard(data.students, data.fajrAttendance, date);
-    return { data: leaderboard, meta: { date, totalFajr: leaderboard.reduce((total, student) => total + student.totalFajr, 0) } };
+    return {
+      mosque: { id: 1, name: "الأنيس", slug: "al-anis", logoUrl: null, isActive: true },
+      data: leaderboard,
+      meta: { date, totalFajr: leaderboard.reduce((total, student) => total + student.totalFajr, 0) },
+    };
   }
 
   if (cleanPath === "/halaqat" && method === "GET") {

@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db, tx, type SqlParam } from "../db/index.js";
-import { asyncHandler, parse } from "../lib/http.js";
+import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { idParam, isoDate, today } from "../lib/schemas.js";
 import { requireRole } from "../middleware/auth.js";
-import { applyScope, assertHalaqaAccess, assertStudentAccess } from "../services/scope.js";
+import { applyScope, assertHalaqaAccess, assertStudentAccess, mosqueIdFor } from "../services/scope.js";
 import { addPoints, FAJR_POINTS_PER_PRAYER, revertPointsFor } from "../services/points.js";
+import { findPublicMosque } from "../services/publicMosque.js";
 
 export const fajrRouter = Router();
 export const fajrLeaderboardRouter = Router();
@@ -87,9 +88,9 @@ fajrRouter.get(
               s.halaqa_id AS "halaqaId", h.name AS halaqa,
               CASE WHEN f.id IS NULL THEN FALSE ELSE TRUE END AS prayed
        FROM students s
-       JOIN halaqat h ON h.id = s.halaqa_id
+       JOIN halaqat h ON h.id = s.halaqa_id AND h.mosque_id = s.mosque_id
        LEFT JOIN fajr_attendance f
-         ON f.student_id = s.id AND f.date = ?
+         ON f.student_id = s.id AND f.date = ? AND f.mosque_id = s.mosque_id
        WHERE ${where.join(" AND ")}
        ORDER BY h.sort_order, h.name, s.name`,
       params,
@@ -115,24 +116,25 @@ fajrRouter.post(
       req.body,
     );
     await assertStudentAccess(req.user!, body.studentId);
+    const mosqueId = mosqueIdFor(req.user!);
 
     if (body.prayed) {
       await tx(async () => {
         await db().run(
-          `INSERT INTO fajr_attendance (student_id, date, recorded_by)
-           VALUES (?, ?, ?)
+          `INSERT INTO fajr_attendance (mosque_id, student_id, date, recorded_by)
+           VALUES (?, ?, ?, ?)
            ON CONFLICT (student_id, date) DO NOTHING`,
-          [body.studentId, body.date, req.user!.id],
+          [mosqueId, body.studentId, body.date, req.user!.id],
         );
         const attendance = await db().get<{ id: number }>(
-          "SELECT id FROM fajr_attendance WHERE student_id = ? AND date = ?",
-          [body.studentId, body.date],
+          "SELECT id FROM fajr_attendance WHERE student_id = ? AND date = ? AND mosque_id = ?",
+          [body.studentId, body.date, mosqueId],
         );
         if (!attendance) throw new Error("تعذّر تثبيت حضور الفجر");
 
         const bonus = await db().get<{ id: number }>(
-          "SELECT id FROM point_transactions WHERE kind = 'fajr' AND reference_id = ?",
-          [attendance.id],
+          "SELECT id FROM point_transactions WHERE kind = 'fajr' AND reference_id = ? AND mosque_id = ?",
+          [attendance.id, mosqueId],
         );
         if (!bonus) {
           await addPoints({
@@ -148,12 +150,12 @@ fajrRouter.post(
     } else {
       await tx(async () => {
         const attendance = await db().get<{ id: number }>(
-          "SELECT id FROM fajr_attendance WHERE student_id = ? AND date = ?",
-          [body.studentId, body.date],
+          "SELECT id FROM fajr_attendance WHERE student_id = ? AND date = ? AND mosque_id = ?",
+          [body.studentId, body.date, mosqueId],
         );
         if (!attendance) return;
         await revertPointsFor("fajr", attendance.id);
-        await db().run("DELETE FROM fajr_attendance WHERE id = ?", [attendance.id]);
+        await db().run("DELETE FROM fajr_attendance WHERE id = ? AND mosque_id = ?", [attendance.id, mosqueId]);
       });
     }
 
@@ -161,14 +163,22 @@ fajrRouter.post(
   }),
 );
 
-/** GET /api/fajr/leaderboard?date= — intentionally public and read-only. */
+/** GET /api/fajr/leaderboard?slug=&date= — public, read-only and tenant-bound. */
 fajrLeaderboardRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const { date } = parse(
-      z.object({ date: isoDate.default(() => today()) }),
+    const query = parse(
+      z.object({
+        date: isoDate.default(() => today()),
+        slug: z.string().trim().min(1).optional(),
+        mosqueId: z.coerce.number().int().positive().optional(),
+      }).refine((value) => !(value.slug && value.mosqueId), {
+        message: "أرسل slug أو mosqueId وليس كليهما",
+      }),
       req.query,
     );
+    const mosque = await findPublicMosque({ slug: query.slug, mosqueId: query.mosqueId });
+    if (!mosque) throw ApiError.notFound("الجامع غير موجود أو غير مفعّل");
     const [students, fajrDates] = await Promise.all([
       db().all<FajrAggregateRow>(
         `SELECT s.id, s.name, s.avatar_url AS "avatarUrl",
@@ -183,17 +193,17 @@ fajrLeaderboardRouter.get(
          LEFT JOIN halaqat h ON h.id = s.halaqa_id
          LEFT JOIN (
            SELECT student_id, COUNT(*) AS total
-           FROM fajr_attendance GROUP BY student_id
+           FROM fajr_attendance WHERE mosque_id = ? GROUP BY student_id
          ) f ON f.student_id = s.id
          LEFT JOIN (
            SELECT student_id,
                   SUM(CASE WHEN to_page IS NOT NULL THEN to_page - page_number + 1 ELSE 1 END) AS pages,
                   COUNT(*) AS count
-           FROM recitations GROUP BY student_id
+           FROM recitations WHERE mosque_id = ? GROUP BY student_id
          ) r ON r.student_id = s.id
          LEFT JOIN (
            SELECT student_id, COUNT(*) AS count
-           FROM student_assignments GROUP BY student_id
+           FROM student_assignments WHERE mosque_id = ? GROUP BY student_id
          ) a ON a.student_id = s.id
          LEFT JOIN (
            SELECT e.student_id,
@@ -201,14 +211,17 @@ fajrLeaderboardRouter.get(
                   COUNT(DISTINCT s.date) AS total
            FROM attendance_entries e
            JOIN attendance_sessions s ON s.id = e.session_id
+           WHERE e.mosque_id = ? AND s.mosque_id = ?
            GROUP BY e.student_id
          ) att ON att.student_id = s.id
-         WHERE s.is_active = TRUE AND s.status = 'active'`,
+         WHERE s.is_active = TRUE AND s.status = 'active' AND s.mosque_id = ?`,
+        [mosque.id, mosque.id, mosque.id, mosque.id, mosque.id, mosque.id],
       ),
       db().all<FajrDateRow>(
         `SELECT student_id AS "studentId", CAST(date AS TEXT) AS date
-         FROM fajr_attendance
+         FROM fajr_attendance WHERE mosque_id = ?
          ORDER BY student_id, date DESC`,
+        [mosque.id],
       ),
     ]);
 
@@ -234,8 +247,8 @@ fajrLeaderboardRouter.get(
           attendedDays,
           totalDays,
           attendance: totalDays ? Math.round((attendedDays / totalDays) * 100) : 0,
-          currentStreak: currentStreak(dates, date),
-          prayedToday: dates.has(date),
+          currentStreak: currentStreak(dates, query.date),
+          prayedToday: dates.has(query.date),
           rankTitle: rankTitle(Number(student.totalFajr)),
         };
       })
@@ -247,8 +260,12 @@ fajrLeaderboardRouter.get(
       .map((student, index) => ({ ...student, rank: index + 1 }));
 
     res.json({
+      mosque,
       data,
-      meta: { date, totalFajr: data.reduce((total, student) => total + student.totalFajr, 0) },
+      meta: {
+        date: query.date,
+        totalFajr: data.reduce((total, student) => total + student.totalFajr, 0),
+      },
     });
   }),
 );

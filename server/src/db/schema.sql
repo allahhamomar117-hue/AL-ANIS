@@ -4,6 +4,17 @@
 
 PRAGMA foreign_keys = ON;
 
+CREATE TABLE IF NOT EXISTS mosques (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT    NOT NULL,
+  slug       TEXT    NOT NULL UNIQUE,
+  logo_url   TEXT,
+  is_active  INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+INSERT OR IGNORE INTO mosques (id, name, slug, is_active)
+VALUES (1, 'الأنيس', 'al-anis', 1);
+
 -- المستخدمون: المدير والمشرفون والمدرّسون (الدخول باسم المستخدم وكلمة المرور)
 --   ADMIN      : يرى كل شيء ويدير حسابات الكادر (إنشاء/تعديل/تعطيل).
 --   SUPERVISOR : يرى كل الحلقات والطلاب والتقارير، بلا إدارة حسابات.
@@ -13,13 +24,14 @@ PRAGMA foreign_keys = ON;
 -- NULL = المعهد كامل، وقيمة = ذلك القسم وحده. راجع الترقية 012.
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  mosque_id     INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   name          TEXT    NOT NULL,
   username      TEXT,                       -- اسم الدخول (فريد عند وجوده)
   password_hash TEXT,                       -- تجزئة كلمة المرور (scrypt)
   phone_number  TEXT,                       -- اختياري: الدخول باسم المستخدم
   country_code  TEXT    NOT NULL DEFAULT '963',
   role          TEXT    NOT NULL DEFAULT 'TEACHER'
-                        CHECK (role IN ('ADMIN', 'SUPERVISOR', 'TEACHER', 'VIEWER')),
+                        CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'TEACHER', 'VIEWER')),
   -- نطاق الإداري في جدول user_departments أدناه، لا في عمود هنا.
   fcm_token     TEXT,
   is_active     INTEGER NOT NULL DEFAULT 1,
@@ -33,6 +45,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (username);
 -- لا يعني المدرّس: نطاقه حلقاته المسندة إليه.
 CREATE TABLE IF NOT EXISTS user_departments (
   user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  mosque_id  INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   -- PRIMARY | MIDDLE_HIGH | INTENSIVE — يتحقق من القيمة الـ API
   department TEXT    NOT NULL,
   PRIMARY KEY (user_id, department)
@@ -55,6 +68,7 @@ CREATE INDEX IF NOT EXISTS idx_otp_phone ON otp_codes (country_code, phone_numbe
 -- الحلقات
 CREATE TABLE IF NOT EXISTS halaqat (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  mosque_id     INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   name          TEXT    NOT NULL UNIQUE,
   teacher_id    INTEGER REFERENCES users (id) ON DELETE SET NULL,
   schedule_time TEXT,
@@ -79,6 +93,7 @@ CREATE INDEX IF NOT EXISTS idx_halaqat_sort_order ON halaqat (sort_order);
 -- نطاق رؤية المدرّس = حلقاته هنا + الحلقة التي هو أستاذها الأساسي (halaqat.teacher_id).
 CREATE TABLE IF NOT EXISTS teacher_halaqat (
   user_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  mosque_id   INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   halaqa_id   INTEGER NOT NULL REFERENCES halaqat (id) ON DELETE CASCADE,
   created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (user_id, halaqa_id)
@@ -88,6 +103,7 @@ CREATE INDEX IF NOT EXISTS idx_teacher_halaqat_user ON teacher_halaqat (user_id)
 -- الطلاب
 CREATE TABLE IF NOT EXISTS students (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  mosque_id     INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   code          TEXT    NOT NULL UNIQUE,          -- الرقم الأكاديمي مثل 2024001
   name          TEXT    NOT NULL,
   -- إلزامية: جدول students بلا عمود قسم، فانتماء الطالب إلى قسمٍ يمرّ
@@ -112,6 +128,7 @@ CREATE INDEX IF NOT EXISTS idx_students_halaqa ON students (halaqa_id);
 -- جلسة حضور واحدة لكل حلقة في اليوم (تشمل حالة الأستاذ)
 CREATE TABLE IF NOT EXISTS attendance_sessions (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  mosque_id      INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   halaqa_id      INTEGER NOT NULL REFERENCES halaqat (id) ON DELETE CASCADE,
   date           TEXT    NOT NULL,                -- YYYY-MM-DD
   teacher_status TEXT    NOT NULL DEFAULT 'present'
@@ -127,6 +144,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_date ON attendance_sessions (date);
 -- حضور الطلاب داخل الجلسة
 CREATE TABLE IF NOT EXISTS attendance_entries (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  mosque_id  INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   session_id INTEGER NOT NULL REFERENCES attendance_sessions (id) ON DELETE CASCADE,
   student_id INTEGER NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   status     TEXT    NOT NULL CHECK (status IN ('present', 'absent', 'late', 'excused')),
@@ -137,6 +155,7 @@ CREATE INDEX IF NOT EXISTS idx_entries_student ON attendance_entries (student_id
 -- حضور صلاة الفجر: سجل واحد للطالب في اليوم.
 CREATE TABLE IF NOT EXISTS fajr_attendance (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  mosque_id   INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   student_id  INTEGER NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   date        TEXT    NOT NULL,
   recorded_by INTEGER REFERENCES users (id) ON DELETE SET NULL,
@@ -148,6 +167,7 @@ CREATE INDEX IF NOT EXISTS idx_fajr_date_student ON fajr_attendance (date, stude
 -- التلاوة والتسميع
 CREATE TABLE IF NOT EXISTS recitations (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  mosque_id      INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   student_id     INTEGER NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   halaqa_id      INTEGER REFERENCES halaqat (id) ON DELETE SET NULL,
   type           TEXT    NOT NULL CHECK (type IN ('full', 'half', 'more', 'surah')),
@@ -169,6 +189,7 @@ CREATE INDEX IF NOT EXISTS idx_recitations_surah ON recitations (surah_number);
 -- سجل النقاط: كل إضافة أو خصم تُقيَّد هنا، و students.points هو مجموعها
 CREATE TABLE IF NOT EXISTS point_transactions (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  mosque_id     INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   student_id    INTEGER NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   delta         INTEGER NOT NULL,                 -- موجب للإضافة وسالب للخصم
   reason        TEXT,
@@ -187,6 +208,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_points_fajr_reference
 -- سجلّ واحد لكل طالب في كل شهر — الترشيح المكرّر يُنتج حالتين متضاربتين.
 CREATE TABLE IF NOT EXISTS awqaf_records (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  mosque_id     INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   student_id    INTEGER NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   exam_month    TEXT    NOT NULL,                -- شهر السبر بصيغة YYYY-MM
   status        TEXT    NOT NULL DEFAULT 'nominated'
@@ -212,6 +234,7 @@ CREATE INDEX IF NOT EXISTS idx_awqaf_student ON awqaf_records (student_id);
 -- (assertIntensiveHalaqa)، إذ القسم صفةُ الحلقة لا صفةُ المقرَّر.
 CREATE TABLE IF NOT EXISTS assignments (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  mosque_id     INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   halaqa_id     INTEGER NOT NULL REFERENCES halaqat (id) ON DELETE CASCADE,
   title         TEXT    NOT NULL,                -- عنوان المقرَّر كما يكتبه الأستاذ
   date          TEXT    NOT NULL,                -- YYYY-MM-DD
@@ -229,6 +252,7 @@ CREATE INDEX IF NOT EXISTS idx_assignments_halaqa ON assignments (halaqa_id, dat
 -- واحد revertPointsFor('assignment', id) بلا فلترة يدوية على student_id.
 CREATE TABLE IF NOT EXISTS student_assignments (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  mosque_id     INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id),
   assignment_id INTEGER NOT NULL REFERENCES assignments (id) ON DELETE CASCADE,
   student_id    INTEGER NOT NULL REFERENCES students (id) ON DELETE CASCADE,
   completed_at  TEXT    NOT NULL DEFAULT (datetime('now')),
@@ -237,3 +261,17 @@ CREATE TABLE IF NOT EXISTS student_assignments (
 );
 CREATE INDEX IF NOT EXISTS idx_student_assignments_student
   ON student_assignments (student_id);
+
+CREATE INDEX IF NOT EXISTS idx_users_mosque ON users (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_user_departments_mosque ON user_departments (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_halaqat_mosque ON halaqat (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_teacher_halaqat_mosque ON teacher_halaqat (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_students_mosque ON students (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_attendance_sessions_mosque ON attendance_sessions (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_attendance_entries_mosque ON attendance_entries (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_fajr_attendance_mosque ON fajr_attendance (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_recitations_mosque ON recitations (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_point_transactions_mosque ON point_transactions (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_awqaf_records_mosque ON awqaf_records (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_assignments_mosque ON assignments (mosque_id);
+CREATE INDEX IF NOT EXISTS idx_student_assignments_mosque ON student_assignments (mosque_id);

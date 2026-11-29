@@ -2,20 +2,31 @@ import { useQuery } from "@tanstack/react-query";
 import { Award, Crown, Flag, Radio } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { badgesService, tribesService } from "@/services/tribesService";
+import { ApiError, mosquesApi } from "@/lib/api";
+import logo from "@/assets/logo.png";
 import type { Tribe } from "@/types/tribes";
 
 const numberFormat = new Intl.NumberFormat("ar");
 
 export default function TribesTV() {
-  const { lang = "ar" } = useParams();
+  const { lang = "ar", slug } = useParams();
+  const mosqueQuery = useQuery({
+    queryKey: ["public-mosque", slug],
+    queryFn: () =>
+      mosquesApi.publicBySlug(slug!).then((result) => result.mosque),
+    enabled: Boolean(slug),
+  });
+  const mosqueId = mosqueQuery.data?.id;
   const tribesQuery = useQuery({
-    queryKey: ["tribes-public", "tribes"],
-    queryFn: () => tribesService.list(),
+    queryKey: ["tribes-public", slug, "tribes"],
+    queryFn: () => tribesService.list(mosqueId),
+    enabled: mosqueId !== undefined,
     refetchInterval: 5_000,
   });
   const badgesQuery = useQuery({
-    queryKey: ["tribes-public", "badges"],
-    queryFn: () => badgesService.list(),
+    queryKey: ["tribes-public", slug, "badges"],
+    queryFn: () => badgesService.list(mosqueId),
+    enabled: mosqueId !== undefined,
     refetchInterval: 30_000,
   });
 
@@ -25,6 +36,10 @@ export default function TribesTV() {
   const rankedTribes = tribes.slice(0, 4);
   const leadingScore = rankedTribes[0]?.score ?? 0;
   const badges = (badgesQuery.data ?? []).slice(0, 8);
+  const mosqueUnavailable =
+    mosqueQuery.isError &&
+    mosqueQuery.error instanceof ApiError &&
+    mosqueQuery.error.status === 404;
 
   return (
     <main
@@ -33,15 +48,17 @@ export default function TribesTV() {
     >
       <header className="flex items-center justify-between border-b border-white/10 bg-[#0a0e13] px-6 py-3 md:px-10 md:py-4">
         <div className="flex items-center gap-4">
-          <span className="grid size-11 place-items-center rounded-lg border border-emerald-300/20 bg-emerald-300/5 text-emerald-200">
-            <Flag size={21} />
-          </span>
+          <img
+            src={mosqueQuery.data?.logoUrl || logo}
+            alt=""
+            className="size-12 shrink-0 rounded-full bg-white/10 object-contain p-1 md:size-14"
+          />
           <div>
             <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-amber-300 md:text-xs">
               ساحة التحدي
             </p>
             <h1 className="mt-1 text-xl font-black md:text-3xl">
-              معركة القبائل
+              {mosqueQuery.data?.name ?? "معركة القبائل"}
             </h1>
           </div>
         </div>
@@ -51,7 +68,11 @@ export default function TribesTV() {
       </header>
 
       <section className="min-h-0 px-4 py-4 md:px-7 md:py-5 2xl:px-10">
-        {tribesQuery.isPending ? (
+        {!slug || mosqueUnavailable ? (
+          <PublicState label="الجامع غير موجود أو غير مفعّل. تحقق من رابط الشاشة." />
+        ) : mosqueQuery.isError ? (
+          <PublicError onRetry={() => void mosqueQuery.refetch()} />
+        ) : mosqueQuery.isPending || tribesQuery.isPending ? (
           <PublicState label="جارٍ تحميل ترتيب القبائل..." />
         ) : tribesQuery.isError ? (
           <PublicError onRetry={() => void tribesQuery.refetch()} />

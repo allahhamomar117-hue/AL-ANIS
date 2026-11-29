@@ -42,10 +42,17 @@ export interface PointEntry {
  * يجب استدعاؤها داخل معاملة عند ربطها بعملية أخرى (حضور/تسميع).
  */
 export async function addPoints(entry: PointEntry): Promise<number> {
+  const student = await db().get<{ mosque_id: number }>(
+    "SELECT mosque_id FROM students WHERE id = ?",
+    [entry.studentId]
+  );
+  if (!student) throw new Error("لا يمكن تسجيل نقاط لطالب غير موجود");
+
   const info = await db().run(
-    `INSERT INTO point_transactions (student_id, delta, reason, kind, reference_id, created_by)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO point_transactions (mosque_id, student_id, delta, reason, kind, reference_id, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [
+      student.mosque_id,
       entry.studentId,
       entry.delta,
       entry.reason ?? null,
@@ -55,9 +62,10 @@ export async function addPoints(entry: PointEntry): Promise<number> {
     ]
   );
 
-  await db().run("UPDATE students SET points = points + ? WHERE id = ?", [
+  await db().run("UPDATE students SET points = points + ? WHERE id = ? AND mosque_id = ?", [
     entry.delta,
     entry.studentId,
+    student.mosque_id,
   ]);
 
   return info.lastInsertRowid;
@@ -70,22 +78,24 @@ export async function revertPointsFor(
   kind: PointKind,
   referenceId: number
 ): Promise<void> {
-  const rows = await db().all<{ studentId: number; delta: number }>(
-    `SELECT student_id AS "studentId", delta FROM point_transactions WHERE kind = ? AND reference_id = ?`,
+  const rows = await db().all<{ studentId: number; delta: number; mosqueId: number }>(
+    `SELECT student_id AS "studentId", SUM(delta) AS delta, mosque_id AS "mosqueId"
+     FROM point_transactions WHERE kind = ? AND reference_id = ?
+     GROUP BY student_id, mosque_id`,
     [kind, referenceId]
   );
 
   for (const row of rows) {
-    await db().run("UPDATE students SET points = points - ? WHERE id = ?", [
+    await db().run("UPDATE students SET points = points - ? WHERE id = ? AND mosque_id = ?", [
       row.delta,
       row.studentId,
+      row.mosqueId,
     ]);
+    await db().run(
+      "DELETE FROM point_transactions WHERE kind = ? AND reference_id = ? AND mosque_id = ?",
+      [kind, referenceId, row.mosqueId]
+    );
   }
-
-  await db().run(
-    "DELETE FROM point_transactions WHERE kind = ? AND reference_id = ?",
-    [kind, referenceId]
-  );
 }
 
 /** يعيد حساب رصيد كل الطلاب من سجل الحركات (أداة صيانة). */
@@ -167,6 +177,11 @@ export async function dailyManualTotals(
   userId: number,
   studentId: number
 ): Promise<{ added: number; deducted: number }> {
+  const student = await db().get<{ mosque_id: number }>(
+    "SELECT mosque_id FROM students WHERE id = ?",
+    [studentId]
+  );
+  if (!student) return { added: 0, deducted: 0 };
   const today =
     db().dialect === "postgres"
       ? "p.created_at::date = CURRENT_DATE"
@@ -176,8 +191,9 @@ export async function dailyManualTotals(
     `SELECT COALESCE(SUM(CASE WHEN p.delta > 0 THEN p.delta ELSE 0 END), 0) AS added,
             COALESCE(SUM(CASE WHEN p.delta < 0 THEN -p.delta ELSE 0 END), 0) AS deducted
      FROM point_transactions p
-     WHERE p.kind = 'manual' AND p.created_by = ? AND p.student_id = ? AND ${today}`,
-    [userId, studentId]
+     WHERE p.kind = 'manual' AND p.created_by = ? AND p.student_id = ?
+       AND p.mosque_id = ? AND ${today}`,
+    [userId, studentId, student.mosque_id]
   );
 
   return { added: Number(row?.added ?? 0), deducted: Number(row?.deducted ?? 0) };

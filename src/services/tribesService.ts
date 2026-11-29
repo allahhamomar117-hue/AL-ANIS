@@ -8,6 +8,7 @@ import type {
   TribeStudent,
 } from "@/types/tribes";
 import { studentsApi } from "@/lib/api";
+import { getToken } from "@/lib/api/client";
 import { handleDemoTableRequest } from "@/demo/demoApi";
 import { isDemoMode } from "@/demo/demoStore";
 
@@ -17,12 +18,28 @@ type RecordChanges<T extends { id: number }> = Partial<NewRecord<T>>;
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
+function tokenMosqueId(): number {
+  try {
+    const payload = getToken()?.split(".")[1];
+    if (!payload) return 1;
+    const decoded = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as {
+      mosqueId?: unknown;
+    };
+    return typeof decoded.mosqueId === "number" && Number.isSafeInteger(decoded.mosqueId)
+      ? decoded.mosqueId
+      : 1;
+  } catch {
+    return 1;
+  }
+}
+
 async function request<T>(
   table: string,
   method: "GET" | "POST" | "PATCH" | "DELETE",
   params: Record<string, string> = {},
   body?: unknown,
   prefer = "return=representation",
+  mosqueId = tokenMosqueId(),
 ): Promise<T> {
   if (isDemoMode()) {
     return handleDemoTableRequest<T>(table, method, params, body);
@@ -32,7 +49,15 @@ async function request<T>(
     throw new Error("Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.");
   }
 
-  const search = new URLSearchParams({ select: "*", ...params });
+  const search = new URLSearchParams({
+    select: "*",
+    mosque_id: `eq.${mosqueId}`,
+    ...params,
+  });
+  const tenantBody =
+    method === "POST" && typeof body === "object" && body !== null && !Array.isArray(body)
+      ? { ...(body as Record<string, unknown>), mosque_id: mosqueId }
+      : body;
   const response = await fetch(`${supabaseUrl}/rest/v1/${table}?${search}`, {
     method,
     headers: {
@@ -40,7 +65,7 @@ async function request<T>(
       Authorization: `Bearer ${supabaseKey}`,
       ...(body ? { "Content-Type": "application/json", Prefer: prefer } : {}),
     },
-    ...(body ? { body: JSON.stringify(body) } : {}),
+    ...(tenantBody ? { body: JSON.stringify(tenantBody) } : {}),
   });
 
   if (!response.ok) {
@@ -54,7 +79,7 @@ async function request<T>(
 
 function createTableService<T extends { id: number }>(table: string) {
   return {
-    list: () => request<T[]>(table, "GET"),
+    list: (mosqueId?: number) => request<T[]>(table, "GET", {}, undefined, "return=representation", mosqueId),
     get: async (id: number) => {
       const rows = await request<T[]>(table, "GET", { id: `eq.${id}` });
       return rows[0] ?? null;

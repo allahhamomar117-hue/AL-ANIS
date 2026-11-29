@@ -4,7 +4,8 @@
  * النطاق بعدان مستقلّان، لا عمود واحد:
  *
  *   الدور (role)      — ماذا يستطيع أن يفعل؟
- *     ADMIN      : يقرأ ويكتب ويدير حسابات الكادر.
+ *     SUPER_ADMIN: يقرأ ويكتب ويدير كل الجوامع.
+ *     ADMIN      : يقرأ ويكتب ويدير حسابات جامعِه.
  *     SUPERVISOR : يقرأ ويسجّل الحضور والتسميع، بلا إدارة حسابات ولا
  *                  إدارة سجلّات طلاب (CRUD).
  *     TEACHER    : حلقاته المسندة إليه (teacher_halaqat) والحلقات التي هو
@@ -13,20 +14,12 @@
  *                  middleware/auth)، ونطاقها أقسامها كالإداريين.
  *
  *   الأقسام (departments) — على مَن يفعله؟ (للإداريين وحدهم)
- *     []      ⇒ المعهد كامل — المدير العام.
+ *     []      ⇒ كل أقسام الجامع للحسابات الإدارية.
  *     [A]     ⇒ حلقات قسمٍ واحد وطلابها وتقاريره — مدير القسم.
  *     [A, B]  ⇒ قسمان معاً — المشرف الذي يخدم أكثر من قسم.
  *
- *   والقائمة الفارغة تعني «الكل» لا «لا شيء»: هي الترجمة الحرفية لـ
- *   department = NULL قبل الترقية 017، فمن كان مديراً عاماً بقي كذلك
- *   بلا صفٍّ في الجدول الوسيط ولا تدخّل. ولو عنت الفارغةُ «بلا صلاحية»
- *   لوجب عَلَمٌ منفصل للمدير العام — عمودُ صلاحياتٍ جديد، خطؤه يمنح
- *   المعهد كلّه أو يسلبه.
- *
- * ولهذا لا يوجد دور SUPER_ADMIN: لو كان القسم دوراً لتضاعفت الأدوار مع
- * كل قسم جديد (ADMIN×3، SUPERVISOR×3…)، ولوجب تعديل كل
- * requireRole("ADMIN") في المشروع وإلا فقد المدير العام صلاحياته.
- * بالفصل يبقى فحص الصلاحية كما هو، ويُضاف قيد النطاق هنا وحده.
+ *   والقائمة الفارغة تعني كل أقسام الجامع للحساب الإداري، لا كل الجوامع.
+ *   صلاحية النظام الكاملة مستقلة في دور SUPER_ADMIN.
  *
  * ── نقطة الطيّ ───────────────────────────────────────────────────────
  * قيد القسم مطويّ داخل accessibleHalaqaIds. كل ما يستهلكها —
@@ -41,24 +34,28 @@ import { ApiError } from "../lib/http.js";
 import type { AuthUser, Department } from "../middleware/auth.js";
 
 export function isAdmin(user: AuthUser): boolean {
-  return user.role === "ADMIN" || user.role === "SUPERVISOR";
+  return user.role === "SUPER_ADMIN" || user.role === "ADMIN" || user.role === "SUPERVISOR";
+}
+
+export function mosqueIdFor(user: AuthUser): number {
+  return user.scopeMosqueId ?? user.mosqueId;
 }
 
 /** إدارة حسابات الكادر — المدير وحده، لا المشرف. */
 export function canManageUsers(user: AuthUser): boolean {
-  return user.role === "ADMIN";
+  return user.role === "SUPER_ADMIN" || user.role === "ADMIN";
 }
 
-/** مدير عام: إداريّ بلا قسم — يرى المعهد كاملاً. */
+/** مدير النظام: صلاحيات على جميع الجوامع. */
 export function isSuperAdmin(user: AuthUser): boolean {
-  return isAdmin(user) && user.departments.length === 0;
+  return user.role === "SUPER_ADMIN";
 }
 
 /**
  * أقسام المستخدم إن كان نطاقه محصوراً بها، وإلا `null` (بلا قيد).
  *
- * تُعيد null في حالتين لا تلتبسان: المدير العام (قائمته فارغة = الكل)،
- * والمدرّس — نطاقه حلقاته المسندة لا أقسامه، وإضافة قيد القسم فوق ذلك
+ * تُعيد null للمدير الأعلى، أو للحساب الإداري بلا قيد أقسام، أو للمدرّس
+ * — نطاقه حلقاته المسندة لا أقسامه، وإضافة قيد القسم فوق ذلك
  * تحجب عنه حلقة أُسندت إليه من قسم آخر (المدرّس المشترك بين قسمين حالة
  * واقعية، لا شذوذ بيانات).
  *
@@ -84,8 +81,8 @@ function scopedByDepartments(user: AuthUser): boolean {
  * هل يقع القسم المطلوب داخل نطاق المستخدم؟
  *
  * حلقة بلا قسم (`null`، أي سابقة للترقية 012 ولم تُسنَد بعد) لا يراها إلا
- * المدير العام. البديل — أن تظهر لكل الأقسام — تسريبٌ صامت، وإخفاؤها عن
- * مدير القسم عَرَضٌ ظاهر يُصحَّح بإسناد الحلقة.
+ * مدير الجامع أو مدير النظام. البديل — أن تظهر لكل الأقسام — تسريبٌ
+ * صامت، وإخفاؤها عن مدير قسمٍ محدود عَرَضٌ ظاهر يُصحَّح بإسناد الحلقة.
  */
 export function canAccessDepartment(user: AuthUser, dept: Department | null): boolean {
   const scope = departmentScope(user);
@@ -101,31 +98,37 @@ export function assertDepartmentAccess(user: AuthUser, dept: Department | null):
 }
 
 /**
- * معرّفات الحلقات التي يصل إليها المستخدم، أو `null` بمعنى "بلا قيد".
+ * معرّفات حلقات جامع المستخدم (أو جامع SUPER_ADMIN المحدد)، أو `null`
+ * للحالة غير المقيّدة إن أضيفت لاحقاً.
  *
  * ثلاث حالات:
- *   مدير عام  ⇒ null   (المعهد كامل)
- *   مدير قسم  ⇒ حلقات قسمه
+ *   مدير نظام ⇒ حلقات الجامع الحالي، ويمكن اختيار جامع آخر بـ mosqueId
+ *   إداري     ⇒ حلقات جامعِه وأقسامه إن حُدّدت
  *   مدرّس     ⇒ حلقاته المسندة إليه
  */
 export async function accessibleHalaqaIds(user: AuthUser): Promise<number[] | null> {
   if (scopedByDepartments(user)) {
     const scope = departmentScope(user);
-    if (scope === null) return null;
+    const departmentFilter = scope?.length
+      ? ` AND department IN (${scope.map(() => "?").join(", ")})`
+      : "";
 
     const rows = await db().all<{ id: number }>(
-      `SELECT id FROM halaqat WHERE department IN (${scope.map(() => "?").join(", ")})`,
-      scope
+      `SELECT id FROM halaqat WHERE mosque_id = ?${departmentFilter}`,
+      [
+        mosqueIdFor(user),
+        ...(scope?.length ? scope : []),
+      ]
     );
     return rows.map((r) => r.id);
   }
 
   // المعرّف يُمرَّر مرّتين لأن pg لا يدعم المعاملات المسمّاة
   const rows = await db().all<{ id: number }>(
-    `SELECT id FROM halaqat WHERE teacher_id = ?
+    `SELECT id FROM halaqat WHERE teacher_id = ? AND mosque_id = ?
      UNION
-     SELECT halaqa_id AS id FROM teacher_halaqat WHERE user_id = ?`,
-    [user.id, user.id]
+     SELECT halaqa_id AS id FROM teacher_halaqat WHERE user_id = ? AND mosque_id = ?`,
+    [user.id, mosqueIdFor(user), user.id, mosqueIdFor(user)]
   );
 
   return rows.map((r) => r.id);
@@ -135,7 +138,7 @@ export async function canAccessHalaqa(
   user: AuthUser,
   halaqaId: number | null
 ): Promise<boolean> {
-  // null = بلا قيد (مدير عام). مدير القسم يُفحص بقائمة حلقات قسمه كالمدرّس
+  // الحلقة الفارغة مرفوضة؛ كل الأدوار تُفحص بقائمة حلقات جامعها
   const ids = await accessibleHalaqaIds(user);
   if (ids === null) return true;
   if (halaqaId === null) return false;
@@ -164,10 +167,10 @@ export async function assertHalaqaAccess(
  * والحصر هنا في الخادم لا في الواجهة وحدها: إخفاء الزر ترتيبُ شاشةٍ لا
  * صلاحية، والمسار يُنادى بمعرّف حلقةٍ من قسم آخر مباشرةً.
  */
-export async function assertIntensiveHalaqa(halaqaId: number): Promise<void> {
+export async function assertIntensiveHalaqa(halaqaId: number, mosqueId: number): Promise<void> {
   const row = await db().get<{ department: Department | null }>(
-    "SELECT department FROM halaqat WHERE id = ?",
-    [halaqaId]
+    "SELECT department FROM halaqat WHERE id = ? AND mosque_id = ?",
+    [halaqaId, mosqueId]
   );
 
   if (!row) throw ApiError.notFound("الحلقة غير موجودة");
@@ -182,15 +185,14 @@ export async function assertStudentAccess(
   user: AuthUser,
   studentId: number
 ): Promise<void> {
-  // المدير العام وحده يتخطّى الفحص؛ مدير القسم يمرّ منه كالمدرّس
-  if (isSuperAdmin(user)) return;
-
-  const student = await db().get<{ halaqaId: number | null }>(
-    `SELECT halaqa_id AS "halaqaId" FROM students WHERE id = ?`,
-    [studentId]
+  const student = await db().get<{ halaqaId: number | null; mosqueId: number }>(
+    `SELECT halaqa_id AS "halaqaId", mosque_id AS "mosqueId"
+     FROM students WHERE id = ? AND mosque_id = ?`,
+    [studentId, mosqueIdFor(user)]
   );
 
   if (!student) throw ApiError.notFound("الطالب غير موجود");
+  if (isSuperAdmin(user)) return;
 
   /*
    * طالب بلا حلقة (حُذفت حلقته أو نُقل ولم يُسنَد بعد) لا يقع في نطاق أي
@@ -207,7 +209,7 @@ export async function assertStudentAccess(
 
 /**
  * شرط SQL يقصر النتائج على نطاق المستخدم عبر عمود halaqa_id.
- * يعيد `null` للمدير العام وحده (بلا قيد)، وإلا جملة جاهزة مع معاملاتها.
+ * يعيد `null` إن لم يلزم قيد حلقات، وإلا جملة جاهزة مع معاملاتها.
  *
  * قيد القسم مشمول ضمناً — راجع "نقطة الطيّ" في رأس الملف.
  *
@@ -283,11 +285,11 @@ export async function applyScope(
 }
 
 /**
- * نسخة من المستخدم بنطاق قسمٍ مطلوب — لعرض «المدير العام» أرقامَ قسم واحد.
+ * نسخة من المستخدم بنطاق قسمٍ مطلوب — لعرض مدير النظام أرقامَ قسم واحد.
  *
  * فلترة اختيارية للعرض لا توسيعٌ للصلاحية: مدير القسم يُعاد كما هو، فلا
  * يستطيع تمريرُ ?department=OTHER في الطلب أن ينقله إلى قسم غيره — قيده
- * المحفوظ في حسابه يبقى هو الحاكم. والمدير العام وحده من له نطاق أوسع
+ * المحفوظ في حسابه يبقى هو الحاكم. ومدير النظام وحده من له نطاق أوسع
  * يضيّقه، فالتضييق لا يكشف شيئاً لم يكن يراه أصلاً.
  *
  * الطيّ في المستخدم لا في الاستعلام مقصود: كل ما يمرّ من applyScope

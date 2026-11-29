@@ -4,7 +4,7 @@ import { config } from "../config.js";
 import { db } from "../db/index.js";
 import { nowExpr, nowPlusMinutes } from "../db/sqlfn.js";
 import { ApiError, asyncHandler, parse } from "../lib/http.js";
-import { loadDepartments, requireAuth, signToken } from "../middleware/auth.js";
+import { loadDepartments, requireAuth, signToken, type Role } from "../middleware/auth.js";
 import { verifyPassword } from "../lib/password.js";
 import { accessibleHalaqaIds } from "../services/scope.js";
 
@@ -53,14 +53,25 @@ async function publicUser(id: number) {
     username: string | null;
     phone_number: string | null;
     country_code: string;
-    role: "ADMIN" | "SUPERVISOR" | "TEACHER";
+    role: Role;
+    mosque_id: number | null;
   }>(
-    `SELECT u.id, u.name, u.username, u.phone_number, u.country_code, u.role
+    `SELECT u.id, u.name, u.username, u.phone_number, u.country_code, u.role, u.mosque_id
      FROM users u WHERE u.id = ?`,
     [id]
   );
 
   if (!user) throw ApiError.notFound("المستخدم غير موجود");
+
+  const mosqueId = user.mosque_id ?? 1;
+  const mosqueRow = await db().get<{
+    id: number;
+    name: string;
+    slug: string;
+    logo_url: string | null;
+    is_active: boolean | number;
+  }>("SELECT id, name, slug, logo_url, is_active FROM mosques WHERE id = ?", [mosqueId]);
+  if (!mosqueRow) throw ApiError.unauthorized("جامع الحساب غير موجود");
 
   const departments = await loadDepartments(user.id);
 
@@ -74,6 +85,7 @@ async function publicUser(id: number) {
       id: user.id,
       name: user.name,
       role: user.role,
+      mosqueId,
       departments,
     })) ?? [];
 
@@ -87,6 +99,14 @@ async function publicUser(id: number) {
 
   return {
     ...user,
+    mosqueId,
+    mosque: {
+      id: mosqueRow.id,
+      name: mosqueRow.name,
+      slug: mosqueRow.slug,
+      logoUrl: mosqueRow.logo_url,
+      isActive: Boolean(mosqueRow.is_active),
+    },
     departments,
     /** الحلقة الافتراضية للمدرّس — عليها تُفتح الصفحات مباشرة. */
     halaqa_id: halaqat[0]?.id ?? null,
@@ -141,9 +161,12 @@ authRouter.post(
       }
 
       const user = await publicUser(row.id);
+      if (!user.mosque.isActive && user.role !== "SUPER_ADMIN") {
+        throw ApiError.forbidden("هذا الجامع غير مفعّل حالياً. يرجى التواصل مع إدارة النظام.");
+      }
       console.log(`[auth/login] دخول ناجح: "${user.username ?? user.name}" (${user.role})`);
 
-      res.json({ token: signToken({ id: row.id }), user });
+      res.json({ token: signToken({ id: row.id, mosqueId: user.mosqueId }), user });
     } catch (error) {
       // أخطاء المصادقة تمرّ كما هي؛ ما عداها يُسجَّل بتفاصيله
       if (error instanceof ApiError) throw error;
@@ -250,14 +273,20 @@ authRouter.post(
       name: string;
       phone_number: string;
       country_code: string;
-      role: string;
+      role: Role;
+      mosque_id: number | null;
     }>(
-      `SELECT id, name, phone_number, country_code, role
+      `SELECT id, name, phone_number, country_code, role, mosque_id
        FROM users WHERE country_code = ? AND phone_number = ? AND is_active = TRUE`,
       [body.country_code, body.phone_number]
     );
 
     if (!user) throw ApiError.notFound("المستخدم غير موجود");
+
+    const publicProfile = await publicUser(user.id);
+    if (!publicProfile.mosque.isActive && user.role !== "SUPER_ADMIN") {
+      throw ApiError.forbidden("هذا الجامع غير مفعّل حالياً. يرجى التواصل مع إدارة النظام.");
+    }
 
     if (body.fcm_token) {
       await db().run("UPDATE users SET fcm_token = ? WHERE id = ?", [
@@ -266,7 +295,10 @@ authRouter.post(
       ]);
     }
 
-    res.json({ token: signToken(user), user: await publicUser(user.id) });
+    res.json({
+      token: signToken({ id: user.id, mosqueId: user.mosque_id ?? 1 }),
+      user: publicProfile,
+    });
   })
 );
 

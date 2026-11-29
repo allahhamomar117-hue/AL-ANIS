@@ -6,7 +6,7 @@ import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { department, idParam, isoDate, today } from "../lib/schemas.js";
 import { denySupervisor } from "../middleware/auth.js";
 import { countedSession } from "../services/attendanceSql.js";
-import { assertHalaqaAccess, assertStudentAccess, halaqaFilter } from "../services/scope.js";
+import { assertHalaqaAccess, assertStudentAccess, halaqaFilter, mosqueIdFor } from "../services/scope.js";
 import { surahByNumber } from "../lib/surahs.js";
 import { recitationPagesExpr } from "../services/recitationSql.js";
 import { visibleStudent } from "../services/studentSql.js";
@@ -101,7 +101,7 @@ reportsRouter.get(
              COALESCE(rec.pages, 0)     AS "recitationPages",
              COALESCE(rec.count, 0)     AS "recitationCount"
       FROM students s
-      LEFT JOIN halaqat h ON h.id = s.halaqa_id
+      LEFT JOIN halaqat h ON h.id = s.halaqa_id AND h.mosque_id = s.mosque_id
     `;
 
     if (q.from || q.to) {
@@ -109,6 +109,7 @@ reportsRouter.get(
         LEFT JOIN (
           SELECT p.student_id, SUM(p.delta) AS total
           FROM point_transactions p
+          JOIN students ps ON ps.id = p.student_id AND ps.mosque_id = p.mosque_id
           WHERE 1 = 1${dateFilter(dateOf("p.created_at"))}
           GROUP BY p.student_id
         ) pt ON pt.student_id = s.id
@@ -127,7 +128,7 @@ reportsRouter.get(
                  / COUNT(*)
                ) AS rate
         FROM attendance_entries e
-        JOIN attendance_sessions a ON a.id = e.session_id
+        JOIN attendance_sessions a ON a.id = e.session_id AND a.mosque_id = e.mosque_id
         WHERE 1 = 1${dateFilter("a.date")}
         GROUP BY e.student_id
       ) att ON att.student_id = s.id
@@ -142,6 +143,7 @@ reportsRouter.get(
                ROUND(CAST(SUM(${recitationPagesExpr()}) AS numeric), 2) AS pages,
                COUNT(*) AS count
         FROM recitations r
+        JOIN students rs ON rs.id = r.student_id AND rs.mosque_id = r.mosque_id
         WHERE 1 = 1${dateFilter("r.recited_at")}
         GROUP BY r.student_id
       ) rec ON rec.student_id = s.id
@@ -242,7 +244,7 @@ reportsRouter.get(
             `SELECT COUNT(*) AS total,
                     SUM(CASE WHEN e.status IN ('present','late') THEN 1 ELSE 0 END) AS present
              FROM attendance_entries e
-             JOIN attendance_sessions a ON a.id = e.session_id
+             JOIN attendance_sessions a ON a.id = e.session_id AND a.mosque_id = e.mosque_id
              WHERE a.date = ?${attScope.clause}`,
             [date, ...attScope.params]
           );
@@ -301,13 +303,13 @@ reportsRouter.get(
       `SELECT 'recitation' AS kind, s.name AS student, r.created_at AS at,
               'صفحة ' || r.page_number AS detail, r.surah_number AS "surahNumber",
               r.page_number AS "pageNumber", r.to_page AS "toPage"
-       FROM recitations r JOIN students s ON s.id = r.student_id
+      FROM recitations r JOIN students s ON s.id = r.student_id AND s.mosque_id = r.mosque_id
        WHERE 1 = 1${actRecScope.clause}
        UNION ALL
        SELECT 'attendance' AS kind, COALESCE(h.name, '') AS student, a.created_at AS at,
               'تسجيل حضور ' || a.date AS detail, NULL AS "surahNumber",
               NULL AS "pageNumber", NULL AS "toPage"
-       FROM attendance_sessions a LEFT JOIN halaqat h ON h.id = a.halaqa_id
+      FROM attendance_sessions a LEFT JOIN halaqat h ON h.id = a.halaqa_id AND h.mosque_id = a.mosque_id
        WHERE ${countedSession("a")}${actAttScope.clause}
        ORDER BY at DESC LIMIT 10`,
       [...actRecScope.params, ...actAttScope.params]
@@ -367,15 +369,16 @@ reportsRouter.get(
       department: string | null;
     }>(
       `SELECT h.id, h.name, COALESCE(u.name,'') AS teacher, h.department
-       FROM halaqat h LEFT JOIN users u ON u.id = h.teacher_id WHERE h.id = ?`,
-      [id]
+      FROM halaqat h LEFT JOIN users u ON u.id = h.teacher_id
+      WHERE h.id = ? AND h.mosque_id = ? AND (u.id IS NULL OR u.mosque_id = h.mosque_id)`,
+          [id, mosqueIdFor(req.user!)]
     );
     if (!halaqa) throw ApiError.notFound("الحلقة غير موجودة");
 
     const session = await db().get<{ id: number }>(
       `SELECT a.id FROM attendance_sessions a
-        WHERE a.halaqa_id = ? AND a.date = ? AND ${countedSession("a")}`,
-      [id, date]
+        WHERE a.halaqa_id = ? AND a.date = ? AND a.mosque_id = ? AND ${countedSession("a")}`,
+      [id, date, mosqueIdFor(req.user!)]
     );
 
     // بلا جلسة اليوم تبقى الحالة null: الواجهة تميّز "لم يُسجَّل الحضور بعد"
@@ -391,26 +394,26 @@ reportsRouter.get(
               s.name,
               e.status,
               (SELECT COALESCE(SUM(pt.delta), 0) FROM point_transactions pt
-                WHERE pt.student_id = s.id AND ${dateOf("pt.created_at")} = ?) AS points,
+                WHERE pt.student_id = s.id AND pt.mosque_id = s.mosque_id AND ${dateOf("pt.created_at")} = ?) AS points,
               (SELECT COALESCE(SUM(pt.delta), 0) FROM point_transactions pt
-                WHERE pt.student_id = s.id AND pt.kind = 'manual'
+                WHERE pt.student_id = s.id AND pt.mosque_id = s.mosque_id AND pt.kind = 'manual'
                   AND ${dateOf("pt.created_at")} = ?) AS participation
        FROM students s
        LEFT JOIN attendance_entries e
-         ON e.student_id = s.id AND e.session_id = ?
-       WHERE s.halaqa_id = ? AND ${visibleStudent("s")}
+         ON e.student_id = s.id AND e.session_id = ? AND e.mosque_id = s.mosque_id
+       WHERE s.halaqa_id = ? AND s.mosque_id = ? AND ${visibleStudent("s")}
        ORDER BY s.name`,
-      [date, date, session?.id ?? -1, id]
+      [date, date, session?.id ?? -1, id, mosqueIdFor(req.user!)]
     );
 
     const recitations = await db().all<{ studentId: number }>(
       `SELECT r.student_id AS "studentId", r.type, r.page_number AS "pageNumber",
               r.to_page AS "toPage", r.surah_number AS "surahNumber", r.rating
        FROM recitations r
-       JOIN students s ON s.id = r.student_id
-       WHERE s.halaqa_id = ? AND r.recited_at = ?
+      JOIN students s ON s.id = r.student_id AND s.mosque_id = r.mosque_id
+      WHERE s.halaqa_id = ? AND s.mosque_id = ? AND r.mosque_id = s.mosque_id AND r.recited_at = ?
        ORDER BY r.id`,
-      [id, date]
+      [id, mosqueIdFor(req.user!), date]
     );
 
     // حركات النقاط اليدوية بأسبابها: المجموع وحده كان يصل إلى الأهالي
@@ -422,11 +425,11 @@ reportsRouter.get(
     }>(
       `SELECT pt.student_id AS "studentId", pt.delta, pt.reason
        FROM point_transactions pt
-       JOIN students s ON s.id = pt.student_id
-       WHERE s.halaqa_id = ? AND pt.kind = 'manual'
+      JOIN students s ON s.id = pt.student_id AND s.mosque_id = pt.mosque_id
+      WHERE s.halaqa_id = ? AND s.mosque_id = ? AND pt.mosque_id = s.mosque_id AND pt.kind = 'manual'
          AND ${dateOf("pt.created_at")} = ?
        ORDER BY pt.id`,
-      [id, date]
+      [id, mosqueIdFor(req.user!), date]
     );
 
     /*
@@ -442,9 +445,9 @@ reportsRouter.get(
     const completions = await db().all<{ studentId: number; title: string }>(
       `SELECT sa.student_id AS "studentId", a.title
        FROM student_assignments sa
-       JOIN assignments a ON a.id = sa.assignment_id
-       WHERE a.halaqa_id = ? AND a.date = ?`,
-      [id, date]
+      JOIN assignments a ON a.id = sa.assignment_id AND a.mosque_id = sa.mosque_id
+      WHERE a.halaqa_id = ? AND a.date = ? AND a.mosque_id = ? AND sa.mosque_id = ?`,
+          [id, date, mosqueIdFor(req.user!), mosqueIdFor(req.user!)]
     );
 
     res.json({
@@ -475,8 +478,9 @@ reportsRouter.get(
 
     const halaqa = await db().get(
       `SELECT h.id, h.name, COALESCE(u.name,'') AS teacher
-       FROM halaqat h LEFT JOIN users u ON u.id = h.teacher_id WHERE h.id = ?`,
-      [id]
+      FROM halaqat h LEFT JOIN users u ON u.id = h.teacher_id
+      WHERE h.id = ? AND h.mosque_id = ? AND (u.id IS NULL OR u.mosque_id = h.mosque_id)`,
+          [id, mosqueIdFor(req.user!)]
     );
     if (!halaqa) throw ApiError.notFound("الحلقة غير موجودة");
 
@@ -492,9 +496,9 @@ reportsRouter.get(
               SUM(CASE WHEN e.status IN ('present','late') THEN 1 ELSE 0 END) AS present,
               SUM(CASE WHEN a.teacher_status = 'absent' THEN 1 ELSE 0 END) AS "teacherAbsences"
        FROM attendance_sessions a
-       LEFT JOIN attendance_entries e ON e.session_id = a.id
-       WHERE ${att.where.join(" AND ")} AND ${countedSession("a")}`,
-      att.params
+      LEFT JOIN attendance_entries e ON e.session_id = a.id AND e.mosque_id = a.mosque_id
+      WHERE ${att.where.join(" AND ")} AND a.mosque_id = ? AND e.mosque_id = a.mosque_id AND ${countedSession("a")}`,
+          [...att.params, mosqueIdFor(req.user!)]
     );
 
     const rec = rangeClause(q, "r.recited_at", "r.halaqa_id");
@@ -504,8 +508,8 @@ reportsRouter.get(
               SUM(CASE WHEN r.rating = 'excellent' THEN 1 ELSE 0 END) AS excellent,
               SUM(CASE WHEN r.rating = 'needs' THEN 1 ELSE 0 END) AS "needsImprovement"
        FROM recitations r
-       WHERE ${rec.where.join(" AND ")}`,
-      rec.params
+      WHERE ${rec.where.join(" AND ")} AND r.mosque_id = ?`,
+          [...rec.params, mosqueIdFor(req.user!)]
     );
 
     const entries = attendance?.entries ?? 0;
@@ -536,8 +540,9 @@ reportsRouter.get(
     const student = await db().get(
       `SELECT s.id, s.code, s.name, s.avatar_url AS "avatarUrl", s.points,
               COALESCE(h.name,'') AS halaqa
-       FROM students s LEFT JOIN halaqat h ON h.id = s.halaqa_id WHERE s.id = ?`,
-      [id]
+      FROM students s LEFT JOIN halaqat h ON h.id = s.halaqa_id AND h.mosque_id = s.mosque_id
+      WHERE s.id = ? AND s.mosque_id = ?`,
+          [id, mosqueIdFor(req.user!)]
     );
     if (!student) throw ApiError.notFound("الطالب غير موجود");
 
@@ -561,9 +566,9 @@ reportsRouter.get(
               SUM(CASE WHEN e.status IN ('present','late') THEN 1 ELSE 0 END) AS attended,
               SUM(CASE WHEN e.status = 'absent' THEN 1 ELSE 0 END) AS absences
        FROM attendance_entries e
-       JOIN attendance_sessions a ON a.id = e.session_id
-       WHERE e.student_id = ?${filter}`,
-      [id, ...dates]
+      JOIN attendance_sessions a ON a.id = e.session_id AND a.mosque_id = e.mosque_id
+      WHERE e.student_id = ? AND e.mosque_id = ? AND a.mosque_id = ?${filter}`,
+          [id, mosqueIdFor(req.user!), mosqueIdFor(req.user!), ...dates]
     );
 
     const recDates: SqlParam[] = [];
@@ -582,15 +587,15 @@ reportsRouter.get(
               ROUND(AVG(${RATING_SCORE})) AS "averageScore",
               MAX(r.page_number) AS "furthestPage",
               MAX(r.recited_at) AS "lastDate"
-       FROM recitations r WHERE r.student_id = ?${recFilter}`,
-      [id, ...recDates]
+      FROM recitations r WHERE r.student_id = ? AND r.mosque_id = ?${recFilter}`,
+          [id, mosqueIdFor(req.user!), ...recDates]
     );
 
     const timeline = await db().all(
       `SELECT r.recited_at AS date, r.type, r.page_number AS "pageNumber", r.rating
-       FROM recitations r WHERE r.student_id = ?${recFilter}
+      FROM recitations r WHERE r.student_id = ? AND r.mosque_id = ?${recFilter}
        ORDER BY r.recited_at DESC LIMIT 30`,
-      [id, ...recDates]
+      [id, mosqueIdFor(req.user!), ...recDates]
     );
 
     const sessions = attendance?.sessions ?? 0;

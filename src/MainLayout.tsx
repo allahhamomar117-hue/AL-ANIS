@@ -5,12 +5,13 @@ import Navbar from "./shared/Navbar";
 import { useAuth } from "./context/authContext";
 import DemoBanner from "./demo/DemoBanner";
 import { getDemoSnapshot, subscribeDemoStore } from "./demo/demoStore";
+import { getSelectedMosqueId } from "./lib/api/client";
 
 /** الهيكل العام للصفحات المحمية. الحارس مطبَّق على مستوى المسار في MainRoutes. */
 const MainLayout = () => {
   const { lang } = useParams(); // ar | en
   const { i18n } = useTranslation();
-  const { isViewer } = useAuth();
+  const { isViewer, isSuperAdmin, user, selectMosque } = useAuth();
   const demo = useSyncExternalStore(
     subscribeDemoStore,
     getDemoSnapshot,
@@ -22,6 +23,10 @@ const MainLayout = () => {
     location.pathname.endsWith("/reports") &&
     new URLSearchParams(location.search).get("tv") === "1";
   const showDemoBanner = demo.isDemoMode && !isDemoTv;
+  const scopedMosque =
+    isSuperAdmin &&
+    getSelectedMosqueId() !== null &&
+    user?.mosque.slug !== "al-anis";
 
   useEffect(() => {
     if (lang && i18n.language !== lang) {
@@ -43,10 +48,29 @@ const MainLayout = () => {
 
   return (
     <div
-      className={`app-bg flex min-h-screen flex-col ${showDemoBanner ? "pt-12" : ""}`}
+      className={`app-bg flex min-h-screen flex-col ${showDemoBanner || scopedMosque ? "pt-12" : ""}`}
     >
       {showDemoBanner && <DemoBanner />}
       <Navbar />
+      {scopedMosque && (
+        <div
+          className={`fixed ${demo.isDemoMode ? "top-28" : "top-16"} left-0 z-40 flex h-12 w-full items-center justify-between gap-3 border-b border-amber-300 bg-amber-50 px-4 text-sm text-amber-950 shadow-sm dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100`}
+        >
+          <p className="min-w-0 truncate">
+            <span className="font-semibold">
+              {lang === "en" ? "Browsing mosque:" : "تتصفح الجامع:"}
+            </span>{" "}
+            <span className="font-bold">{user?.mosque.name}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => selectMosque(1)}
+            className="shrink-0 rounded-md border border-amber-700/40 px-3 py-1.5 font-bold transition hover:bg-amber-100 dark:hover:bg-amber-900"
+          >
+            {lang === "en" ? "Return to Al-Anis" : "العودة إلى جامع الأنيس"}
+          </button>
+        </div>
+      )}
 
       {/* pb للجوال: مساحة لشريط التنقّل السفلي الثابت */}
       <main className="flex-1 pb-24 md:pb-0">
