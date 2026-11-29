@@ -18,7 +18,9 @@ export type PointKind =
    * revertPointsFor('assignment', id) بلا فلترة يدوية على student_id —
    * خلافاً للحضور الذي مرجعه الجلسةُ المشتركة بين كل طلابها.
    */
-  | "assignment";
+  | "assignment"
+  /** مكافأة صلاة الفجر — reference_id هو معرّف سجل fajr_attendance. */
+  | "fajr";
 
 export const FAJR_POINTS_PER_PRAYER = 20;
 
