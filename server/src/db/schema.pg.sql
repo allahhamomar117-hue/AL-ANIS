@@ -135,6 +135,17 @@ CREATE TABLE IF NOT EXISTS attendance_entries (
 );
 CREATE INDEX IF NOT EXISTS idx_entries_student ON attendance_entries (student_id);
 
+-- Fajr prayer attendance: one record per student and date.
+CREATE TABLE IF NOT EXISTS fajr_attendance (
+  id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  student_id  INTEGER     NOT NULL REFERENCES students (id) ON DELETE CASCADE,
+  date        DATE        NOT NULL,
+  recorded_by INTEGER     REFERENCES users (id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (student_id, date)
+);
+CREATE INDEX IF NOT EXISTS idx_fajr_date_student ON fajr_attendance (date, student_id);
+
 -- التلاوة والتسميع
 CREATE TABLE IF NOT EXISTS recitations (
   id             INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

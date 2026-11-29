@@ -104,6 +104,17 @@ BEGIN
   END IF;
 END $$;
 
+-- @fixup جدول حضور الفجر
+CREATE TABLE IF NOT EXISTS fajr_attendance (
+  id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  student_id  INTEGER     NOT NULL REFERENCES students (id) ON DELETE CASCADE,
+  date        DATE        NOT NULL,
+  recorded_by INTEGER     REFERENCES users (id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (student_id, date)
+);
+CREATE INDEX IF NOT EXISTS idx_fajr_date_student ON fajr_attendance (date, student_id);
+
 -- @fixup طور الطالب: عمود status
 -- ── طور الطالب: عمود status (الأرشفة) ───────────────────────────────
 --

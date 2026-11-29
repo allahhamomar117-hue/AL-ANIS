@@ -18,6 +18,7 @@ import {
   FaFileAlt,
   FaSignOutAlt,
   FaFlag,
+  FaSun,
 } from "react-icons/fa";
 
 import ConfirmDialog from "./ConfirmDialog";
@@ -170,7 +171,15 @@ function StaffNavbar() {
     intensiveOnly?: boolean;
     /** رابط إدارة القبائل: المدير العام أو مدرس الإعدادي/الثانوي/المكثفة. */
     tribeAwardOnly?: boolean;
+    fajrOnly?: boolean;
   }[] = [
+    {
+      key: "fajr",
+      title: t("fajr.navTitle"),
+      icon: FaSun,
+      path: "fajr",
+      fajrOnly: true,
+    },
     {
       key: "attendance",
       title: t("dashboard.attendance.title"),
@@ -234,7 +243,8 @@ function StaffNavbar() {
         !((isSuperAdmin && canManageUsers) || canTeacherAward)
       ) &&
       !(item.intensiveOnly && !hasIntensive) &&
-      !(demoMode && item.key === "tribes-admin"),
+      !(demoMode && item.key === "tribes-admin") &&
+      !(item.fajrOnly && !canManageUsers && !isTeacher),
   );
 
   const isActive = (path: string) => location.pathname.includes(path);

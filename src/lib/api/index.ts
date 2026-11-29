@@ -18,6 +18,8 @@ import type {
   Halaqa,
   HalaqaStage,
   HalaqaStudent,
+  FajrAttendanceStudent,
+  FajrLeaderboardRow,
   LeaderboardRow,
   Paged,
   PointTransaction,
@@ -229,6 +231,28 @@ export const attendanceApi = {
     api.delete<void>(`/attendance/sessions/${sessionId}/students/${studentId}`),
 
   removeSession: (sessionId: number) => api.delete<void>(`/attendance/sessions/${sessionId}`),
+};
+
+/* ==================== صلاة الفجر ==================== */
+
+export const fajrApi = {
+  attendance: (date: string, halaqaId?: number) =>
+    api.get<{
+      data: FajrAttendanceStudent[];
+      meta: { date: string; total: number; prayedCount: number };
+    }>("/fajr", { date, halaqaId }),
+
+  toggle: (studentId: number, date: string, prayed: boolean) =>
+    api.post<{ data: { studentId: number; date: string; prayed: boolean } }>(
+      "/fajr/toggle",
+      { studentId, date, prayed },
+    ),
+
+  leaderboard: (date?: string) =>
+    api.get<{
+      data: FajrLeaderboardRow[];
+      meta: { date: string; totalFajr: number };
+    }>("/fajr/leaderboard", { date }),
 };
 
 /* ==================== المقرَّرات (الواجبات) ==================== */

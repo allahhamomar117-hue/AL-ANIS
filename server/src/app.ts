@@ -10,6 +10,7 @@ import { assignmentsRouter } from "./routes/assignments.js";
 import { attendanceRouter } from "./routes/attendance.js";
 import { awqafRouter } from "./routes/awqaf.js";
 import { authRouter } from "./routes/auth.js";
+import { fajrLeaderboardRouter, fajrRouter } from "./routes/fajr.js";
 import { halaqatRouter } from "./routes/halaqat.js";
 import { recitationsRouter } from "./routes/recitations.js";
 import { reportsRouter } from "./routes/reports.js";
@@ -47,12 +48,14 @@ export function createApp() {
   });
 
   app.use("/api/auth", authRouter);
+  app.use("/api/fajr/leaderboard", fajrLeaderboardRouter);
 
   // كل ما دون ذلك يتطلب تسجيل دخول
   app.use("/api/users", requireAuth, usersRouter);
   app.use("/api/halaqat", requireAuth, halaqatRouter);
   app.use("/api/students", requireAuth, studentsRouter);
   app.use("/api/attendance", requireAuth, attendanceRouter);
+  app.use("/api/fajr", requireAuth, fajrRouter);
   // المقرَّرات: بلا حارس دور — الأستاذ نفسه يسجّلها. الحصر على قسم
   // المكثفة مفروض داخل الراوتر (assertIntensiveHalaqa) لأنه قيدُ حلقةٍ
   // لا قيدُ دور، ولا يُعرف إلا بعد قراءة معرّف الحلقة من الطلب.

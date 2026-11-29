@@ -259,6 +259,35 @@ export interface LeaderboardRow {
   rank: number;
 }
 
+export interface FajrAttendanceStudent {
+  id: number;
+  name: string;
+  code: string;
+  avatarUrl: string | null;
+  halaqaId: number;
+  halaqa: string;
+  prayed: boolean;
+}
+
+export interface FajrLeaderboardRow {
+  id: number;
+  name: string;
+  avatarUrl: string | null;
+  halaqa: string;
+  points: number;
+  totalFajr: number;
+  currentStreak: number;
+  prayedToday: boolean;
+  rankTitle: string;
+  recitationPages: number;
+  recitationCount: number;
+  assignmentCount: number;
+  attendance: number;
+  attendedDays: number;
+  totalDays: number;
+  rank: number;
+}
+
 export interface DashboardStats {
   date: string;
   /*

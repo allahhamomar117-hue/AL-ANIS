@@ -22,6 +22,12 @@ export const qk = {
     sheet: (halaqaId: number, date: string) => ["attendance", "sheet", halaqaId, date] as const,
     sessions: (params?: unknown) => ["attendance", "sessions", params ?? null] as const,
   },
+  fajr: {
+    all: ["fajr"] as const,
+    attendance: (date: string, halaqaId?: number) =>
+      ["fajr", "attendance", date, halaqaId ?? null] as const,
+    leaderboard: (date?: string) => ["fajr", "leaderboard", date ?? null] as const,
+  },
   assignments: {
     all: ["assignments"] as const,
     sheet: (halaqaId: number, date: string) => ["assignments", "sheet", halaqaId, date] as const,

@@ -8,10 +8,18 @@ import type {
 } from "../lib/api/types";
 import type { Tribe, TribeLog } from "../types/tribes";
 import { getDemoSnapshot, getDemoUser, isDemoMode, updateDemoData } from "./demoStore";
-import { createDemoLeaderboard, type DemoData } from "./mockData";
+import {
+  createDemoFajrLeaderboard,
+  createDemoLeaderboard,
+  type DemoData,
+} from "./mockData";
 
 export type DemoHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type DemoQuery = Record<string, string | number | boolean | undefined | null>;
+
+class DemoApiError extends Error {
+  readonly status = 403;
+}
 
 const waitForMockNetwork = () => new Promise<void>((resolve) => window.setTimeout(resolve, 120));
 
@@ -38,6 +46,11 @@ function findStudent(data: { students: Student[] }, id: number): Student | undef
 
 function nextId(ids: number[]): number {
   return Math.max(0, ...ids) + 1;
+}
+
+function localToday(): string {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function studentStats(studentId: number, attendanceSessions: AttendanceSession[]) {
@@ -95,11 +108,62 @@ export async function handleDemoApiRequest(
   const bodyRecord = recordOf(body);
   const user = getDemoUser();
 
+  const isProtectedFajrRequest =
+    (path === "/fajr" && method === "GET") ||
+    (path === "/fajr/toggle" && method === "POST");
+  if (
+    isProtectedFajrRequest &&
+    user?.role !== "ADMIN" &&
+    user?.role !== "TEACHER"
+  ) {
+    throw new DemoApiError("هذه العملية متاحة للمدير والأستاذ فقط");
+  }
+
   if (cleanPath === "/auth/me" && method === "GET") return { user };
   if ((cleanPath === "/auth/login" || cleanPath === "/auth/verify-otp") && method === "POST") {
     return { token: "local-demo-session", user: user as AuthUser };
   }
   if (cleanPath.startsWith("/auth/") && method === "POST") return { message: "تم تنفيذ العملية في وضع التجربة", expires_in_minutes: 5 };
+
+  if (cleanPath === "/fajr" && method === "GET") {
+    const snapshot = getDemoSnapshot().data;
+    const date = queryString(query, "date", localToday());
+    const halaqaId = numberOf(query.halaqaId);
+    const teacherHalaqat = user?.role === "TEACHER" ? new Set(user.halaqat.map((halaqa) => halaqa.id)) : null;
+    const data = snapshot.students
+      .filter((student) => student.status === "active" && student.isActive === 1)
+      .filter((student) => !halaqaId || student.halaqaId === halaqaId)
+      .filter((student) => !teacherHalaqat || (student.halaqaId !== null && teacherHalaqat.has(student.halaqaId)))
+      .map((student) => ({
+        id: student.id,
+        name: student.name,
+        code: student.code,
+        avatarUrl: student.avatarUrl,
+        halaqaId: student.halaqaId ?? 0,
+        halaqa: student.halaqa,
+        prayed: snapshot.fajrAttendance.some((entry) => entry.studentId === student.id && entry.date === date),
+      }))
+      .sort((first, second) => first.halaqa.localeCompare(second.halaqa, "ar") || first.name.localeCompare(second.name, "ar"));
+    return { data, meta: { date, total: data.length, prayedCount: data.filter((student) => student.prayed).length } };
+  }
+  if (cleanPath === "/fajr/toggle" && method === "POST") {
+    const studentId = numberOf(bodyRecord.studentId);
+    const date = stringOf(bodyRecord.date, localToday());
+    const prayed = bodyRecord.prayed === true;
+    updateDemoData((data) => {
+      data.fajrAttendance = data.fajrAttendance.filter((entry) => !(entry.studentId === studentId && entry.date === date));
+      if (prayed && findStudent(data, studentId)) {
+        data.fajrAttendance.push({ id: nextId(data.fajrAttendance.map((entry) => entry.id)), studentId, date, recordedBy: getDemoUser()?.id ?? 1 });
+      }
+    });
+    return { data: { studentId, date, prayed } };
+  }
+  if (cleanPath === "/fajr/leaderboard" && method === "GET") {
+    const date = queryString(query, "date", localToday());
+    const data = getDemoSnapshot().data;
+    const leaderboard = createDemoFajrLeaderboard(data.students, data.fajrAttendance, date);
+    return { data: leaderboard, meta: { date, totalFajr: leaderboard.reduce((total, student) => total + student.totalFajr, 0) } };
+  }
 
   if (cleanPath === "/halaqat" && method === "GET") {
     return { data: getDemoSnapshot().data.halaqat };

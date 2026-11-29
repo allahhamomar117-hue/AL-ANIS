@@ -1,0 +1,226 @@
+import { Router } from "express";
+import { z } from "zod";
+import { db, type SqlParam } from "../db/index.js";
+import { asyncHandler, parse } from "../lib/http.js";
+import { idParam, isoDate, today } from "../lib/schemas.js";
+import { requireRole } from "../middleware/auth.js";
+import { applyScope, assertHalaqaAccess, assertStudentAccess } from "../services/scope.js";
+
+export const fajrRouter = Router();
+export const fajrLeaderboardRouter = Router();
+
+const fajrStaff = requireRole("ADMIN", "TEACHER");
+
+interface FajrAttendanceRow {
+  id: number;
+  name: string;
+  code: string;
+  avatarUrl: string | null;
+  halaqaId: number;
+  halaqa: string;
+  prayed: boolean | number;
+}
+
+interface FajrAggregateRow {
+  id: number;
+  name: string;
+  avatarUrl: string | null;
+  halaqa: string;
+  points: number;
+  totalFajr: number;
+  recitationPages: number;
+  recitationCount: number;
+  assignmentCount: number;
+  attendedDays: number;
+  totalDays: number;
+}
+
+interface FajrDateRow {
+  studentId: number;
+  date: string;
+}
+
+function rankTitle(totalFajr: number): string {
+  if (totalFajr >= 40) return "وسام رجال الفجر 👑";
+  if (totalFajr >= 20) return "بطل الفجر";
+  if (totalFajr >= 7) return "فارس الفجر";
+  if (totalFajr >= 3) return "مبادر الفجر";
+  return "";
+}
+
+function currentStreak(dates: Set<string>, date: string): number {
+  let day = new Date(`${date}T00:00:00.000Z`);
+  if (!dates.has(date)) day = new Date(day.getTime() - 86_400_000);
+
+  let streak = 0;
+  while (dates.has(day.toISOString().slice(0, 10))) {
+    streak += 1;
+    day = new Date(day.getTime() - 86_400_000);
+  }
+  return streak;
+}
+
+/** GET /api/fajr?date=YYYY-MM-DD&halaqaId= */
+fajrRouter.get(
+  "/",
+  fajrStaff,
+  asyncHandler(async (req, res) => {
+    const query = parse(
+      z.object({
+        date: isoDate.default(() => today()),
+        halaqaId: z.coerce.number().int().positive().optional(),
+      }),
+      req.query,
+    );
+    const where = ["s.is_active = TRUE", "s.status = 'active'"];
+    const params: SqlParam[] = [query.date];
+    if (query.halaqaId) {
+      await assertHalaqaAccess(req.user!, query.halaqaId);
+      where.push("s.halaqa_id = ?");
+      params.push(query.halaqaId);
+    }
+    await applyScope(req.user!, "s.halaqa_id", where, params);
+
+    const rows = await db().all<FajrAttendanceRow>(
+      `SELECT s.id, s.name, s.code, s.avatar_url AS "avatarUrl",
+              s.halaqa_id AS "halaqaId", h.name AS halaqa,
+              CASE WHEN f.id IS NULL THEN FALSE ELSE TRUE END AS prayed
+       FROM students s
+       JOIN halaqat h ON h.id = s.halaqa_id
+       LEFT JOIN fajr_attendance f
+         ON f.student_id = s.id AND f.date = ?
+       WHERE ${where.join(" AND ")}
+       ORDER BY h.sort_order, h.name, s.name`,
+      params,
+    );
+    const data = rows.map((row) => ({ ...row, prayed: Boolean(row.prayed) }));
+
+    const prayedCount = data.filter((student) => student.prayed).length;
+    res.json({ data, meta: { date: query.date, total: data.length, prayedCount } });
+  }),
+);
+
+/** POST /api/fajr/toggle — set prayed=true/false; repeating either value is safe. */
+fajrRouter.post(
+  "/toggle",
+  fajrStaff,
+  asyncHandler(async (req, res) => {
+    const body = parse(
+      z.object({
+        studentId: idParam,
+        date: isoDate.default(() => today()),
+        prayed: z.boolean(),
+      }),
+      req.body,
+    );
+    await assertStudentAccess(req.user!, body.studentId);
+
+    if (body.prayed) {
+      await db().run(
+        `INSERT INTO fajr_attendance (student_id, date, recorded_by)
+         VALUES (?, ?, ?)
+         ON CONFLICT (student_id, date) DO NOTHING`,
+        [body.studentId, body.date, req.user!.id],
+      );
+    } else {
+      await db().run(
+        "DELETE FROM fajr_attendance WHERE student_id = ? AND date = ?",
+        [body.studentId, body.date],
+      );
+    }
+
+    res.json({ data: { studentId: body.studentId, date: body.date, prayed: body.prayed } });
+  }),
+);
+
+/** GET /api/fajr/leaderboard?date= — intentionally public and read-only. */
+fajrLeaderboardRouter.get(
+  "/",
+  asyncHandler(async (req, res) => {
+    const { date } = parse(
+      z.object({ date: isoDate.default(() => today()) }),
+      req.query,
+    );
+    const [students, fajrDates] = await Promise.all([
+      db().all<FajrAggregateRow>(
+        `SELECT s.id, s.name, s.avatar_url AS "avatarUrl",
+                COALESCE(h.name, '') AS halaqa, s.points,
+                COALESCE(f.total, 0) AS "totalFajr",
+                COALESCE(r.pages, 0) AS "recitationPages",
+                COALESCE(r.count, 0) AS "recitationCount",
+                COALESCE(a.count, 0) AS "assignmentCount",
+                COALESCE(att.attended, 0) AS "attendedDays",
+                COALESCE(att.total, 0) AS "totalDays"
+         FROM students s
+         LEFT JOIN halaqat h ON h.id = s.halaqa_id
+         LEFT JOIN (
+           SELECT student_id, COUNT(*) AS total
+           FROM fajr_attendance GROUP BY student_id
+         ) f ON f.student_id = s.id
+         LEFT JOIN (
+           SELECT student_id,
+                  SUM(CASE WHEN to_page IS NOT NULL THEN to_page - page_number + 1 ELSE 1 END) AS pages,
+                  COUNT(*) AS count
+           FROM recitations GROUP BY student_id
+         ) r ON r.student_id = s.id
+         LEFT JOIN (
+           SELECT student_id, COUNT(*) AS count
+           FROM student_assignments GROUP BY student_id
+         ) a ON a.student_id = s.id
+         LEFT JOIN (
+           SELECT e.student_id,
+                  COUNT(DISTINCT CASE WHEN e.status IN ('present', 'late') THEN s.date END) AS attended,
+                  COUNT(DISTINCT s.date) AS total
+           FROM attendance_entries e
+           JOIN attendance_sessions s ON s.id = e.session_id
+           GROUP BY e.student_id
+         ) att ON att.student_id = s.id
+         WHERE s.is_active = TRUE AND s.status = 'active'`,
+      ),
+      db().all<FajrDateRow>(
+        `SELECT student_id AS "studentId", CAST(date AS TEXT) AS date
+         FROM fajr_attendance
+         ORDER BY student_id, date DESC`,
+      ),
+    ]);
+
+    const byStudent = new Map<number, Set<string>>();
+    for (const row of fajrDates) {
+      const dates = byStudent.get(row.studentId) ?? new Set<string>();
+      dates.add(String(row.date).slice(0, 10));
+      byStudent.set(row.studentId, dates);
+    }
+
+    const data = students
+      .map((student) => {
+        const dates = byStudent.get(student.id) ?? new Set<string>();
+        const attendedDays = Number(student.attendedDays);
+        const totalDays = Number(student.totalDays);
+        return {
+          ...student,
+          points: Number(student.points),
+          totalFajr: Number(student.totalFajr),
+          recitationPages: Number(student.recitationPages),
+          recitationCount: Number(student.recitationCount),
+          assignmentCount: Number(student.assignmentCount),
+          attendedDays,
+          totalDays,
+          attendance: totalDays ? Math.round((attendedDays / totalDays) * 100) : 0,
+          currentStreak: currentStreak(dates, date),
+          prayedToday: dates.has(date),
+          rankTitle: rankTitle(Number(student.totalFajr)),
+        };
+      })
+      .sort((first, second) =>
+        second.totalFajr - first.totalFajr ||
+        second.currentStreak - first.currentStreak ||
+        first.name.localeCompare(second.name, "ar"),
+      )
+      .map((student, index) => ({ ...student, rank: index + 1 }));
+
+    res.json({
+      data,
+      meta: { date, totalFajr: data.reduce((total, student) => total + student.totalFajr, 0) },
+    });
+  }),
+);

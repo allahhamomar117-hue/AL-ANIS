@@ -8,11 +8,13 @@ import {
   Monitor,
   Moon,
   Sun,
+  Flame,
+  Sunrise,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { reportsApi } from "../../lib/api";
+import { fajrApi, reportsApi, type FajrLeaderboardRow } from "../../lib/api";
 import { qk } from "../../lib/api/queryKeys";
 import { DEPARTMENTS, type Department } from "../../lib/api/types";
 import { useAuth } from "../../context/authContext";
@@ -24,6 +26,7 @@ import { isDemoMode, setDemoRole } from "../../demo/demoStore";
 type LeaderboardType = "points" | "attendance" | "recitation";
 type LeaderboardResult = Awaited<ReturnType<typeof reportsApi.leaderboard>>;
 type Student = LeaderboardResult["data"][number];
+type TvBoard = "points" | "fajr";
 
 /**
  * حدّ مرن لقائمة التلفاز: يوضّح أقل عدد ممكن دون تعريض مساحة الشاشات الكبيرة للضغط.
@@ -66,6 +69,7 @@ const Reports: React.FC = () => {
     isDemoMode() && new URLSearchParams(location.search).get("tv") === "1";
 
   const [type, setType] = useState<LeaderboardType>("points");
+  const [tvBoard, setTvBoard] = useState<TvBoard>("points");
   const [department, setDepartment] = useState<Department | "">("");
   // حساب شاشة العرض يُفتح على وضع التلفاز مباشرةً — هذه وظيفته الوحيدة
   const [tvMode, setTvMode] = useState(isViewer || demoTvRequested);
@@ -117,6 +121,12 @@ const Reports: React.FC = () => {
     queryFn: () => reportsApi.leaderboard(params),
     select: (res) => res.data,
     refetchInterval: tvMode ? TV_REFRESH_MS : false,
+  });
+  const fajrLeaderboard = useQuery({
+    queryKey: qk.fajr.leaderboard(),
+    queryFn: () => fajrApi.leaderboard(),
+    enabled: tvMode && tvBoard === "fajr",
+    refetchInterval: tvMode && tvBoard === "fajr" ? TV_REFRESH_MS : false,
   });
 
   const students = leaderboard.data ?? [];
@@ -344,6 +354,35 @@ const Reports: React.FC = () => {
       </>
     );
 
+  const fajrContent = () => {
+    if (fajrLeaderboard.isPending) return <LoadingState />;
+    if (fajrLeaderboard.isError) {
+      return (
+        <ErrorState
+          error={fajrLeaderboard.error}
+          onRetry={() => void fajrLeaderboard.refetch()}
+        />
+      );
+    }
+    const students = fajrLeaderboard.data.data;
+    if (students.length === 0)
+      return <EmptyState message={t("fajr.emptyBoard")} icon="🌅" />;
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+        <div className="grid shrink-0 grid-cols-3 items-end gap-2 lg:gap-4">
+          {students.slice(0, 3).map((student) => (
+            <FajrTvPodium key={student.id} student={student} />
+          ))}
+        </div>
+        <div className="grid min-h-0 grid-cols-2 content-start gap-x-2 gap-y-0.5 overflow-hidden px-0.5 py-0 lg:gap-x-4">
+          {students.slice(3, 20).map((student) => (
+            <FajrTvRow key={student.id} student={student} />
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   const tvButton =
     "rounded-xl bg-slate-900/5 p-2.5 text-slate-500 opacity-60 transition hover:bg-slate-900/10 hover:text-slate-900 " +
     "hover:opacity-100 dark:bg-white/5 dark:text-gray-400 dark:opacity-40 dark:hover:bg-white/15 dark:hover:text-white";
@@ -366,13 +405,13 @@ const Reports: React.FC = () => {
               dark:text-yellow-400 dark:drop-shadow-[0_0_10px_rgba(250,204,21,0.6)]"
           />
           <h1 className="truncate text-3xl font-black text-slate-900 lg:text-4xl dark:text-white">
-            {t("leaderboard.title")}
+            {tvBoard === "fajr" ? t("fajr.boardTitle") : t("leaderboard.title")}
           </h1>
           <span
             className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-base font-bold text-amber-800 ring-1 ring-amber-300
               dark:bg-yellow-400/15 dark:text-yellow-200 dark:ring-yellow-400/40"
           >
-            {label}
+            {tvBoard === "fajr" ? t("fajr.totalPrayers") : label}
           </span>
           {scopeName && (
             <span
@@ -384,6 +423,24 @@ const Reports: React.FC = () => {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-300/70 bg-white/70 p-1 dark:border-white/10 dark:bg-slate-950/40">
+            <button
+              type="button"
+              aria-pressed={tvBoard === "points"}
+              onClick={() => setTvBoard("points")}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition ${tvBoard === "points" ? "bg-emerald-700 text-white dark:bg-emerald-300 dark:text-slate-950" : "text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"}`}
+            >
+              {t("fajr.tvPoints")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={tvBoard === "fajr"}
+              onClick={() => setTvBoard("fajr")}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition ${tvBoard === "fajr" ? "bg-amber-400 text-slate-950" : "text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"}`}
+            >
+              {t("fajr.tvFajr")}
+            </button>
+          </div>
           {isDemoMode() && (
             <button
               type="button"
@@ -425,7 +482,7 @@ const Reports: React.FC = () => {
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col justify-start overflow-hidden">
-        {content(true)}
+        {tvBoard === "fajr" ? fajrContent() : content(true)}
       </div>
     </div>,
     document.body,
@@ -509,6 +566,85 @@ const Reports: React.FC = () => {
     </div>
   );
 };
+
+function FajrTvPodium({ student }: { student: FajrLeaderboardRow }) {
+  return (
+    <article
+      className={`flex min-w-0 items-center gap-2 rounded-lg border px-2 py-1.5 shadow-sm ${student.rank === 1 ? "border-amber-400/60 bg-amber-100/80 dark:bg-amber-300/10" : "border-slate-200/80 bg-white/70 dark:border-white/10 dark:bg-slate-900/70"}`}
+    >
+      <span
+        className={`grid size-6 shrink-0 place-items-center rounded-md text-[10px] font-black ${student.rank === 1 ? "bg-amber-300 text-amber-950" : "bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-white"}`}
+      >
+        #{student.rank}
+      </span>
+      <Avatar
+        name={student.name}
+        url={student.avatarUrl}
+        className="size-8 shrink-0 rounded-full"
+      />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs font-black text-slate-900 dark:text-white">
+          {student.name}
+        </p>
+        <p className="truncate text-[9px] text-slate-500 dark:text-slate-400">
+          {student.halaqa}
+        </p>
+      </div>
+      <div className="shrink-0 text-end">
+        <p className="text-sm font-black tabular-nums text-amber-700 dark:text-amber-200">
+          {student.totalFajr}
+        </p>
+        <p className="flex items-center justify-end gap-0.5 text-[9px] font-bold text-orange-600 dark:text-orange-300">
+          <Flame className="size-3" />
+          {student.currentStreak}
+        </p>
+      </div>
+      {student.prayedToday && (
+        <Sunrise
+          className="size-4 shrink-0 text-emerald-500 dark:text-emerald-300"
+          aria-hidden="true"
+        />
+      )}
+    </article>
+  );
+}
+
+function FajrTvRow({ student }: { student: FajrLeaderboardRow }) {
+  return (
+    <article className="group flex h-fit min-w-0 items-center gap-1.5 self-start rounded-md border border-slate-200/75 bg-white/80 px-1.5 py-0.5 shadow-sm ring-1 ring-slate-200/60 dark:border-white/10 dark:bg-slate-900/75 dark:ring-white/10">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[10px] font-black text-slate-700 dark:bg-slate-700 dark:text-slate-100">
+        #{student.rank}
+      </span>
+      <Avatar
+        name={student.name}
+        url={student.avatarUrl}
+        className="size-7 shrink-0 rounded-sm"
+      />
+      <div className="min-w-0 flex-1 overflow-hidden">
+        <h3 className="truncate text-[10px] font-bold leading-none text-slate-900 dark:text-white lg:text-xs">
+          {student.name}
+        </h3>
+        <p className="mt-0.5 truncate text-[8px] leading-none text-slate-500 dark:text-slate-300 lg:text-[9px]">
+          {student.halaqa}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <span className="text-xs font-black leading-none text-amber-700 dark:text-amber-200 lg:text-sm">
+          {student.totalFajr}
+        </span>
+        <span className="flex items-center gap-0.5 text-[9px] font-bold text-orange-600 dark:text-orange-300 lg:text-[10px]">
+          <Flame className="size-3" />
+          {student.currentStreak}
+        </span>
+        {student.prayedToday && (
+          <span className="grid size-5 place-items-center rounded-full bg-emerald-300/20 text-emerald-700 dark:text-emerald-200">
+            <Sunrise className="size-3" />
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
 
 /**
  * مفتاح الفاتح/الداكن لشاشة التلفاز: كبسولة بمقبض ينزلق بين شمسٍ وقمر.

@@ -7,7 +7,7 @@ import {
 } from "./mockData";
 
 const STORAGE_KEY = "anis.demo";
-const DATA_VERSION = 3;
+const DATA_VERSION = 4;
 
 export interface DemoSnapshot {
   dataVersion: number;
@@ -37,6 +37,7 @@ function isDemoData(value: unknown): value is DemoData {
     "tribeBadges",
     "tribeStudents",
     "tribeLogs",
+    "fajrAttendance",
     "recentActivity",
   ].every((key) => Array.isArray(value[key])) && isRecord(value.tribeFlagSettings);
 }

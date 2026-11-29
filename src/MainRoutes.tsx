@@ -27,8 +27,10 @@ import StatisticsDashboard from "./pages/Statistics/StatisticsDashboard";
 import LoginPage from "./pages/logIn/LoginPage";
 import TribesAdmin from "./pages/TribesAdmin/TribesAdmin";
 import TribesTV from "./pages/TribesTV/TribesTV";
-import TribesMobile from "./pages/TribesMobile/TribesMobile";
+import FajrAttendancePage from "./pages/Fajr/FajrAttendancePage";
+import StudentBoard from "./pages/Fajr/StudentBoard";
 import { getDemoSnapshot, subscribeDemoStore } from "./demo/demoStore";
+import { useAuth } from "./context/authContext";
 
 function DemoRestrictedRoute({ children }: { children: ReactNode }) {
   const demo = useSyncExternalStore(
@@ -44,6 +46,21 @@ function DemoRestrictedRoute({ children }: { children: ReactNode }) {
   );
 }
 
+function RequireFajrAccess({ children }: { children: ReactNode }) {
+  const { canManageUsers, isTeacher } = useAuth();
+  const { lang = "ar" } = useParams();
+  return canManageUsers || isTeacher ? (
+    <>{children}</>
+  ) : (
+    <Navigate to={`/${lang}`} replace />
+  );
+}
+
+function LegacyStudentRedirect() {
+  const { lang = "ar" } = useParams();
+  return <Navigate to={`/${lang}/students`} replace />;
+}
+
 const MainRoutes = () => {
   return (
     <Routes>
@@ -53,6 +70,15 @@ const MainRoutes = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/:lang/login" element={<LoginPage />} />
       <Route
+        path="/students"
+        element={<Navigate to="/ar/students" replace />}
+      />
+      <Route path="/:lang/students" element={<StudentBoard />} />
+      <Route
+        path="/tribes-mobile"
+        element={<Navigate to="/ar/students" replace />}
+      />
+      <Route
         path="/:lang/tribes-tv"
         element={
           <DemoRestrictedRoute>
@@ -60,14 +86,7 @@ const MainRoutes = () => {
           </DemoRestrictedRoute>
         }
       />
-      <Route
-        path="/:lang/tribes-mobile"
-        element={
-          <DemoRestrictedRoute>
-            <TribesMobile />
-          </DemoRestrictedRoute>
-        }
-      />
+      <Route path="/:lang/tribes-mobile" element={<LegacyStudentRedirect />} />
 
       {/* المسارات القديمة تُحوَّل إلى الجديدة حفاظاً على الروابط المحفوظة */}
       <Route path="/LogInEnter" element={<Navigate to="/login" replace />} />
@@ -88,6 +107,14 @@ const MainRoutes = () => {
         }
       >
         <Route index element={<Dashboard />} />
+        <Route
+          path="fajr"
+          element={
+            <RequireFajrAccess>
+              <FajrAttendancePage />
+            </RequireFajrAccess>
+          }
+        />
         <Route path="attendance" element={<AttendancePage />} />
         <Route
           path="attendance-groups/attendance-record"

@@ -4,6 +4,7 @@ import type {
   AuthUser,
   DashboardStats,
   Department,
+  FajrLeaderboardRow,
   Halaqa,
   LeaderboardRow,
   PointTransaction,
@@ -36,11 +37,19 @@ export interface DemoData {
   tribeFlagSettings: TribeFlagSettings;
   tribeStudents: TribeStudent[];
   tribeLogs: TribeLog[];
+  fajrAttendance: DemoFajrAttendance[];
   recentActivity: DashboardStats["recentActivity"];
 }
 
 export interface DemoPointTransaction extends PointTransaction {
   studentId: number;
+}
+
+export interface DemoFajrAttendance {
+  id: number;
+  studentId: number;
+  date: string;
+  recordedBy: number;
 }
 
 const departments: Department[] = ["PRIMARY", "MIDDLE_HIGH", "INTENSIVE"];
@@ -85,6 +94,30 @@ export const DEMO_STUDENTS: Student[] = studentNames.map((name, index) => {
     isActive: 1,
     createdAt: new Date(Date.now() - (index + 2) * 86_400_000).toISOString(),
   };
+});
+
+function localDateDaysAgo(daysAgo: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() - daysAgo);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+let nextFajrAttendanceId = 1;
+export const DEMO_FAJR_ATTENDANCE: DemoFajrAttendance[] = DEMO_STUDENTS.flatMap((student) => {
+  const streak = 5 + (student.id * 7) % 46;
+  const prayedToday = student.id % 4 !== 0;
+  return Array.from({ length: 75 }, (_, daysAgo) => {
+    const inStreak = daysAgo === 0 ? prayedToday : daysAgo < streak;
+    const historicalCheckIn = daysAgo >= streak && (daysAgo + student.id) % 13 === 0;
+    if (!inStreak && !historicalCheckIn) return null;
+    return {
+      id: nextFajrAttendanceId++,
+      studentId: student.id,
+      date: localDateDaysAgo(daysAgo),
+      recordedBy: student.id % 2 === 0 ? 4 : 3,
+    };
+  }).filter((record): record is DemoFajrAttendance => record !== null);
 });
 
 export const DEMO_STAFF: StaffUser[] = [
@@ -160,10 +193,10 @@ export const DEMO_RECITATIONS: Recitation[] = DEMO_STUDENTS.flatMap((student, in
 );
 
 export const DEMO_RECENT_ACTIVITY: DashboardStats["recentActivity"] = Array.from({ length: 12 }, (_, index) => ({
-  kind: (["attendance", "recitation", "points", "assignment"] as const)[index % 4],
+  kind: (["attendance", "recitation", "points", "assignment", "fajr"] as const)[index % 5],
   student: studentNames[index % studentNames.length],
   at: new Date(Date.now() - index * 18 * 60_000).toISOString(),
-  detail: ["سجّل الحضور", "أتمّ تسميعاً جديداً", "حصل على نقاط تشجيعية", "أنجز مقرر اليوم"][index % 4],
+  detail: ["سجّل الحضور", "أتمّ تسميعاً جديداً", "حصل على نقاط تشجيعية", "أنجز مقرر اليوم", "أحيا صلاة الفجر"][index % 5],
 }));
 
 export const DEMO_TRIBES: Tribe[] = [
@@ -227,6 +260,7 @@ export function createInitialDemoData(): DemoData {
     tribeFlagSettings: structuredClone(DEMO_TRIBE_SETTINGS),
     tribeStudents: structuredClone(DEMO_TRIBE_STUDENTS),
     tribeLogs: structuredClone(DEMO_TRIBE_LOGS),
+    fajrAttendance: structuredClone(DEMO_FAJR_ATTENDANCE),
     recentActivity: structuredClone(DEMO_RECENT_ACTIVITY),
   };
 }
@@ -267,4 +301,57 @@ export function createDemoLeaderboard(students: Student[]): LeaderboardRow[] {
       recitationCount: Math.max(5, 28 - index),
       rank: index + 1,
     }));
+}
+
+export function createDemoFajrLeaderboard(
+  students: Student[],
+  attendance: DemoFajrAttendance[],
+  date: string,
+): FajrLeaderboardRow[] {
+  return students
+    .filter((student) => student.status === "active" && student.isActive === 1)
+    .map((student) => {
+      const dates = new Set(
+        attendance
+          .filter((entry) => entry.studentId === student.id)
+          .map((entry) => entry.date),
+      );
+      const prayedToday = dates.has(date);
+      let streak = 0;
+      const cursor = new Date(`${prayedToday ? date : localDateDaysAgo(1)}T00:00:00`);
+      while (dates.has(formatLocalDate(cursor))) {
+        streak += 1;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      const totalFajr = dates.size;
+      return {
+        id: student.id,
+        name: student.name,
+        avatarUrl: student.avatarUrl,
+        halaqa: student.halaqa,
+        points: student.points,
+        totalFajr,
+        currentStreak: streak,
+        prayedToday,
+        rankTitle: totalFajr >= 40 ? "وسام رجال الفجر 👑" : totalFajr >= 20 ? "بطل الفجر" : totalFajr >= 7 ? "فارس الفجر" : totalFajr >= 3 ? "مبادر الفجر" : "",
+        recitationPages: Math.max(0, 72 - student.id),
+        recitationCount: Math.max(0, 32 - student.id % 12),
+        assignmentCount: Math.max(0, 8 - student.id % 5),
+        attendance: Math.max(68, 98 - student.id % 25),
+        attendedDays: Math.max(14, 25 - student.id % 9),
+        totalDays: 26,
+        rank: 0,
+      };
+    })
+    .sort((first, second) =>
+      second.totalFajr - first.totalFajr ||
+      second.currentStreak - first.currentStreak ||
+      first.name.localeCompare(second.name, "ar"),
+    )
+    .map((student, index) => ({ ...student, rank: index + 1 }));
+}
+
+function formatLocalDate(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
