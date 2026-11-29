@@ -73,7 +73,7 @@ export default function StudentBoard() {
                 type="button"
                 aria-pressed={tab === item}
                 onClick={() => setTab(item)}
-                className={`min-h-12 min-w-0 rounded-lg border px-2.5 py-2.5 text-sm font-bold leading-snug transition sm:px-3 sm:text-base ${tab === item ? "border-amber-200/50 bg-amber-300/15 text-amber-100 shadow-[inset_0_-2px_0_rgba(251,191,36,0.65)]" : "border-white/10 bg-white/3 text-white/65 hover:bg-white/8 hover:text-white"}`}
+                className={`min-h-12 min-w-0 rounded-lg border px-2.5 py-2.5 text-sm font-bold leading-snug transition duration-200 active:scale-[0.98] sm:px-3 sm:text-base ${tab === item ? "border-amber-200/50 bg-amber-300/15 text-amber-100 shadow-[inset_0_-2px_0_rgba(251,191,36,0.65)]" : "border-white/10 bg-white/3 text-white/65 hover:-translate-y-0.5 hover:bg-white/8 hover:text-white"}`}
               >
                 {t(`fajr.tabs.${item}`)}
               </button>
@@ -114,7 +114,7 @@ export default function StudentBoard() {
         ) : (
           <>
             <section
-              className="mb-6 grid grid-cols-3 items-end gap-1.5 sm:mb-8 sm:gap-4"
+              className="mb-6 grid grid-cols-3 items-end gap-1.5 overflow-visible pt-10 sm:mb-8 sm:gap-4 sm:pt-12"
               aria-label={t("fajr.topThree")}
             >
               {[students[1], students[0], students[2]]
@@ -166,7 +166,7 @@ function PodiumStudent({
 }) {
   return (
     <article
-      className={`relative flex min-w-0 flex-col items-center overflow-hidden rounded-t-xl border border-b-0 px-2 pb-3 pt-4 text-center ${position === 1 ? "min-h-52 border-amber-200/40 bg-linear-to-b from-amber-300/15 to-amber-300/2 sm:min-h-60" : "min-h-44 border-white/10 bg-white/3 sm:min-h-52"}`}
+      className={`relative flex min-w-0 flex-col items-center overflow-visible rounded-t-xl border border-b-0 px-2 pb-3 text-center transition duration-300 hover:-translate-y-1 ${position === 1 ? "min-h-52 border-amber-200/50 bg-linear-to-b from-amber-300/20 to-amber-300/3 pt-7 shadow-[0_0_20px_rgba(234,179,8,0.24)] sm:min-h-60" : "min-h-44 border-white/10 bg-white/3 pt-4 sm:min-h-52"}`}
     >
       {position === 1 && <CrownMark />}
       <span
@@ -179,7 +179,7 @@ function PodiumStudent({
         url={student.avatarUrl}
         className={`rounded-full ring-2 ${position === 1 ? "size-14 ring-amber-300 sm:size-17" : "size-11 ring-white/15 sm:size-14"}`}
       />
-      <h3 className="mt-2 w-full truncate text-sm font-black sm:text-base">
+      <h3 className="mt-2 min-h-10 w-full wrap-break-word text-sm font-black leading-snug sm:text-base">
         {student.name}
       </h3>
       <p className="mt-0.5 w-full truncate text-xs text-white/55">
@@ -204,7 +204,7 @@ function CrownMark() {
   return (
     <span
       aria-hidden="true"
-      className="absolute -top-3 grid size-7 place-items-center rounded-full bg-amber-300 text-amber-950 shadow-[0_0_16px_rgba(251,191,36,0.4)]"
+      className="absolute -top-7 left-1/2 z-10 grid size-9 -translate-x-1/2 place-items-center rounded-full border border-amber-100/80 bg-amber-300 text-amber-950 shadow-[0_0_20px_rgba(251,191,36,0.55)]"
     >
       <Award className="size-4" />
     </span>
