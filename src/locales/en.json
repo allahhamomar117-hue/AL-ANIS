@@ -459,7 +459,6 @@
     "search": "Search by student name or code",
     "noStudents": "No students match this filter.",
     "boardTitle": "Fajr Men",
-    "boardSubtitle": "Steps before sunrise, strength throughout the day.",
     "totalPrayers": "Total recorded Fajr prayers",
     "fajrCount": "{{count}} Fajr prayers",
     "pointsValue": "points",
