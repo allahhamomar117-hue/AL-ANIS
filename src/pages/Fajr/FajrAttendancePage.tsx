@@ -2,8 +2,15 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Check, Search, Sunrise } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { fajrApi, halaqatApi, type FajrAttendanceStudent } from "../../lib/api";
+import {
+  fajrApi,
+  halaqatApi,
+  type FajrAttendanceStudent,
+  type TeacherScope,
+} from "../../lib/api";
 import { qk } from "../../lib/api/queryKeys";
+import { useAuth } from "../../context/authContext";
+import TeacherScopeToggle from "../../shared/TeacherScopeToggle";
 import Avatar from "../../shared/Avatar";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/QueryState";
 
@@ -18,24 +25,45 @@ export default function FajrAttendancePage() {
   const [date, setDate] = useState(localToday);
   const [halaqaId, setHalaqaId] = useState("");
   const [search, setSearch] = useState("");
+  const { isTeacher, halaqaName, halaqat: ownHalaqat } = useAuth();
+
+  /*
+   * الأستاذ: حلقته افتراضياً، أو جميع طلاب الجامع باختياره. يُجلب النطاق
+   * كاملاً وتُرشَّح الحلقة محلياً — فقائمة الحلقات تُشتقّ من الطلاب أنفسهم،
+   * لأن /halaqat يعيد للأستاذ حلقاته وحدها.
+   * المدير والمشرف: كما كان، الترشيح بالحلقة على الخادم.
+   */
+  const [teacherScope, setTeacherScope] = useState<TeacherScope>("own");
+  const serverHalaqaId = !isTeacher && halaqaId ? Number(halaqaId) : undefined;
+  const attendanceKey = isTeacher
+    ? qk.fajr.attendanceScoped(date, teacherScope)
+    : qk.fajr.attendance(date, serverHalaqaId);
+
   const halaqat = useQuery({
     queryKey: qk.halaqat.all,
     queryFn: () => halaqatApi.list({ active: true }),
     select: (result) => result.data,
+    enabled: !isTeacher,
   });
   const attendance = useQuery({
-    queryKey: qk.fajr.attendance(date, halaqaId ? Number(halaqaId) : undefined),
+    queryKey: attendanceKey,
     queryFn: () =>
-      fajrApi.attendance(date, halaqaId ? Number(halaqaId) : undefined),
+      fajrApi.attendance(
+        date,
+        serverHalaqaId,
+        isTeacher ? teacherScope : undefined,
+      ),
   });
   const toggle = useMutation({
     mutationFn: (change: { studentId: number; prayed: boolean }) =>
-      fajrApi.toggle(change.studentId, date, change.prayed),
-    onSuccess: (_result, change) => {
-      const key = qk.fajr.attendance(
+      fajrApi.toggle(
+        change.studentId,
         date,
-        halaqaId ? Number(halaqaId) : undefined,
-      );
+        change.prayed,
+        isTeacher ? teacherScope : undefined,
+      ),
+    onSuccess: (_result, change) => {
+      const key = attendanceKey;
       queryClient.setQueryData<Awaited<ReturnType<typeof fajrApi.attendance>>>(
         key,
         (previous) => {
@@ -59,7 +87,21 @@ export default function FajrAttendancePage() {
     },
   });
 
-  const students = attendance.data?.data ?? [];
+  const fetchedStudents = attendance.data?.data ?? [];
+  const halaqaOptions = isTeacher
+    ? [
+        ...new Map(
+          fetchedStudents.map((student) => [
+            student.halaqaId,
+            { id: student.halaqaId, name: student.halaqa },
+          ]),
+        ).values(),
+      ]
+    : (halaqat.data ?? []);
+  const students =
+    isTeacher && halaqaId
+      ? fetchedStudents.filter((student) => student.halaqaId === Number(halaqaId))
+      : fetchedStudents;
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const visibleStudents = students.filter(
     (student) =>
@@ -67,8 +109,8 @@ export default function FajrAttendancePage() {
       student.name.toLocaleLowerCase().includes(normalizedSearch) ||
       student.code.toLocaleLowerCase().includes(normalizedSearch),
   );
-  const prayedCount = attendance.data?.meta.prayedCount ?? 0;
-  const total = attendance.data?.meta.total ?? 0;
+  const prayedCount = students.filter((student) => student.prayed).length;
+  const total = students.length;
   const progress = total ? (prayedCount / total) * 100 : 0;
 
   return (
@@ -103,7 +145,7 @@ export default function FajrAttendancePage() {
               className="h-11 min-w-36 rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-white/10 dark:bg-slate-900"
             >
               <option value="">{t("fajr.allHalaqat")}</option>
-              {(halaqat.data ?? []).map((halaqa) => (
+              {halaqaOptions.map((halaqa) => (
                 <option key={halaqa.id} value={halaqa.id}>
                   {halaqa.name}
                 </option>
@@ -111,6 +153,19 @@ export default function FajrAttendancePage() {
             </select>
           </div>
         </header>
+
+        {isTeacher && (
+          <div className="mb-5">
+            <TeacherScopeToggle
+              value={teacherScope}
+              onChange={(scope) => {
+                setTeacherScope(scope);
+                setHalaqaId("");
+              }}
+              halaqaName={ownHalaqat.length <= 1 ? halaqaName : null}
+            />
+          </div>
+        )}
 
         <section
           className="mb-5 border-b border-slate-200 pb-5 dark:border-white/10"

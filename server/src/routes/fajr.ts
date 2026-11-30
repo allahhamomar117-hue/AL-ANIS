@@ -4,7 +4,13 @@ import { db, tx, type SqlParam } from "../db/index.js";
 import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { idParam, isoDate, today } from "../lib/schemas.js";
 import { requireRole } from "../middleware/auth.js";
-import { applyScope, assertHalaqaAccess, assertStudentAccess, mosqueIdFor } from "../services/scope.js";
+import {
+  applyScope,
+  assertHalaqaAccess,
+  assertStudentAccess,
+  mosqueIdFor,
+  withTeacherMosqueScope,
+} from "../services/scope.js";
 import { addPoints, FAJR_POINTS_PER_PRAYER, revertPointsFor } from "../services/points.js";
 import { findPublicMosque } from "../services/publicMosque.js";
 
@@ -71,17 +77,20 @@ fajrRouter.get(
       z.object({
         date: isoDate.default(() => today()),
         halaqaId: z.coerce.number().int().positive().optional(),
+        /** "mosque": الأستاذ يطلب جميع طلاب الجامع بدل حلقته. */
+        scope: z.enum(["own", "mosque"]).optional(),
       }),
       req.query,
     );
-    const where = ["s.is_active = TRUE", "s.status = 'active'"];
-    const params: SqlParam[] = [query.date];
+    const user = withTeacherMosqueScope(req.user!, query.scope);
+    const where = ["s.is_active = TRUE", "s.status = 'active'", "s.mosque_id = ?"];
+    const params: SqlParam[] = [query.date, mosqueIdFor(user)];
     if (query.halaqaId) {
-      await assertHalaqaAccess(req.user!, query.halaqaId);
+      await assertHalaqaAccess(user, query.halaqaId);
       where.push("s.halaqa_id = ?");
       params.push(query.halaqaId);
     }
-    await applyScope(req.user!, "s.halaqa_id", where, params);
+    await applyScope(user, "s.halaqa_id", where, params);
 
     const rows = await db().all<FajrAttendanceRow>(
       `SELECT s.id, s.name, s.code, s.avatar_url AS "avatarUrl",
@@ -112,10 +121,12 @@ fajrRouter.post(
         studentId: idParam,
         date: isoDate.default(() => today()),
         prayed: z.boolean(),
+        scope: z.enum(["own", "mosque"]).optional(),
       }),
       req.body,
     );
-    await assertStudentAccess(req.user!, body.studentId);
+    // التسجيل يتبع نطاق العرض نفسه: من اختار الجامع يسجّل لطلابه
+    await assertStudentAccess(withTeacherMosqueScope(req.user!, body.scope), body.studentId);
     const mosqueId = mosqueIdFor(req.user!);
 
     if (body.prayed) {

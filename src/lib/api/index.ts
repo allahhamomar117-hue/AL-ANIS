@@ -145,8 +145,6 @@ export const studentsApi = {
   /** status: 'active' (الافتراضي في الخادم) | 'archived' | 'all'. */
   list: (params?: {
     halaqaId?: number;
-    /** طلاب حلقات المستخدم المسندة إليه وحدها. */
-    mine?: boolean;
     search?: string;
     status?: StudentStatus | "all";
     limit?: number;
@@ -255,17 +253,21 @@ export const attendanceApi = {
 
 /* ==================== صلاة الفجر ==================== */
 
+/** نطاق عرض الأستاذ في رجال الفجر والإحصاءات. */
+export type TeacherScope = "own" | "mosque";
+
 export const fajrApi = {
-  attendance: (date: string, halaqaId?: number) =>
+  /** scope: للأستاذ — "mosque" = جميع طلاب الجامع بدل حلقته. */
+  attendance: (date: string, halaqaId?: number, scope?: TeacherScope) =>
     api.get<{
       data: FajrAttendanceStudent[];
       meta: { date: string; total: number; prayedCount: number };
-    }>("/fajr", { date, halaqaId }),
+    }>("/fajr", { date, halaqaId, scope }),
 
-  toggle: (studentId: number, date: string, prayed: boolean) =>
+  toggle: (studentId: number, date: string, prayed: boolean, scope?: TeacherScope) =>
     api.post<{ data: { studentId: number; date: string; prayed: boolean } }>(
       "/fajr/toggle",
-      { studentId, date, prayed },
+      { studentId, date, prayed, scope },
     ),
 
   leaderboard: (date?: string, tenant?: { slug?: string; mosqueId?: number }) =>
@@ -468,9 +470,14 @@ export const statisticsApi = {
    * `department` فلتر عرضٍ للمدير العام وحده؛ الخادم يتجاهله لمدير القسم
    * فيبقى مقيَّداً بقسمه. `undefined` = كل الأقسام.
    */
-  dashboard: (department?: Department | null, period?: RecitationPeriod) =>
+  dashboard: (
+    department?: Department | null,
+    period?: RecitationPeriod,
+    scope?: TeacherScope,
+  ) =>
     api.get<{ data: StatisticsDashboard }>("/statistics/dashboard", {
       department: department ?? undefined,
       period,
+      scope,
     }),
 };

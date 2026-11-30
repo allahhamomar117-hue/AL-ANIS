@@ -22,6 +22,8 @@ import {
 } from "react-icons/fa";
 import { Area, AreaChart } from "recharts";
 import { useAuth } from "../../context/authContext";
+import TeacherScopeToggle from "../../shared/TeacherScopeToggle";
+import type { TeacherScope } from "../../lib/api";
 import { useStatistics } from "../../lib/api/hooks";
 import { DEPARTMENTS } from "../../lib/api/types";
 import type {
@@ -48,9 +50,12 @@ export default function StatisticsDashboard() {
    * فتبويبٌ يعرض عليه أقساماً لا يراها وعدٌ كاذب — والخادم يردّ بأرقام قسمه
    * مهما اختار. `null` = كل الأقسام.
    */
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, isTeacher, halaqaName, halaqat } = useAuth();
   const [department, setDepartment] = useState<Department | null>(null);
   const active = isSuperAdmin ? department : null;
+
+  /* الأستاذ: أرقام حلقته افتراضياً، أو جامعه كله باختياره */
+  const [teacherScope, setTeacherScope] = useState<TeacherScope>("own");
 
   /*
    * حبيبة مخطّط التسميع حالةُ الصفحة لا حالةُ المخطّط، خلافاً لحبيبة
@@ -59,7 +64,12 @@ export default function StatisticsDashboard() {
    */
   const [period, setPeriod] = useState<RecitationPeriod>("monthly");
 
-  const stats = useStatistics(active, period);
+  const stats = useStatistics(
+    active,
+    period,
+    true,
+    isTeacher ? teacherScope : undefined,
+  );
 
   return (
     <div
@@ -79,6 +89,14 @@ export default function StatisticsDashboard() {
 
         {isSuperAdmin && (
           <DepartmentTabs value={department} onChange={setDepartment} />
+        )}
+
+        {isTeacher && (
+          <TeacherScopeToggle
+            value={teacherScope}
+            onChange={setTeacherScope}
+            halaqaName={halaqat.length <= 1 ? halaqaName : null}
+          />
         )}
 
         {stats.isPending ? (

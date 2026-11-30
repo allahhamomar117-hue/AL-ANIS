@@ -192,14 +192,15 @@ function StaffNavbar() {
     intensiveOnly?: boolean;
     /** رابط إدارة القبائل: المدير العام أو مدرس الإعدادي/الثانوي/المكثفة. */
     tribeAwardOnly?: boolean;
-    fajrOnly?: boolean;
+    /** للمدير والسوبر أدمن والأستاذ (رجال الفجر والإحصاءات). */
+    managerOrTeacher?: boolean;
   }[] = [
     {
       key: "fajr",
       title: t("fajr.navTitle"),
       icon: FaSun,
       path: "fajr",
-      fajrOnly: true,
+      managerOrTeacher: true,
     },
     {
       key: "attendance",
@@ -225,7 +226,7 @@ function StaffNavbar() {
       title: t("awqaf.navTitle"),
       icon: FaCertificate,
       path: "awqaf",
-      superAdminOnly: true,
+      adminOnly: true,
     },
     {
       key: "students",
@@ -244,7 +245,7 @@ function StaffNavbar() {
       title: t("statistics.navTitle"),
       icon: FaChartLine,
       path: "statistics",
-      adminOnly: true,
+      managerOrTeacher: true,
     },
     {
       key: "mosque-settings",
@@ -278,7 +279,7 @@ function StaffNavbar() {
       ) &&
       !(item.intensiveOnly && !hasIntensive) &&
       !(demoMode && item.key === "tribes-admin") &&
-      !(item.fajrOnly && !canManageUsers && !isTeacher),
+      !(item.managerOrTeacher && !canManageUsers && !isTeacher),
   );
 
   const isActive = (path: string) => {

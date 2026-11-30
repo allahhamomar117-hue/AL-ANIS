@@ -48,7 +48,8 @@ function DemoRestrictedRoute({ children }: { children: ReactNode }) {
   );
 }
 
-function RequireFajrAccess({ children }: { children: ReactNode }) {
+/** المدير والسوبر أدمن والأستاذ — لرجال الفجر والإحصاءات. */
+function RequireManagerOrTeacher({ children }: { children: ReactNode }) {
   const { canManageUsers, isTeacher } = useAuth();
   const { lang = "ar" } = useParams();
   return canManageUsers || isTeacher ? (
@@ -119,9 +120,9 @@ const MainRoutes = () => {
         <Route
           path="fajr"
           element={
-            <RequireFajrAccess>
+            <RequireManagerOrTeacher>
               <FajrAttendancePage />
-            </RequireFajrAccess>
+            </RequireManagerOrTeacher>
           }
         />
         <Route path="attendance" element={<AttendancePage />} />
@@ -223,26 +224,25 @@ const MainRoutes = () => {
           }
         />
 
-        {/* لوحة الإحصاءات الشاملة: للمدير وحده — أرقام المركز كلّه عبر
-            كامل عمره (مسارات /api/statistics محصورة بـADMIN) */}
+        {/* لوحة الإحصاءات الشاملة: للمدير والأستاذ. الأستاذ يرى أرقام حلقته
+            افتراضياً أو جامعه كله باختياره (/api/statistics?scope=mosque) */}
         <Route
           path="statistics"
           element={
-            <RequireManager>
+            <RequireManagerOrTeacher>
               <StatisticsDashboard />
-            </RequireManager>
+            </RequireManagerOrTeacher>
           }
         />
 
-        {/* شهادات وسبر الأوقاف: للمدير العام وحده — الشهادة شأنُ المعهد
-            كلّه أمام الوزارة لا شأنَ دورةٍ بعينها، ومسارات /api/awqaf
-            محصورة بـ requireSuperAdmin */}
+        {/* شهادات وسبر الأوقاف: لمدير الجامع والسوبر أدمن — مسارات
+            /api/awqaf محصورة بـ requireStudentManager ومعزولة بـ mosque_id */}
         <Route
           path="awqaf"
           element={
-            <RequireSuperAdmin>
+            <RequireManager>
               <AwqafExams />
-            </RequireSuperAdmin>
+            </RequireManager>
           }
         />
 

@@ -131,9 +131,12 @@
   "recitationGroups": {
     "title": "Quran Recitation",
     "subtitle": "Select a halaqa to record students recitation today",
-    "recordButton": "Recitation Records",
-    "myHalaqa": "My halaqa",
-    "allMosqueStudents": "All mosque students"
+    "recordButton": "Recitation Records"
+  },
+  "teacherScope": {
+    "label": "View scope",
+    "mine": "My halaqa",
+    "mosque": "All mosque students"
   },
   "recitationPage": {
     "title": "Select Student",
@@ -219,8 +222,6 @@
     "subtitle": "Manage student data and halaqa assignments",
     "addStudentButton": "Add New Student",
     "allStudents": "All Students",
-    "myHalaqaStudents": "My halaqa's students",
-    "allMosqueStudents": "All mosque students",
     "studentName": "Student Name",
     "actions": "Actions",
     "studentNumber": "Serial no •",

@@ -40,6 +40,11 @@ export interface AuthUser {
   mosqueId: number;
   scopeMosqueId?: number;
   /**
+   * نطاق المدرّس: حلقاته المسندة وحدها افتراضياً. "mosque" لا يُضبط إلا
+   * عبر withTeacherMosqueScope في مسارات رجال الفجر والإحصاءات.
+   */
+  teacherScope?: "own" | "mosque";
+  /**
    * أقسام الإداري (الجدول الوسيط user_departments).
    *
   * القائمة الفارغة = كل أقسام الجامع للحساب الإداري، وقسم فأكثر = تلك

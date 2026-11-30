@@ -2,16 +2,11 @@
  * شهادات وسبر الأوقاف — إدارة الطلاب المرشّحين لاختبارات وزارة الأوقاف
  * ونتائجهم فيها.
  *
- * الراوتر كلّه محصور بالمدير العام (requireSuperAdmin) على مستوى الراوتر
- * لا على كل مسار، حتى لا يُنسى مع أي مسار يُضاف لاحقاً.
+ * الراوتر كلّه محصور بمدير الجامع والسوبر أدمن (requireStudentManager)
+ * على مستوى الراوتر لا على كل مسار، حتى لا يُنسى مع أي مسار يُضاف لاحقاً.
  *
- * ── لماذا المدير العام وحده ──────────────────────────────────────────
- * كان الحارس requireStudentManager (كل مَن دوره ADMIN)، فيدخل مدير القسم
- * ويرى سجلّات قسمه — لا تسريب فيه، لكن الشهادة شأنٌ تمثّل به المعهدُ كلُّه
- * وزارةَ الأوقاف، فترشيح الطلاب إليها قرارٌ مركزي لا يُقسَّم على الدورات.
- * وهذا قيدُ سياسةٍ لا قيدُ تسريب، ولذلك قيدُ النطاق أدناه يبقى قائماً:
- * حذفُه يجعل الملف يتّكل على حارسٍ واحد، فأيُّ توسيعٍ للسياسة لاحقاً يفتح
- * البيانات كلّها دفعةً واحدة.
+ * كل سجلّ معزول بـ mosque_id (mosqueIdFor)، فلا يرى مدير جامعٍ سجلّات
+ * جامع آخر؛ ومدير القسم يرى طلاب قسمه وحده عبر قيد النطاق أدناه.
  *
  * وسجلّ السبر لا يحمل halaqa_id، فانتماؤه إلى قسمٍ يمرّ بالطالب — الحلقة
  * صفةُ الطالب لا صفةُ السبر. ولذلك القراءة مقيَّدة بـ applyStudentScope،
@@ -29,14 +24,16 @@ import { db, tx, type SqlParam } from "../db/index.js";
 import { nowExpr } from "../db/sqlfn.js";
 import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { idParam } from "../lib/schemas.js";
-import { requireSuperAdmin } from "../middleware/auth.js";
+import { requireStudentManager } from "../middleware/auth.js";
 import { addPoints, revertPointsFor } from "../services/points.js";
 import { applyStudentScope, assertStudentAccess, mosqueIdFor } from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
 
 export const awqafRouter = Router();
 
-awqafRouter.use(requireSuperAdmin);
+// مدير الجامع ومدير النظام (requireStudentManager = ADMIN + SUPER_ADMIN).
+// السجلّات محصورة بـ mosque_id، ومدير القسم بقسمه عبر applyStudentScope.
+awqafRouter.use(requireStudentManager);
 
 /** حالة الطالب في دورة السبر — مفاتيح ثابتة تُترجَم في الواجهة. */
 const awqafStatus = z.enum(["nominated", "passed", "failed"]);

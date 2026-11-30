@@ -135,9 +135,12 @@
   "recitationGroups": {
     "title": "تسميع القرآن",
     "subtitle": "اختر الحلقة لتسجيل تسميع الطلاب اليوم",
-    "recordButton": "سجل التسميع",
-    "myHalaqa": "حلقتي",
-    "allMosqueStudents": "جميع طلاب الجامع"
+    "recordButton": "سجل التسميع"
+  },
+  "teacherScope": {
+    "label": "نطاق العرض",
+    "mine": "حلقتي",
+    "mosque": "جميع طلاب الجامع"
   },
   "recitationPage": {
     "title": "اختيار الطالب",
@@ -223,8 +226,6 @@
     "subtitle": "إدارة بيانات الطلاب وتوزيع الحلقات",
     "addStudentButton": "إضافة طالب جديد",
     "allStudents": "كل الطلاب",
-    "myHalaqaStudents": "طلاب حلقتي",
-    "allMosqueStudents": "جميع طلاب الجامع",
     "studentName": "اسم الطالب",
     "actions": "إجراءات",
     "studentNumber": "الرقم التسلسلي •",

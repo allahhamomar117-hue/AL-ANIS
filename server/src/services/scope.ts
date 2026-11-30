@@ -8,7 +8,9 @@
  *     ADMIN      : يقرأ ويكتب ويدير حسابات جامعِه.
  *     SUPERVISOR : يقرأ ويسجّل الحضور والتسميع، بلا إدارة حسابات ولا
  *                  إدارة سجلّات طلاب (CRUD).
- *     TEACHER    : جميع حلقات جامع حسابه وطلابه، دون عبور إلى جامع آخر.
+ *     TEACHER    : حلقاته المسندة إليه وطلابها فقط. ويتّسع إلى جميع حلقات
+ *                  جامعه في رجال الفجر والإحصاءات وحدها عند طلبه
+ *                  (withTeacherMosqueScope).
  *     VIEWER     : شاشة العرض — يقرأ لوحة الصدارة وحدها (قائمة السماح في
  *                  middleware/auth)، ونطاقها أقسامها كالإداريين.
  *
@@ -122,7 +124,8 @@ export async function accessibleHalaqaIds(user: AuthUser): Promise<number[] | nu
     return rows.map((r) => r.id);
   }
 
-  if (user.role === "TEACHER") {
+  // المدرّس: حلقاته وحدها، إلا حيث وسّع المسار نطاقه صراحةً إلى الجامع
+  if (user.role === "TEACHER" && user.teacherScope === "mosque") {
     const rows = await db().all<{ id: number }>(
       "SELECT id FROM halaqat WHERE mosque_id = ?",
       [mosqueIdFor(user)]
@@ -315,6 +318,17 @@ export async function applyScope(
  * و applyStudentScope يصير مفلتراً بلا سطر إضافي في كل تجميعة (راجع
  * «نقطة الطيّ» في رأس الملف).
  */
+/**
+ * نسخة من المدرّس بنطاق جامعه كله (لا حلقاته وحدها) — حين يختار
+ * «جميع طلاب الجامع». تُستدعى في مسارات رجال الفجر والإحصاءات فقط؛
+ * والجامع يبقى mosqueIdFor(user)، فلا عبور إلى جامع آخر. لغير المدرّس
+ * يُعاد المستخدم كما هو.
+ */
+export function withTeacherMosqueScope(user: AuthUser, scope: string | undefined): AuthUser {
+  if (user.role !== "TEACHER" || scope !== "mosque") return user;
+  return { ...user, teacherScope: "mosque" };
+}
+
 export function viewAsDepartment(
   user: AuthUser,
   department: Department | null | undefined
