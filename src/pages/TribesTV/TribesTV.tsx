@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Award, Crown, Flag, Radio } from "lucide-react";
+import { Award, Crown, Radio } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { badgesService, tribesService } from "@/services/tribesService";
 import { ApiError, mosquesApi } from "@/lib/api";
