@@ -301,7 +301,7 @@ recitationsRouter.post(
     });
 
     res.status(201).json({
-      data: await db().get(`${SELECT_RECITATION} WHERE r.id = ? AND r.mosque_id = ?`, [recitationId, mosqueIdFor(req.user!)]),
+      data: await db().get(`${SELECT_RECITATION} WHERE r.id = ? AND r.mosque_id = ?`, [id, mosqueIdFor(req.user!)]),
     });
   })
 );
