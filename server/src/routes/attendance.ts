@@ -74,6 +74,8 @@ attendanceRouter.get(
 
     const where: string[] = [];
     const params: SqlParam[] = [];
+    where.push("a.mosque_id = ?");
+    params.push(mosqueIdFor(req.user!));
     if (q.halaqaId) {
       where.push("a.halaqa_id = ?");
       params.push(q.halaqaId);

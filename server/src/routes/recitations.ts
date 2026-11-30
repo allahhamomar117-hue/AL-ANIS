@@ -145,6 +145,8 @@ recitationsRouter.get(
 
     const where: string[] = [];
     const params: SqlParam[] = [];
+    where.push("r.mosque_id = ?");
+    params.push(mosqueIdFor(req.user!));
     if (q.studentId) {
       where.push("r.student_id = ?");
       params.push(q.studentId);

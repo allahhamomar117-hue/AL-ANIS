@@ -6,7 +6,7 @@
       "subtitle": "إدارة حضور الطلاب"
     },
     "recitation": {
-      "title": "التلاوة",
+        "SUPER_ADMIN": "سوبر أدمن",
       "subtitle": "جلسات تلاوة القرآن"
     },
     "students": {
@@ -450,6 +450,7 @@
   },
   "fajr": {
     "navTitle": "رجال الفجر",
+    "publicBoardTitle": "لوحة الشرف والتميز",
     "managerEyebrow": "مبادرة رجال الفجر",
     "title": "تسجيل صلاة الفجر",
     "managerSubtitle": "كل فجر جديد خطوة نحو عادةٍ عظيمة.",
@@ -568,6 +569,7 @@
   "mosquesPage": {
     "navTitle": "إدارة الجوامع",
     "title": "إدارة الجوامع",
+    "openManagement": "فتح إدارة الجوامع",
     "subtitle": "إدارة اشتراكات الجوامع وحساباتها ونطاق التصفح.",
     "add": "إضافة جامع",
     "mosque": "الجامع",

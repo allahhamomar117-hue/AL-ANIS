@@ -9,6 +9,7 @@ import {
   FaGlobe,
   FaUsersCog,
   FaLayerGroup,
+  FaBuilding,
 } from "react-icons/fa";
 import { useAuth } from "../../context/authContext";
 import { ErrorState, LoadingState } from "../../shared/QueryState";
@@ -21,9 +22,19 @@ export default function SettingsPage() {
   const location = useLocation();
   const { lang = "ar" } = useParams();
 
-  const { user, isLoading, error, refresh, logout, canManageUsers } = useAuth();
+  const {
+    user,
+    isLoading,
+    error,
+    refresh,
+    logout,
+    canManageUsers,
+    isSuperAdmin,
+  } = useAuth();
 
-  const [darkMode, setDarkMode] = useState(localStorage.getItem("darkMode") === "true");
+  const [darkMode, setDarkMode] = useState(
+    localStorage.getItem("darkMode") === "true",
+  );
   const [loggingOut, setLoggingOut] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
 
@@ -35,7 +46,9 @@ export default function SettingsPage() {
   const toggleLanguage = () => {
     const next = lang === "ar" ? "en" : "ar";
     void i18n.changeLanguage(next);
-    navigate(location.pathname.replace(`/${lang}`, `/${next}`), { replace: true });
+    navigate(location.pathname.replace(`/${lang}`, `/${next}`), {
+      replace: true,
+    });
   };
 
   const handleLogout = () => {
@@ -93,7 +106,10 @@ export default function SettingsPage() {
                 <p className="truncate text-lg font-bold text-gray-800 dark:text-white">
                   {me.name}
                 </p>
-                <p className="truncate text-sm text-gray-500 dark:text-gray-400" dir="ltr">
+                <p
+                  className="truncate text-sm text-gray-500 dark:text-gray-400"
+                  dir="ltr"
+                >
                   {me.username}
                 </p>
                 <span className="mt-2 inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
@@ -113,6 +129,32 @@ export default function SettingsPage() {
             </button>
           </div>
         </section>
+
+        {isSuperAdmin && (
+          <section className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm dark:border-emerald-900 dark:bg-dark">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                  <FaBuilding />
+                </span>
+                <div>
+                  <p className="font-semibold text-gray-800 dark:text-white">
+                    {t("mosquesPage.title")}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {t("mosquesPage.subtitle")}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => navigate(`/${lang}/mosques`)}
+                className="shrink-0 rounded-xl bg-emerald-700 px-5 py-2 font-bold text-white transition hover:bg-emerald-800"
+              >
+                {t("mosquesPage.openManagement")}
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* ===== إدارة الكادر — تظهر للمدير وحده ===== */}
         {canManageUsers && (

@@ -508,6 +508,7 @@
     "empty": "No halaqat yet"
   },
   "roles": {
+    "SUPER_ADMIN": "Super Admin",
     "ADMIN": "Manager",
     "SUPERVISOR": "Supervisor",
     "TEACHER": "Teacher",

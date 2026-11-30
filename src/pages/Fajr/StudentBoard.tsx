@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { ApiError, fajrApi, type FajrLeaderboardRow } from "../../lib/api";
 import { qk } from "../../lib/api/queryKeys";
+import { assetUrl } from "../../lib/api/client";
 import logo from "../../assets/logo.png";
 import Avatar from "../../shared/Avatar";
 import { ErrorState, LoadingState } from "../../shared/QueryState";
@@ -78,18 +79,20 @@ export default function StudentBoard() {
     >
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_50%_-20%,rgba(245,158,11,0.2),transparent_55%),linear-gradient(180deg,#0b1715_0%,#07100f_50%,#101317_100%)]" />
       <div className="relative mx-auto max-w-6xl px-4 pb-14 pt-5 sm:px-7 sm:pt-8">
-        <header className="mb-6 flex items-center justify-center gap-3 border-b border-white/10 pb-5 sm:mb-8">
-          <img
-            src={mosque.logoUrl || logo}
-            alt=""
-            className="size-12 shrink-0 rounded-full bg-white/10 object-contain p-1 sm:size-14"
-          />
-          <div className="min-w-0 text-center">
-            <h1 className="wrap-break-word text-xl font-black sm:text-2xl">
+        <header className="mb-6 flex flex-col items-center justify-center gap-3 border-b border-white/10 pb-6 sm:mb-8 sm:flex-row sm:gap-5">
+          <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-amber-400/40 sm:size-24">
+            <img
+              src={assetUrl(mosque.logoUrl) ?? logo}
+              alt=""
+              className="max-h-full max-w-full object-contain"
+            />
+          </div>
+          <div className="min-w-0 text-center sm:text-start">
+            <h1 className="wrap-break-word text-2xl font-black sm:text-3xl">
               {mosque.name}
             </h1>
-            <p className="mt-0.5 text-xs font-semibold text-white/55 sm:text-sm">
-              {t("fajr.navTitle")}
+            <p className="mt-1 text-sm font-semibold text-amber-100/75 sm:text-base">
+              {t("fajr.publicBoardTitle")}
             </p>
           </div>
         </header>

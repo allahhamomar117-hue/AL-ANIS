@@ -132,6 +132,8 @@ halaqatRouter.get(
 
     const where: string[] = [];
     const params: SqlParam[] = [];
+    where.push("h.mosque_id = ?");
+    params.push(mosqueIdFor(req.user!));
     if (active) where.push("h.is_active = TRUE");
     if (mine) {
       where.push("h.teacher_id = ?");

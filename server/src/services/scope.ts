@@ -8,8 +8,7 @@
  *     ADMIN      : يقرأ ويكتب ويدير حسابات جامعِه.
  *     SUPERVISOR : يقرأ ويسجّل الحضور والتسميع، بلا إدارة حسابات ولا
  *                  إدارة سجلّات طلاب (CRUD).
- *     TEACHER    : حلقاته المسندة إليه (teacher_halaqat) والحلقات التي هو
- *                  أستاذها الأساسي (halaqat.teacher_id)، وطلاب تلك الحلقات.
+ *     TEACHER    : جميع حلقات جامع حسابه وطلابه، دون عبور إلى جامع آخر.
  *     VIEWER     : شاشة العرض — يقرأ لوحة الصدارة وحدها (قائمة السماح في
  *                  middleware/auth)، ونطاقها أقسامها كالإداريين.
  *
@@ -104,7 +103,7 @@ export function assertDepartmentAccess(user: AuthUser, dept: Department | null):
  * ثلاث حالات:
  *   مدير نظام ⇒ حلقات الجامع الحالي، ويمكن اختيار جامع آخر بـ mosqueId
  *   إداري     ⇒ حلقات جامعِه وأقسامه إن حُدّدت
- *   مدرّس     ⇒ حلقاته المسندة إليه
+ *   مدرّس     ⇒ جميع حلقات جامع حسابه
  */
 export async function accessibleHalaqaIds(user: AuthUser): Promise<number[] | null> {
   if (scopedByDepartments(user)) {
@@ -121,6 +120,14 @@ export async function accessibleHalaqaIds(user: AuthUser): Promise<number[] | nu
       ]
     );
     return rows.map((r) => r.id);
+  }
+
+  if (user.role === "TEACHER") {
+    const rows = await db().all<{ id: number }>(
+      "SELECT id FROM halaqat WHERE mosque_id = ?",
+      [mosqueIdFor(user)]
+    );
+    return rows.map((row) => row.id);
   }
 
   // المعرّف يُمرَّر مرّتين لأن pg لا يدعم المعاملات المسمّاة

@@ -128,6 +128,8 @@ studentsRouter.get(
 
     const where: string[] = [];
     const params: SqlParam[] = [];
+    where.push("s.mosque_id = ?");
+    params.push(mosqueIdFor(req.user!));
     // active يخصّ السجلّ (محذوف أو لا)، و status يخصّ طور الطالب
     if (q.active) where.push(existingStudent("s"));
     if (q.status !== "all") {

@@ -221,6 +221,12 @@ function StaffNavbar() {
       intensiveOnly: true,
     },
     {
+      key: "awqaf",
+      title: t("awqaf.navTitle"),
+      icon: FaCertificate,
+      path: "awqaf",
+    },
+    {
       key: "students",
       title: t("dashboard.students.title"),
       icon: FaUsers,
@@ -238,14 +244,6 @@ function StaffNavbar() {
       icon: FaChartLine,
       path: "statistics",
       adminOnly: true,
-    },
-    {
-      key: "awqaf",
-      title: t("awqaf.navTitle"),
-      icon: FaCertificate,
-      path: "awqaf",
-      // شهادات الأوقاف شأنٌ يخصّ المعهد كلّه لا دورةً بعينها
-      superAdminOnly: true,
     },
     {
       key: "mosque-settings",
@@ -310,26 +308,43 @@ function StaffNavbar() {
         {/* ===== التنقّل — على الشاشات المتوسطة فأكبر فقط ===== */}
         <div className="hidden min-w-0 flex-1 overflow-x-auto scrollbar-hide md:mx-0 md:block xl:mx-1 2xl:mx-4">
           <div className="flex w-max flex-nowrap items-center gap-0.5 xl:gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.key}
-                  onClick={() => navigate(`/${lang}/${item.path}`)}
-                  className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-2 text-xs font-semibold transition cursor-pointer xl:gap-1.5 xl:px-2 xl:text-sm 2xl:px-3
+            {navItems
+              .filter((item) => item.key !== "mosques")
+              .map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.key}
+                    onClick={() => navigate(`/${lang}/${item.path}`)}
+                    className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-2 text-xs font-semibold transition cursor-pointer xl:gap-1.5 xl:px-2 xl:text-sm 2xl:px-3
                     ${
                       isActive(item.path)
                         ? "bg-emerald-100 text-emerald-700 border-b-2 border-emerald-500 dark:bg-emerald-900/40 dark:text-emerald-300"
                         : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
                     }`}
-                >
-                  <Icon className="text-lg opacity-80" />
-                  <span>{item.title}</span>
-                </button>
-              );
-            })}
+                  >
+                    <Icon className="text-lg opacity-80" />
+                    <span>{item.title}</span>
+                  </button>
+                );
+              })}
           </div>
         </div>
+
+        {isSuperAdmin && (
+          <button
+            type="button"
+            onClick={() => navigate(`/${lang}/mosques`)}
+            className={`hidden shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold transition md:flex ${
+              isActive("mosques")
+                ? "bg-emerald-700 text-white"
+                : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-900/40 dark:text-emerald-200 dark:hover:bg-emerald-900/70"
+            }`}
+          >
+            <FaBuilding className="text-base" />
+            {t("mosquesPage.navTitle")}
+          </button>
+        )}
 
         {/* على الجوال: مساحة مرنة تدفع الأزرار إلى الطرف */}
         <div className="flex-1 md:hidden" />
