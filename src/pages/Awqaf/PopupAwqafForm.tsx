@@ -4,7 +4,12 @@ import { useTranslation } from "react-i18next";
 import { FaCertificate, FaSearch, FaTimes } from "react-icons/fa";
 import { useCreateAwqafRecord, useStudents } from "../../lib/api/hooks";
 import { awardTribeFlagsForEvent } from "@/services/tribesService";
-import { AWQAF_STATUSES, type AwqafStatus } from "../../lib/api/types";
+import {
+  AWQAF_POINTS_PER_JUZ,
+  AWQAF_STATUSES,
+  type AwqafRecord,
+  type AwqafStatus,
+} from "../../lib/api/types";
 import Avatar from "../../shared/Avatar";
 import { useToast } from "../../shared/toast/toastContext";
 
@@ -23,7 +28,14 @@ function currentMonth(): string {
  * اختيار الطالب بالبحث لا بقائمة منسدلة: عدد الطلاب يفوق ما تحتمله
  * قائمة واحدة، والمدير يعرف الاسم الذي يبحث عنه.
  */
-export default function PopupAwqafForm({ onClose }: { onClose: () => void }) {
+export default function PopupAwqafForm({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  /** بعد الحفظ الناجح — الصفحة تفتح به شهر المرشّح الجديد. */
+  onCreated?: (record: AwqafRecord) => void;
+}) {
   const { t } = useTranslation();
   const { notify } = useToast();
 
@@ -31,8 +43,17 @@ export default function PopupAwqafForm({ onClose }: { onClose: () => void }) {
   const [studentId, setStudentId] = useState<number | null>(null);
   const [examMonth, setExamMonth] = useState(currentMonth());
   const [status, setStatus] = useState<AwqafStatus>("nominated");
-  /** الجزء مطلوب، ويبدأ فارغاً حتى لا يُحفظ جزء لم يختره أحد. */
-  const [juz, setJuz] = useState<number | "">("");
+  /**
+   * الأجزاء المختارة — جزء واحد على الأقل، وتبدأ فارغة حتى لا يُحفظ جزء
+   * لم يختره أحد. تُحفظ مرتّبة فيطابق الملخّص ما يخزّنه الخادم.
+   */
+  const [juzList, setJuzList] = useState<number[]>([]);
+  const toggleJuz = (number: number) =>
+    setJuzList((current) =>
+      current.includes(number)
+        ? current.filter((n) => n !== number)
+        : [...current, number].sort((a, b) => a - b),
+    );
 
   const students = useStudents({
     search: search.trim() || undefined,
@@ -44,7 +65,9 @@ export default function PopupAwqafForm({ onClose }: { onClose: () => void }) {
   const selected = list.find((s) => s.id === studentId) ?? null;
 
   const valid =
-    studentId !== null && juz !== "" && /^\d{4}-\d{2}$/.test(examMonth);
+    studentId !== null &&
+    juzList.length > 0 &&
+    /^\d{4}-\d{2}$/.test(examMonth);
 
   const submit = async () => {
     if (!valid || create.isPending) return;
@@ -53,7 +76,7 @@ export default function PopupAwqafForm({ onClose }: { onClose: () => void }) {
         studentId: studentId!,
         examMonth,
         status,
-        juz: juz as number,
+        juzList,
       });
       if (created.data.status === "passed") {
         void awardTribeFlagsForEvent(
@@ -66,6 +89,7 @@ export default function PopupAwqafForm({ onClose }: { onClose: () => void }) {
         });
       }
       notify(t("awqaf.created"));
+      onCreated?.(created.data);
       onClose();
     } catch {
       // الرسالة تظهر من كائن الخطأ أسفل النموذج
@@ -187,25 +211,73 @@ export default function PopupAwqafForm({ onClose }: { onClose: () => void }) {
           </select>
         </div>
 
-        {/* الجزء المُختبَر — مطلوب: زر الحفظ معطّل حتى يُختار */}
-        <div>
-          <label className={labelClass}>{t("awqaf.juz")}</label>
-          <select
-            required
-            value={juz}
-            onChange={(e) =>
-              setJuz(e.target.value === "" ? "" : Number(e.target.value))
-            }
-            className={fieldClass}
+        {/*
+         * الأجزاء المُختبَرة — شبكة متعددة الاختيار. الطالب ينجح فيها معاً
+         * أو يرسب معاً، ونقاطه عند النجاح 100 × عددها.
+         */}
+        <fieldset>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <legend className={labelClass}>{t("awqaf.juzList")}</legend>
+            {juzList.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setJuzList([])}
+                className="text-xs font-bold text-gray-500 underline-offset-2 hover:text-red-600 hover:underline dark:text-gray-400"
+              >
+                {t("awqaf.clearJuz")}
+              </button>
+            )}
+          </div>
+          <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
+            {t("awqaf.juzHint")}
+          </p>
+
+          <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-10">
+            {JUZ_OPTIONS.map((number) => {
+              const active = juzList.includes(number);
+              return (
+                <button
+                  key={number}
+                  type="button"
+                  onClick={() => toggleJuz(number)}
+                  aria-pressed={active}
+                  aria-label={t("awqaf.juzOption", { number })}
+                  title={t("awqaf.juzOption", { number })}
+                  className={`h-10 rounded-lg border text-sm font-bold tabular-nums transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                    active
+                      ? "border-emerald-600 bg-emerald-600 text-white shadow"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-emerald-300 hover:bg-emerald-50 dark:border-gray-600 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-emerald-900/30"
+                  }`}
+                >
+                  {number}
+                </button>
+              );
+            })}
+          </div>
+
+          <p
+            aria-live="polite"
+            className={`mt-3 rounded-xl px-3 py-2 text-sm font-bold ${
+              juzList.length
+                ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
+                : "bg-gray-50 text-gray-500 dark:bg-dark-light dark:text-gray-400"
+            }`}
           >
-            <option value="">{t("awqaf.juzPlaceholder")}</option>
-            {JUZ_OPTIONS.map((number) => (
-              <option key={number} value={number}>
-                {t("awqaf.juzOption", { number })}
-              </option>
-            ))}
-          </select>
-        </div>
+            {juzList.length
+              ? t("awqaf.juzSummary", {
+                  count: juzList.length,
+                  list: juzList.join(t("awqaf.listSeparator")),
+                  points: juzList.length * AWQAF_POINTS_PER_JUZ,
+                })
+              : t("awqaf.juzNoneSelected")}
+          </p>
+        </fieldset>
+
+        {!valid && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            {t("awqaf.requiredHint")}
+          </p>
+        )}
 
         {create.error && (
           <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700 dark:bg-red-900/20 dark:text-red-400">

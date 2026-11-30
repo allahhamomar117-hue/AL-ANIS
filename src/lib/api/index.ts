@@ -453,12 +453,13 @@ export const awqafApi = {
     studentId: number;
     examMonth: string;
     status?: AwqafStatus;
-    juz: number;
+    /** جزء واحد على الأقل؛ النقاط عند النجاح 100 × عددها. */
+    juzList: number[];
   }) => api.post<{ data: AwqafRecord }>("/awqaf", body),
 
   update: (
     id: number,
-    body: Partial<{ status: AwqafStatus; examMonth: string; juz: number }>
+    body: Partial<{ status: AwqafStatus; examMonth: string; juzList: number[] }>
   ) => api.patch<{ data: AwqafRecord }>(`/awqaf/${id}`, body),
 
   /** حذف فعلي — السجل ليس مرجعاً لبيانات أخرى. */

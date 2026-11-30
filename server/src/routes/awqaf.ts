@@ -56,13 +56,57 @@ const juz = z
   .max(30, "الجزء يجب أن يكون بين 1 و 30");
 
 /**
- * سبب حركة النقاط. الجزء اختياري: السجلّات القديمة (وما قبل حقل juz)
- * تُبقي النص القديم بلا قوس.
+ * أجزاء الترشيح: جزء واحد على الأقل، بلا تكرار، مرتّبة تصاعدياً. السجلّ
+ * الواحد قد يضمّ عدّة أجزاء ينجح فيها الطالب معاً أو يرسب فيها معاً.
  */
-const passReason = (month: string, juzNo: number | null | undefined) =>
-  juzNo == null
-    ? `نجاح في سبر الأوقاف ${month}`
-    : `نجاح في سبر الأوقاف (الجزء ${juzNo}) - ${month}`;
+const juzList = z
+  .array(juz)
+  .min(1, "اختر جزءاً واحداً على الأقل")
+  .max(30)
+  .transform((list) => [...new Set(list)].sort((a, b) => a - b));
+
+/** تخزين القائمة نصّاً مرتّباً: "1,2,30". */
+const serializeJuz = (list: number[]) => list.join(",");
+
+/**
+ * قراءة أجزاء سجلّ. السجلّات السابقة للترقية 023 لا juz_list لها فتُقرأ
+ * من juz (جزء واحد)، وأقدم منها لا جزء لها إطلاقاً.
+ */
+function parseJuzList(
+  raw: string | null | undefined,
+  single: number | null | undefined
+): number[] {
+  const list = (raw ?? "")
+    .split(",")
+    .map((part) => Number(part.trim()))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 30);
+  if (list.length) return list;
+  return single != null ? [single] : [];
+}
+
+/**
+ * نقاط النجاح = نقاط الجزء × عدد الأجزاء. السجلّ القديم بلا جزء يُعدّ
+ * جزءاً واحداً — كما كان يُمنح 100 نقطة قبل هذه الميزة.
+ */
+const passPoints = (list: number[]) =>
+  config.pointRules.awqafPassed * Math.max(1, list.length);
+
+/** سبب حركة النقاط — يذكر أرقام الأجزاء والشهر. */
+const passReason = (month: string, list: number[]) =>
+  list.length
+    ? `سبر الأوقاف — الأجزاء: ${list.join("، ")} (${month})`
+    : `نجاح في سبر الأوقاف ${month}`;
+
+interface AwqafRow {
+  juz: number | null;
+  juzList: string | null;
+}
+
+/** يحوّل juz_list النصّي إلى مصفوفة ويضيف عدد الأجزاء ونقاط نجاحها. */
+function present<T extends AwqafRow>(row: T) {
+  const list = parseJuzList(row.juzList, row.juz);
+  return { ...row, juzList: list, juzCount: list.length, points: passPoints(list) };
+}
 
 const examMonth = z
   .string()
@@ -79,6 +123,7 @@ const SELECT_RECORD = `
          a.exam_month                AS "examMonth",
          a.status,
          a.juz,
+         a.juz_list                  AS "juzList",
          COALESCE(u.name, '')        AS "createdBy",
          a.created_at                AS "createdAt",
          a.updated_at                AS "updatedAt",
@@ -132,7 +177,7 @@ awqafRouter.get(
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY a.exam_month DESC, s.name`;
 
-    const data = await db().all(sql, params);
+    const data = (await db().all<AwqafRow>(sql, params)).map(present);
 
     /*
      * الأشهر المسجَّلة كلها (لا أشهر الصفحة الحالية) — تغذّي قائمة الفلترة
@@ -163,7 +208,7 @@ awqafRouter.get(
   asyncHandler(async (req, res) => {
     const id = parse(idParam, req.params.id);
 
-    const record = await db().get<{ studentId: number }>(
+    const record = await db().get<AwqafRow & { studentId: number }>(
       `${SELECT_RECORD} WHERE a.id = ? AND a.mosque_id = ?`,
       [id, mosqueIdFor(req.user!)]
     );
@@ -171,7 +216,7 @@ awqafRouter.get(
 
     await assertStudentAccess(req.user!, record.studentId);
 
-    res.json({ data: record });
+    res.json({ data: present(record) });
   })
 );
 
@@ -184,10 +229,14 @@ awqafRouter.post(
         studentId: z.number().int().positive(),
         examMonth,
         status: awqafStatus.default("nominated"),
-        juz,
+        // juzList هو الحقل الجديد؛ juz وحده ما زال مقبولاً من العملاء القدامى
+        juzList: juzList.optional(),
+        juz: juz.optional(),
       }),
       req.body
     );
+    const juzs = body.juzList ?? (body.juz !== undefined ? [body.juz] : []);
+    if (!juzs.length) throw ApiError.badRequest("اختر جزءاً واحداً على الأقل");
 
     // القسم أولاً: مدير القسم لا يرشّح طالباً من قسم آخر
     await assertStudentAccess(req.user!, body.studentId);
@@ -209,9 +258,17 @@ awqafRouter.post(
 
     const recordId = await tx(async () => {
       const info = await db().run(
-        `INSERT INTO awqaf_records (mosque_id, student_id, exam_month, status, juz, created_by)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [mosqueIdFor(req.user!), body.studentId, body.examMonth, body.status, body.juz, req.user!.id]
+        `INSERT INTO awqaf_records (mosque_id, student_id, exam_month, status, juz, juz_list, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          mosqueIdFor(req.user!),
+          body.studentId,
+          body.examMonth,
+          body.status,
+          juzs[0],
+          serializeJuz(juzs),
+          req.user!.id,
+        ]
       );
 
       // الترشيح يبدأ عادةً بـ nominated، لكن المسار يقبل status صراحةً —
@@ -219,8 +276,8 @@ awqafRouter.post(
       if (body.status === "passed") {
         await addPoints({
           studentId: body.studentId,
-          delta: config.pointRules.awqafPassed,
-          reason: passReason(body.examMonth, body.juz),
+          delta: passPoints(juzs),
+          reason: passReason(body.examMonth, juzs),
           kind: "awqaf",
           referenceId: Number(info.lastInsertRowid),
           createdBy: req.user!.id,
@@ -230,9 +287,11 @@ awqafRouter.post(
       return info.lastInsertRowid;
     });
 
-    res.status(201).json({
-      data: await db().get(`${SELECT_RECORD} WHERE a.id = ? AND a.mosque_id = ?`, [recordId, mosqueIdFor(req.user!)]),
-    });
+    const created = await db().get<AwqafRow>(
+      `${SELECT_RECORD} WHERE a.id = ? AND a.mosque_id = ?`,
+      [recordId, mosqueIdFor(req.user!)]
+    );
+    res.status(201).json({ data: created ? present(created) : null });
   })
 );
 
@@ -248,6 +307,7 @@ awqafRouter.patch(
       z.object({
         status: awqafStatus.optional(),
         examMonth: examMonth.optional(),
+        juzList: juzList.optional(),
         juz: juz.optional(),
       }),
       req.body
@@ -258,8 +318,10 @@ awqafRouter.patch(
       examMonth: string;
       status: string;
       juz: number | null;
+      juzList: string | null;
     }>(
-      `SELECT student_id AS "studentId", exam_month AS "examMonth", status, juz
+      `SELECT student_id AS "studentId", exam_month AS "examMonth", status, juz,
+              juz_list AS "juzList"
       FROM awqaf_records WHERE id = ? AND mosque_id = ?`,
           [id, mosqueIdFor(req.user!)]
     );
@@ -278,38 +340,58 @@ awqafRouter.patch(
     }
 
     const nextStatus = body.status ?? current.status;
-    const nextJuz = body.juz !== undefined ? body.juz : current.juz;
+    const currentJuzs = parseJuzList(current.juzList, current.juz);
+    const nextJuzs =
+      body.juzList ?? (body.juz !== undefined ? [body.juz] : currentJuzs);
+    const juzsChanged = serializeJuz(nextJuzs) !== serializeJuz(currentJuzs);
 
     await tx(async () => {
       await db().run(
         `UPDATE awqaf_records
-         SET status = ?, exam_month = ?, juz = ?, updated_at = ${nowExpr()}
+         SET status = ?, exam_month = ?, juz = ?, juz_list = ?, updated_at = ${nowExpr()}
          WHERE id = ? AND mosque_id = ?`,
-        [nextStatus, nextMonth, nextJuz, id, mosqueIdFor(req.user!)]
+        [
+          nextStatus,
+          nextMonth,
+          nextJuzs[0] ?? null,
+          nextJuzs.length ? serializeJuz(nextJuzs) : null,
+          id,
+          mosqueIdFor(req.user!),
+        ]
       );
 
-      // مكافأة النجاح. الشرط على الانتقال لا على الحالة الجديدة وحدها:
-      // تعديل الجزء على سجلّ ناجح لا يمنح النقاط ثانيةً.
-      if (nextStatus === "passed" && current.status !== "passed") {
+      /*
+       * الرجوع عن النجاح يسحب المكافأة كاملةً: revertPointsFor يجمع حركات
+       * السجلّ فيخصم ما مُنح فعلاً (100 × عدد الأجزاء يومها) بدقّة، لا رقماً
+       * يُعاد حسابه. وتعديل أجزاء سجلّ ناجح يسحب ثم يمنح على العدد الجديد،
+       * فيبقى الرصيد = 100 × الأجزاء الحالية. وبدون السحب كان ناجح ← لم
+       * ينجح ← ناجح سيمنح المكافأة مرّتين.
+       */
+      const wasPassed = current.status === "passed";
+      const isPassed = nextStatus === "passed";
+      if (wasPassed && (!isPassed || juzsChanged)) {
+        await revertPointsFor("awqaf", id);
+      }
+
+      // المنح على الانتقال إلى «ناجح» (أو إعادة المنح بعد تعديل الأجزاء)،
+      // فتغيير الشهر وحده على سجلّ ناجح لا يمنح النقاط ثانيةً.
+      if (isPassed && (!wasPassed || juzsChanged)) {
         await addPoints({
           studentId: current.studentId,
-          delta: config.pointRules.awqafPassed,
-          reason: passReason(nextMonth, nextJuz),
+          delta: passPoints(nextJuzs),
+          reason: passReason(nextMonth, nextJuzs),
           kind: "awqaf",
           referenceId: id,
           createdBy: req.user!.id,
         });
       }
-
-      // الرجوع عن النجاح يسحب المكافأة. بدون هذا لا يكتمل المنع أعلاه:
-      // ناجح ← لم ينجح ← ناجح كان سيمنح 100 مرّتين، والنتيجة الخاطئة
-      // المصحَّحة كانت ستُبقي نقاطاً بلا سبب.
-      if (nextStatus !== "passed" && current.status === "passed") {
-        await revertPointsFor("awqaf", id);
-      }
     });
 
-    res.json({ data: await db().get(`${SELECT_RECORD} WHERE a.id = ? AND a.mosque_id = ?`, [id, mosqueIdFor(req.user!)]) });
+    const updated = await db().get<AwqafRow>(
+      `${SELECT_RECORD} WHERE a.id = ? AND a.mosque_id = ?`,
+      [id, mosqueIdFor(req.user!)]
+    );
+    res.json({ data: updated ? present(updated) : null });
   })
 );
 
@@ -320,7 +402,7 @@ awqafRouter.patch(
  * ولا تلاوات تشير إليه)، فلا معنى لتعطيله: الترشيح الخاطئ يُزال تماماً.
  *
  * تُسحب معه مكافأة النجاح إن كان ناجحاً: حركة النقاط تشير إلى السجلّ
- * بـ reference_id، فحذفه وحده يترك 100 نقطة بلا مصدر يفسّرها.
+ * بـ reference_id، فحذفه وحده يترك نقاطاً (100 × عدد أجزائه) بلا مصدر.
  */
 awqafRouter.delete(
   "/:id",

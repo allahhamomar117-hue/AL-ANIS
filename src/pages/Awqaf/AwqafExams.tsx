@@ -84,42 +84,30 @@ export default function AwqafExams() {
 
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<AwqafRecord | null>(null);
-  const [month, setMonth] = useState<string>("");
   const [status, setStatus] = useState<AwqafStatus | "">("");
 
   /*
-   * حالة الطيّ تُخزَّن كاستثناءات لا كقائمة مفتوحة.
+   * الأشهر كلها مطويّة افتراضياً (بما فيها الأحدث)، وما في هذا الكائن هو
+   * ما فتحه المستخدم يدوياً — أو ما فُتح تلقائياً لأن مرشّحاً أُضيف إليه.
    *
-   * القاعدة: الشهر الأحدث مفتوح وما دونه مطويّ — وما في هذا الكائن هو ما
-   * خالف المستخدم فيه القاعدة. لو خُزّنت "مجموعة المفتوحة" لوجب مزامنتها
-   * مع كل تغيّر في الفلاتر (أشهر تظهر وأخرى تختفي)، فإمّا تأثيرٌ يعيد
-   * ضبطها فيمحو اختيار المستخدم، وإمّا تبقى قديمة فيُفتَح شهر لم يعد
-   * معروضاً. أمّا الاستثناءات فتبقى صالحة مهما تبدّلت النتائج: الشهر
-   * الجديد يأخذ القاعدة، والشهر الذي اختاره المستخدم يحتفظ باختياره.
+   * الحالة مفصولة عن البيانات عمداً: تحديث حالة طالب يعيد جلب القائمة،
+   * لكن هذا الكائن لا يُمسّ، فيبقى الشهر المفتوح مفتوحاً.
    */
-  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [openMonths, setOpenMonths] = useState<Record<string, boolean>>({});
 
-  const records = useAwqafRecords({
-    month: month || undefined,
-    status: status || undefined,
-  });
+  const records = useAwqafRecords({ status: status || undefined });
   const update = useUpdateAwqafRecord();
   const remove = useDeleteAwqafRecord();
 
   const list = records.data?.data ?? [];
-  /*
-   * الأشهر تأتي من الخادم لا من الصفوف المعروضة: لو اشتُقّت منها لاختفت
-   * بقية الخيارات بمجرّد اختيار شهر واحد، فيعلق المستخدم على فلتر لا
-   * يستطيع تغييره إلا بإلغائه.
-   */
-  const months = records.data?.meta.months ?? [];
-
   const groups = groupByMonth(list);
-  const newestMonth = groups[0]?.month;
 
-  const isOpen = (m: string) => overrides[m] ?? m === newestMonth;
+  const isOpen = (m: string) => openMonths[m] ?? false;
   const toggle = (m: string) =>
-    setOverrides((current) => ({ ...current, [m]: !isOpen(m) }));
+    setOpenMonths((current) => ({ ...current, [m]: !isOpen(m) }));
+  /** يفتح شهر المرشّح الجديد لحظة الحفظ فيراه المستخدم فوراً. */
+  const openMonth = (m: string) =>
+    setOpenMonths((current) => ({ ...current, [m]: true }));
 
   /**
    * الأزرار السريعة تحفظ فوراً بلا زرّ "حفظ نهائي"، فالإشعار هو الدليل
@@ -233,27 +221,6 @@ export default function AwqafExams() {
               </button>
             ))}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-gray-600 dark:text-gray-300">
-              {t("awqaf.filterMonth")}
-            </span>
-            <button
-              onClick={() => setMonth("")}
-              className={chipClass(month === "")}
-            >
-              {t("awqaf.allMonths")}
-            </button>
-            {months.map((option) => (
-              <button
-                key={option}
-                onClick={() => setMonth(option)}
-                className={chipClass(month === option)}
-              >
-                {formatMonth(option)}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* ===== الأقسام حسب شهر السبر ===== */}
@@ -284,7 +251,12 @@ export default function AwqafExams() {
         )}
       </div>
 
-      {adding && <PopupAwqafForm onClose={() => setAdding(false)} />}
+      {adding && (
+        <PopupAwqafForm
+          onClose={() => setAdding(false)}
+          onCreated={(record) => openMonth(record.examMonth)}
+        />
+      )}
 
       {deleting && (
         <div
@@ -448,7 +420,7 @@ function RecordsTable({
 
   return (
     <div className="overflow-x-auto border-t border-gray-100 dark:border-gray-700">
-      <table className="w-full min-w-[560px] text-sm">
+      <table className="w-full min-w-180 text-sm">
         <thead className="bg-gray-50 text-gray-600 dark:bg-dark-light dark:text-gray-300">
           <tr>
             <th className="px-4 py-3 text-start font-bold">
@@ -456,6 +428,9 @@ function RecordsTable({
             </th>
             <th className="px-4 py-3 text-start font-bold">
               {t("awqaf.halaqa")}
+            </th>
+            <th className="px-4 py-3 text-start font-bold">
+              {t("awqaf.juzList")}
             </th>
             <th className="px-4 py-3 text-start font-bold">
               {t("awqaf.status")}
@@ -498,6 +473,38 @@ function RecordsTable({
                   <p className="text-xs font-bold text-sky-700 dark:text-sky-300">
                     {record.mosqueName}
                   </p>
+                )}
+              </td>
+
+              {/*
+               * الأجزاء شاراتٌ في صفّ واحد مع مجموع نقاطها: النتيجة تنطبق
+               * عليها كلها دفعةً واحدة، فلا معنى لصفّ مستقلّ لكل جزء.
+               */}
+              <td className="px-4 py-3">
+                {record.juzList.length ? (
+                  <div className="flex max-w-56 flex-wrap items-center gap-1">
+                    {record.juzList.map((number) => (
+                      <span
+                        key={number}
+                        title={t("awqaf.juzOption", { number })}
+                        className="inline-flex min-w-7 justify-center rounded-md bg-sky-50 px-1.5 py-0.5 text-xs font-bold tabular-nums text-sky-800 dark:bg-sky-900/30 dark:text-sky-200"
+                      >
+                        {number}
+                      </span>
+                    ))}
+                    <span
+                      className={`ms-1 whitespace-nowrap text-xs font-bold ${
+                        record.status === "passed"
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-gray-500 dark:text-gray-400"
+                      }`}
+                      title={t("awqaf.pointsHint")}
+                    >
+                      {t("awqaf.pointsValue", { points: record.points })}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-gray-400">{t("common.none")}</span>
                 )}
               </td>
 

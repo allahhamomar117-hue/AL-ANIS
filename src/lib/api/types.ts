@@ -399,6 +399,12 @@ export interface StaffUser {
 export const AWQAF_STATUSES = ["nominated", "passed", "failed"] as const;
 export type AwqafStatus = (typeof AWQAF_STATUSES)[number];
 
+/**
+ * نقاط نجاح الجزء الواحد — للمعاينة في نافذة الترشيح فقط. القيمة الفعلية
+ * يحسبها الخادم (POINTS_AWQAF_PASSED) ويعيدها في AwqafRecord.points.
+ */
+export const AWQAF_POINTS_PER_JUZ = 100;
+
 export interface AwqafRecord {
   id: number;
   studentId: number;
@@ -410,8 +416,14 @@ export interface AwqafRecord {
   /** شهر السبر بصيغة YYYY-MM. */
   examMonth: string;
   status: AwqafStatus;
-  /** الجزء المُختبَر 1..30. null في السجلّات السابقة لإضافة الحقل. */
+  /** أصغر الأجزاء المُختبَرة 1..30. null في السجلّات السابقة لإضافة الحقل. */
   juz: number | null;
+  /** كل أجزاء الترشيح مرتّبة — ينجح فيها الطالب معاً أو يرسب معاً. */
+  juzList: number[];
+  /** عدد الأجزاء (0 في السجلّات القديمة جداً بلا جزء). */
+  juzCount: number;
+  /** نقاط النجاح لهذا السجلّ: 100 × عدد الأجزاء. */
+  points: number;
   createdBy: string;
   createdAt: string;
   updatedAt: string;

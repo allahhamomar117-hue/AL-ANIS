@@ -609,3 +609,9 @@ BEGIN
       CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'TEACHER', 'VIEWER'));
   END IF;
 END $$;
+
+-- @fixup السبر لعدّة أجزاء: عمود juz_list
+-- نظير الترقية 023 لـ SQLite. الصفوف القديمة تُملأ من juz مرّة واحدة.
+ALTER TABLE awqaf_records ADD COLUMN IF NOT EXISTS juz_list TEXT;
+UPDATE awqaf_records SET juz_list = CAST(juz AS TEXT)
+WHERE juz_list IS NULL AND juz IS NOT NULL;
