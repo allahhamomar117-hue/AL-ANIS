@@ -276,6 +276,13 @@ fajrLeaderboardRouter.get(
       meta: {
         date: query.date,
         totalFajr: data.reduce((total, student) => total + student.totalFajr, 0),
+        /*
+         * العدّاد والمقام من المجموعة نفسها: طلاب هذا الجامع الفعّالون
+         * (غير المؤرشفين). فسجلّ فجرٍ لطالب أُرشف لاحقاً لا يرفع البسط فوق
+         * المقام، والنسبة لا تتجاوز 100%.
+         */
+        fajrTodayCount: data.filter((student) => student.prayedToday).length,
+        totalStudentsCount: data.length,
       },
     });
   }),

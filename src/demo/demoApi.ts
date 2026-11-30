@@ -209,7 +209,12 @@ export async function handleDemoApiRequest(
     return {
       mosque: { id: 1, name: "الأنيس", slug: "al-anis", logoUrl: null, isActive: true },
       data: leaderboard,
-      meta: { date, totalFajr: leaderboard.reduce((total, student) => total + student.totalFajr, 0) },
+      meta: {
+        date,
+        totalFajr: leaderboard.reduce((total, student) => total + student.totalFajr, 0),
+        fajrTodayCount: leaderboard.filter((student) => student.prayedToday).length,
+        totalStudentsCount: leaderboard.length,
+      },
     };
   }
 

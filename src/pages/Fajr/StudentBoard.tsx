@@ -116,6 +116,13 @@ export default function StudentBoard() {
         </nav>
 
         {tab === "fajr" && (
+          <FajrTodayCard
+            prayed={leaderboard.data.meta.fajrTodayCount}
+            total={leaderboard.data.meta.totalStudentsCount}
+          />
+        )}
+
+        {tab === "fajr" && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-xl font-black sm:text-2xl">
               <Trophy className="size-5 text-amber-300" />
@@ -216,6 +223,47 @@ function PublicUnavailable({
         )}
       </section>
     </main>
+  );
+}
+
+/**
+ * عدّاد «صلى الفجر اليوم» لتبويب رجال الفجر — بنفس تدرّج شريط صفحة
+ * الأساتذة (/fajr)، على خلفية اللوحة الداكنة ولمستها الذهبية.
+ */
+function FajrTodayCard({ prayed, total }: { prayed: number; total: number }) {
+  const { t } = useTranslation();
+  const percent = total ? Math.min(100, Math.round((prayed / total) * 100)) : 0;
+
+  return (
+    <section
+      className="mb-6 rounded-2xl border border-amber-200/25 bg-linear-to-br from-amber-300/10 via-white/3 to-emerald-400/5 p-4 shadow-[0_10px_30px_-12px_rgba(251,191,36,0.35)] sm:p-5"
+      aria-label={t("fajr.todayCard.label")}
+    >
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="flex min-w-0 items-center gap-2 text-base font-black text-amber-50 sm:text-lg">
+          <Flame className="size-5 shrink-0 text-amber-300" aria-hidden />
+          <span className="min-w-0">
+            {t("fajr.todayCard.text", { prayed, total })}
+          </span>
+        </p>
+        <span className="shrink-0 rounded-full bg-amber-300/15 px-3 py-1 text-sm font-black tabular-nums text-amber-200">
+          {t("fajr.todayCard.percent", { percent })}
+        </span>
+      </div>
+      <div
+        className="h-2.5 overflow-hidden rounded-full bg-white/10"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={prayed}
+        aria-label={t("fajr.todayCard.label")}
+      >
+        <div
+          className="h-full rounded-full bg-linear-to-r from-amber-300 via-orange-400 to-emerald-500 transition-[width] duration-500"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+    </section>
   );
 }
 

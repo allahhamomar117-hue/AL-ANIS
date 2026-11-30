@@ -520,7 +520,12 @@
     "tvFajr": "رجال الفجر 🕌",
     "tvTop": "أبطال الفجر",
     "recitationPages": "{{count}} صفحة تسميع",
-    "assignments": "{{count}} مقرر منجز"
+    "assignments": "{{count}} مقرر منجز",
+    "todayCard": {
+      "label": "صلاة الفجر اليوم",
+      "text": "صلى الفجر اليوم: {{prayed}} من {{total}} طالباً",
+      "percent": "{{percent}}%"
+    }
   },
   "state": {
     "loading": "جارٍ التحميل…",
@@ -583,7 +588,6 @@
   },
   "navbar": {
     "tribesAdmin": "إدارة القبائل",
-    "openTv": "فتح شاشة التلفاز لهذا الجامع",
     "copyPortal": "نسخ رابط بوابة الطلاب لهذا الجامع",
     "portalCopied": "تم نسخ رابط بوابة الطلاب",
     "portalCopyFailed": "تعذّر نسخ الرابط من هذا المتصفح"

@@ -516,7 +516,12 @@
     "tvFajr": "Fajr Men 🕌",
     "tvTop": "Fajr champions",
     "recitationPages": "{{count}} recited pages",
-    "assignments": "{{count}} assignments"
+    "assignments": "{{count}} assignments",
+    "todayCard": {
+      "label": "Fajr prayer today",
+      "text": "Prayed Fajr today: {{prayed}} of {{total}} students",
+      "percent": "{{percent}}%"
+    }
   },
   "copyright": "All rights reserved",
   "state": {
@@ -579,7 +584,6 @@
   },
   "navbar": {
     "tribesAdmin": "Tribes admin",
-    "openTv": "Open this mosque's TV screen",
     "copyPortal": "Copy this mosque's student portal link",
     "portalCopied": "Student portal link copied",
     "portalCopyFailed": "Could not copy the link in this browser"

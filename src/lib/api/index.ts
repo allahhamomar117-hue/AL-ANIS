@@ -277,7 +277,14 @@ export const fajrApi = {
     api.get<{
       mosque: PublicMosque;
       data: FajrLeaderboardRow[];
-      meta: { date: string; totalFajr: number };
+      meta: {
+        date: string;
+        totalFajr: number;
+        /** طلاب الجامع الفعّالون الذين صلّوا الفجر في `date`. */
+        fajrTodayCount: number;
+        /** كل طلاب الجامع الفعّالين — مقام شريط التقدّم. */
+        totalStudentsCount: number;
+      };
     }>("/fajr/leaderboard", { date, ...tenant }),
 };
 

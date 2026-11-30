@@ -19,7 +19,6 @@ import {
   FaSignOutAlt,
   FaFlag,
   FaSun,
-  FaTv,
   FaLink,
 } from "react-icons/fa";
 
@@ -334,21 +333,6 @@ function StaffNavbar() {
         {/* على الجوال: مساحة مرنة تدفع الأزرار إلى الطرف */}
         <div className="flex-1 md:hidden" />
 
-        <button
-          type="button"
-          onClick={() =>
-            window.open(
-              `/${lang ?? "ar"}/m/${mosqueSlug}/tv`,
-              "_blank",
-              "noopener,noreferrer",
-            )
-          }
-          title={t("navbar.openTv")}
-          aria-label={t("navbar.openTv")}
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
-        >
-          <FaTv className="text-lg" />
-        </button>
         <button
           type="button"
           onClick={() => void copyStudentPortal()}
