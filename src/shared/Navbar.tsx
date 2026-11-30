@@ -159,9 +159,9 @@ function StaffNavbar() {
     const url = `${window.location.origin}/${lang ?? "ar"}/m/${mosqueSlug}/students`;
     try {
       await navigator.clipboard.writeText(url);
-      notify("تم نسخ رابط بوابة الطلاب");
+      notify(t("navbar.portalCopied"));
     } catch {
-      notify("تعذّر نسخ الرابط من هذا المتصفح", "error");
+      notify(t("navbar.portalCopyFailed"), "error");
     }
   };
 
@@ -225,6 +225,7 @@ function StaffNavbar() {
       title: t("awqaf.navTitle"),
       icon: FaCertificate,
       path: "awqaf",
+      superAdminOnly: true,
     },
     {
       key: "students",
@@ -261,7 +262,7 @@ function StaffNavbar() {
     },
     {
       key: "tribes-admin",
-      title: "إدارة القبائل",
+      title: t("navbar.tribesAdmin"),
       icon: FaFlag,
       path: "admin/tribes",
       tribeAwardOnly: true,
@@ -280,7 +281,27 @@ function StaffNavbar() {
       !(item.fajrOnly && !canManageUsers && !isTeacher),
   );
 
-  const isActive = (path: string) => location.pathname.includes(path);
+  const isActive = (path: string) => {
+    const current = location.pathname.replace(/^\/[^/]+/, "").replace(/^\//, "");
+    return current === path || current.startsWith(`${path}/`);
+  };
+
+  /*
+   * «شهادات الأوقاف» تُعرض قبل الخانة الأخيرة مباشرةً في كل شريط.
+   * يُحسب موضعها بعد الفلترة لا في المصفوفة الأصلية: الخانة الأخيرة تتبدّل
+   * بحسب الدور (إدارة القبائل، الجوامع، إعدادات الجامع…).
+   */
+  const placeAwqafBeforeLast = <T extends { key: string }>(items: T[]): T[] => {
+    const awqaf = items.find((item) => item.key === "awqaf");
+    if (!awqaf) return items;
+    const rest = items.filter((item) => item !== awqaf);
+    if (rest.length === 0) return [awqaf];
+    return [...rest.slice(0, -1), awqaf, rest[rest.length - 1]];
+  };
+  const desktopNavItems = placeAwqafBeforeLast(
+    navItems.filter((item) => item.key !== "mosques"),
+  );
+  const mobileNavItems = placeAwqafBeforeLast(navItems);
 
   return (
     <>
@@ -308,9 +329,7 @@ function StaffNavbar() {
         {/* ===== التنقّل — على الشاشات المتوسطة فأكبر فقط ===== */}
         <div className="hidden min-w-0 flex-1 overflow-x-auto scrollbar-hide md:mx-0 md:block xl:mx-1 2xl:mx-4">
           <div className="flex w-max flex-nowrap items-center gap-0.5 xl:gap-1">
-            {navItems
-              .filter((item) => item.key !== "mosques")
-              .map((item) => {
+            {desktopNavItems.map((item) => {
                 const Icon = item.icon;
                 return (
                   <button
@@ -358,8 +377,8 @@ function StaffNavbar() {
               "noopener,noreferrer",
             )
           }
-          title="فتح شاشة التلفاز لهذا الجامع"
-          aria-label="فتح شاشة التلفاز لهذا الجامع"
+          title={t("navbar.openTv")}
+          aria-label={t("navbar.openTv")}
           className="flex size-10 shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
         >
           <FaTv className="text-lg" />
@@ -367,8 +386,8 @@ function StaffNavbar() {
         <button
           type="button"
           onClick={() => void copyStudentPortal()}
-          title="نسخ رابط بوابة الطلاب لهذا الجامع"
-          aria-label="نسخ رابط بوابة الطلاب لهذا الجامع"
+          title={t("navbar.copyPortal")}
+          aria-label={t("navbar.copyPortal")}
           className="flex size-10 shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
         >
           <FaLink className="text-lg" />
@@ -431,7 +450,7 @@ function StaffNavbar() {
           }`}
       >
         <div className="flex flex-nowrap items-stretch overflow-x-auto scrollbar-hide">
-          {navItems.map((item) => {
+          {mobileNavItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
             return (

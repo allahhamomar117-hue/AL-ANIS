@@ -100,6 +100,7 @@ export function useDeleteHalaqa() {
 
 export function useStudents(params?: {
   halaqaId?: number;
+  mine?: boolean;
   search?: string;
   status?: StudentStatus | "all";
   limit?: number;

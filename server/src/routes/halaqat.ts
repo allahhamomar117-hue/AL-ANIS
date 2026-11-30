@@ -11,6 +11,7 @@ import {
   assertHalaqaAccess,
   departmentScope,
   mosqueIdFor,
+  ownHalaqaIds,
 } from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
 
@@ -136,8 +137,13 @@ halaqatRouter.get(
     params.push(mosqueIdFor(req.user!));
     if (active) where.push("h.is_active = TRUE");
     if (mine) {
-      where.push("h.teacher_id = ?");
-      params.push(req.user!.id);
+      // حلقات المستخدم المسندة إليه (أساسياً أو عبر teacher_halaqat)
+      const own = await ownHalaqaIds(req.user!);
+      if (own.length === 0) where.push("1 = 0");
+      else {
+        where.push(`h.id IN (${own.map(() => "?").join(", ")})`);
+        params.push(...own);
+      }
     }
 
     // المدرّس لا يرى إلا حلقاته

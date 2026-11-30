@@ -131,7 +131,9 @@
   "recitationGroups": {
     "title": "Quran Recitation",
     "subtitle": "Select a halaqa to record students recitation today",
-    "recordButton": "Recitation Records"
+    "recordButton": "Recitation Records",
+    "myHalaqa": "My halaqa",
+    "allMosqueStudents": "All mosque students"
   },
   "recitationPage": {
     "title": "Select Student",
@@ -217,6 +219,8 @@
     "subtitle": "Manage student data and halaqa assignments",
     "addStudentButton": "Add New Student",
     "allStudents": "All Students",
+    "myHalaqaStudents": "My halaqa's students",
+    "allMosqueStudents": "All mosque students",
     "studentName": "Student Name",
     "actions": "Actions",
     "studentNumber": "Serial no •",
@@ -447,6 +451,7 @@
   },
   "fajr": {
     "navTitle": "Fajr Men",
+    "publicBoardTitle": "Honor & Excellence Board",
     "managerEyebrow": "Fajr Men Initiative",
     "title": "Fajr attendance",
     "managerSubtitle": "Every dawn is a step toward a lasting habit.",
@@ -549,6 +554,13 @@
       "language": "Language"
     }
   },
+  "navbar": {
+    "tribesAdmin": "Tribes admin",
+    "openTv": "Open this mosque's TV screen",
+    "copyPortal": "Copy this mosque's student portal link",
+    "portalCopied": "Student portal link copied",
+    "portalCopyFailed": "Could not copy the link in this browser"
+  },
   "mosqueSettings": {
     "navTitle": "Mosque settings",
     "title": "Mosque settings",
@@ -567,6 +579,7 @@
   "mosquesPage": {
     "navTitle": "Manage mosques",
     "title": "Mosque management",
+    "openManagement": "Open mosque management",
     "subtitle": "Manage mosque subscriptions, accounts, and operating scope.",
     "add": "Add mosque",
     "mosque": "Mosque",
@@ -581,6 +594,7 @@
     "deactivate": "Deactivate",
     "manage": "Manage this mosque",
     "backToAnis": "Return to Al-Anis",
+    "browsing": "Browsing mosque:",
     "empty": "No mosques found.",
     "newTitle": "Create a mosque and its first administrator",
     "name": "Mosque name",

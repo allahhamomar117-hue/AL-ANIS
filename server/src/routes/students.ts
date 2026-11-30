@@ -15,6 +15,7 @@ import {
   assertHalaqaAccess,
   assertStudentAccess,
   mosqueIdFor,
+  ownHalaqaIds,
 } from "../services/scope.js";
 import { existingStudent, STUDENT_STATUSES } from "../services/studentSql.js";
 
@@ -111,6 +112,8 @@ studentsRouter.get(
     const q = parse(
       pagination.extend({
         halaqaId: z.coerce.number().int().positive().optional(),
+        /** طلاب حلقات المستخدم المسندة إليه وحدها (الفلتر الافتراضي للأستاذ). */
+        mine: z.enum(["true", "false"]).optional(),
         search: z.string().trim().min(1).optional(),
         active: z.coerce.boolean().default(true),
         /**
@@ -139,6 +142,14 @@ studentsRouter.get(
     if (q.halaqaId) {
       where.push("s.halaqa_id = ?");
       params.push(q.halaqaId);
+    }
+    if (q.mine === "true") {
+      const own = await ownHalaqaIds(req.user!);
+      if (own.length === 0) where.push("1 = 0");
+      else {
+        where.push(`s.halaqa_id IN (${own.map(() => "?").join(", ")})`);
+        params.push(...own);
+      }
     }
     if (q.search) {
       where.push("(s.name LIKE ? OR s.code LIKE ?)");

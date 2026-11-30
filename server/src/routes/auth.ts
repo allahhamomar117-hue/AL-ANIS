@@ -6,7 +6,7 @@ import { nowExpr, nowPlusMinutes } from "../db/sqlfn.js";
 import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { loadDepartments, requireAuth, signToken, type Role } from "../middleware/auth.js";
 import { verifyPassword } from "../lib/password.js";
-import { accessibleHalaqaIds } from "../services/scope.js";
+import { accessibleHalaqaIds, ownHalaqaIds } from "../services/scope.js";
 
 export const authRouter = Router();
 
@@ -80,14 +80,16 @@ async function publicUser(id: number) {
    * لأنه يرى الكل. القسم يُمرَّر هنا لا يُهمَل: بدونه تحسبه الدالة مديراً
    * عاماً فتُعيد null، فتظهر الواجهة لمدير القسم بلا حلقة افتراضية.
    */
+  /*
+   * المدرّس يرى حلقات جامعه كلها، لكن «حلقته» هي المسندة إليه وحدها —
+   * عليها تُفتح صفحاته افتراضياً. لو أُخذت من accessibleHalaqaIds لصارت
+   * الحلقة الافتراضية أولَ حلقة في الجامع أبجدياً لا حلقتَه.
+   */
+  const scopeUser = { id: user.id, name: user.name, role: user.role, mosqueId, departments };
   const halaqaIds =
-    (await accessibleHalaqaIds({
-      id: user.id,
-      name: user.name,
-      role: user.role,
-      mosqueId,
-      departments,
-    })) ?? [];
+    user.role === "TEACHER"
+      ? await ownHalaqaIds(scopeUser)
+      : ((await accessibleHalaqaIds(scopeUser)) ?? []);
 
   const halaqat = halaqaIds.length
     ? await db().all<{ id: number; name: string }>(

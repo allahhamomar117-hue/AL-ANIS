@@ -1,12 +1,13 @@
 {
   "appTitle": "نظام الأنيس",
   "dashboard": {
+    "title": "لوحة التحكم",
     "attendance": {
       "title": "الحضور",
       "subtitle": "إدارة حضور الطلاب"
     },
     "recitation": {
-        "SUPER_ADMIN": "سوبر أدمن",
+      "title": "التلاوة",
       "subtitle": "جلسات تلاوة القرآن"
     },
     "students": {
@@ -134,7 +135,9 @@
   "recitationGroups": {
     "title": "تسميع القرآن",
     "subtitle": "اختر الحلقة لتسجيل تسميع الطلاب اليوم",
-    "recordButton": "سجل التسميع"
+    "recordButton": "سجل التسميع",
+    "myHalaqa": "حلقتي",
+    "allMosqueStudents": "جميع طلاب الجامع"
   },
   "recitationPage": {
     "title": "اختيار الطالب",
@@ -220,6 +223,8 @@
     "subtitle": "إدارة بيانات الطلاب وتوزيع الحلقات",
     "addStudentButton": "إضافة طالب جديد",
     "allStudents": "كل الطلاب",
+    "myHalaqaStudents": "طلاب حلقتي",
+    "allMosqueStudents": "جميع طلاب الجامع",
     "studentName": "اسم الطالب",
     "actions": "إجراءات",
     "studentNumber": "الرقم التسلسلي •",
@@ -510,7 +515,9 @@
   "halaqaGroups": {
     "empty": "لا توجد حلقات بعد"
   },
+  "copyright": "جميع الحقوق محفوظة",
   "roles": {
+    "SUPER_ADMIN": "سوبر أدمن",
     "ADMIN": "مدير",
     "SUPERVISOR": "مشرف",
     "TEACHER": "أستاذ",
@@ -551,6 +558,13 @@
       "language": "اللغة"
     }
   },
+  "navbar": {
+    "tribesAdmin": "إدارة القبائل",
+    "openTv": "فتح شاشة التلفاز لهذا الجامع",
+    "copyPortal": "نسخ رابط بوابة الطلاب لهذا الجامع",
+    "portalCopied": "تم نسخ رابط بوابة الطلاب",
+    "portalCopyFailed": "تعذّر نسخ الرابط من هذا المتصفح"
+  },
   "mosqueSettings": {
     "navTitle": "إعدادات الجامع",
     "title": "إعدادات الجامع",
@@ -584,6 +598,7 @@
     "deactivate": "إيقاف",
     "manage": "إدارة هذا الجامع",
     "backToAnis": "العودة إلى جامع الأنيس",
+    "browsing": "تتصفح الجامع:",
     "empty": "لا توجد جوامع.",
     "newTitle": "إنشاء جامع ومديره الأول",
     "name": "اسم الجامع",

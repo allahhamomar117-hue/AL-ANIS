@@ -40,6 +40,11 @@ export default function AllStudent() {
 
   /* ===== FILTER + SEARCH ===== */
   const [selectedHalaqa, setSelectedHalaqa] = useState<number | "all">("all");
+  /**
+   * نطاق عرض الأستاذ: يبدأ بطلاب حلقته («mine») حتى لا يختلط أمامه طلاب
+   * الصفوف الأخرى، ويستطيع التبديل إلى جميع طلاب الجامع عند الحاجة.
+   */
+  const [teacherScope, setTeacherScope] = useState<"mine" | "mosque">("mine");
   const [search, setSearch] = useState("");
   const trimmedSearch = search.trim();
 
@@ -59,12 +64,10 @@ export default function AllStudent() {
   const { canManageStudents } = useAuth();
   const halaqatQuery = useHalaqat();
   /*
-   * المدرّس: بلا مرشّح حلقة إطلاقاً.
-   *
-   * تمرير حلقته الافتراضية وحدها كان يُخفي طلاب حلقاته الأخرى — الأستاذ
-   * المسند إلى حلقتين كان يرى نصف طلابه فقط. الخادم يقصر /students على
-   * نطاقه أصلاً (applyScope)، فترك المرشّح فارغاً يعطيه طلاب حلقاته كلها
-   * ولا شيء سواها.
+   * المدرّس: بلا مرشّح حلقة مفردة، بل mine=true افتراضياً — طلاب كل
+   * الحلقات المسندة إليه (لا حلقته الأولى وحدها، فالأستاذ المسند إلى
+   * حلقتين يرى طلابه كلهم). وبخيار «جميع طلاب الجامع» يُرفع القيد فيعيد
+   * الخادم طلاب الجامع كله ضمن نطاقه (applyScope + mosque_id).
    *
    * المدير والمشرف يختاران من الشريط.
    */
@@ -76,6 +79,7 @@ export default function AllStudent() {
 
   const studentsQuery = useStudents({
     halaqaId: effectiveHalaqaId,
+    mine: current.isTeacher && teacherScope === "mine" ? true : undefined,
     search: trimmedSearch || undefined,
     // الفلترة في الخادم لا في المتصفّح: القائمة محدودة بـ200 صفّاً، فترشيح
     // ما وصل منها كان يُخفي مؤرشفين لم يبلغوا الصفحة أصلاً
@@ -369,7 +373,27 @@ export default function AllStudent() {
           </div>
         )}
 
-        {/* ===== FILTER (SCROLLABLE) — للمشرف فقط ===== */}
+        {/* ===== فلتر الأستاذ: حلقته افتراضياً، أو جميع طلاب الجامع ===== */}
+        {current.isTeacher && (
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
+            <button
+              onClick={() => setTeacherScope("mine")}
+              className={chipClass(teacherScope === "mine")}
+            >
+              {current.halaqaName && current.halaqat.length <= 1
+                ? `${t("allStudents.myHalaqaStudents")} (${current.halaqaName})`
+                : t("allStudents.myHalaqaStudents")}
+            </button>
+            <button
+              onClick={() => setTeacherScope("mosque")}
+              className={chipClass(teacherScope === "mosque")}
+            >
+              {t("allStudents.allMosqueStudents")}
+            </button>
+          </div>
+        )}
+
+        {/* ===== FILTER (SCROLLABLE) — للمدير والمشرف ===== */}
         {current.showHalaqaPicker && (
         <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
           <button onClick={() => setSelectedHalaqa("all")} className={chipClass(selectedHalaqa === "all")}>

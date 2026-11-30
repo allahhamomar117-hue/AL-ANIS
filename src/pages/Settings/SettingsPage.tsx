@@ -10,6 +10,8 @@ import {
   FaUsersCog,
   FaLayerGroup,
   FaBuilding,
+  FaCog,
+  FaCrown,
 } from "react-icons/fa";
 import { useAuth } from "../../context/authContext";
 import { ErrorState, LoadingState } from "../../shared/QueryState";
@@ -112,9 +114,21 @@ export default function SettingsPage() {
                 >
                   {me.username}
                 </p>
-                <span className="mt-2 inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-                  {t(`roles.${me.role}`)}
-                </span>
+                {isSuperAdmin ? (
+                  <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 ring-1 ring-amber-300 dark:bg-amber-900/40 dark:text-amber-200 dark:ring-amber-700">
+                    <FaCrown />
+                    {t("roles.SUPER_ADMIN")}
+                  </span>
+                ) : (
+                  <span className="mt-2 inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                    {t(`roles.${me.role}`)}
+                  </span>
+                )}
+                {me.mosque && (
+                  <p className="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">
+                    {me.mosque.name}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -151,6 +165,33 @@ export default function SettingsPage() {
                 className="shrink-0 rounded-xl bg-emerald-700 px-5 py-2 font-bold text-white transition hover:bg-emerald-800"
               >
                 {t("mosquesPage.openManagement")}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* ===== إعدادات الجامع (الاسم والشعار) — للمدير والسوبر أدمن ===== */}
+        {canManageUsers && (
+          <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-dark">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-dark-light dark:text-gray-300">
+                  <FaCog />
+                </span>
+                <div>
+                  <p className="font-semibold text-gray-800 dark:text-white">
+                    {t("mosqueSettings.title")}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {t("mosqueSettings.subtitle")}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => navigate(`/${lang}/mosque-settings`)}
+                className="shrink-0 rounded-xl bg-emerald-600 px-5 py-2 font-bold text-white transition hover:bg-emerald-700"
+              >
+                {t("staff.open")}
               </button>
             </div>
           </section>

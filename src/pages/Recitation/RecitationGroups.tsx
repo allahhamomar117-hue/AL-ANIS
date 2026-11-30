@@ -1,5 +1,5 @@
 import HalaqaGrid from "../../shared/HalaqaGrid";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useHalaqat } from "../../lib/api/hooks";
 import { useCurrentHalaqa } from "../../lib/api/useCurrentHalaqa";
@@ -13,13 +13,16 @@ export default function RecitationGroups() {
 
   const { data: halaqat, isPending, isError, error, refetch } = useHalaqat();
   const current = useCurrentHalaqa();
+  const [searchParams] = useSearchParams();
+  // الأستاذ يُفتح على حلقته؛ و?scope=all يعرض حلقات الجامع كلها باختياره
+  const showAllForTeacher = current.isTeacher && searchParams.get("scope") === "all";
 
   const handleSelectHalaqa = (id: number) => {
     navigate(`/${params?.lang || "ar"}/recitation-groups/${id}`);
   };
 
   // المدرّس مرتبط بحلقة واحدة: نفتحها مباشرة بلا خطوة اختيار
-  if (!current.isLoading && current.isTeacher && current.halaqaId) {
+  if (!current.isLoading && current.isTeacher && current.halaqaId && !showAllForTeacher) {
     return <Navigate to={`/${params?.lang || "ar"}/recitation-groups/${current.halaqaId}`} replace />;
   }
 
@@ -56,6 +59,22 @@ export default function RecitationGroups() {
           </span>
         </button>
       </div>
+
+      {/* الأستاذ يتصفّح حلقات الجامع كلها: زرّ واضح للعودة إلى حلقته */}
+      {showAllForTeacher && current.halaqaId && (
+        <div className="mb-4 flex gap-2">
+          <button
+            onClick={() => handleSelectHalaqa(current.halaqaId!)}
+            className="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-100 dark:border-gray-600 dark:bg-dark dark:text-gray-200"
+          >
+            {t("recitationGroups.myHalaqa")}
+            {current.halaqaName ? ` (${current.halaqaName})` : ""}
+          </button>
+          <span className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white">
+            {t("recitationGroups.allMosqueStudents")}
+          </span>
+        </div>
+      )}
 
       {/* شبكة الحلقات */}
       {isPending ? (

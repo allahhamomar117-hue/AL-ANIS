@@ -19,6 +19,14 @@ function normalizedUsername(value: string): string {
   return value.replace(/[\s\u00a0\u200e\u200f\u2066-\u2069]+/g, " ").trim().toLowerCase();
 }
 
+/** SQLite يُعيد is_active رقماً (0/1)؛ الواجهة تنتظر قيمة منطقية. */
+function withBooleanActive<T>(mosque: T): T {
+  if (mosque && typeof mosque === "object" && "isActive" in mosque) {
+    return { ...mosque, isActive: Boolean((mosque as { isActive: unknown }).isActive) };
+  }
+  return mosque;
+}
+
 async function resolveLogo(logoUrl: string | null | undefined): Promise<string | null | undefined> {
   if (logoUrl?.startsWith("data:image/")) return saveAvatar(logoUrl);
   return logoUrl;
@@ -87,7 +95,7 @@ mosquesRouter.post(
         [inserted.lastInsertRowid]
       );
     });
-    res.status(201).json({ data: mosque });
+    res.status(201).json({ data: withBooleanActive(mosque) });
   })
 );
 
@@ -130,7 +138,7 @@ mosquesRouter.patch(
        FROM mosques WHERE id = ?`,
       [id]
     );
-    res.json({ data: mosque });
+    res.json({ data: withBooleanActive(mosque) });
   })
 );
 

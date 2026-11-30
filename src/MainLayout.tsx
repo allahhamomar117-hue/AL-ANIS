@@ -10,7 +10,7 @@ import { getSelectedMosqueId } from "./lib/api/client";
 /** الهيكل العام للصفحات المحمية. الحارس مطبَّق على مستوى المسار في MainRoutes. */
 const MainLayout = () => {
   const { lang } = useParams(); // ar | en
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isViewer, isSuperAdmin, user, selectMosque } = useAuth();
   const demo = useSyncExternalStore(
     subscribeDemoStore,
@@ -29,7 +29,8 @@ const MainLayout = () => {
     user?.mosque.slug !== "al-anis";
 
   useEffect(() => {
-    if (lang && i18n.language !== lang) {
+    if (lang !== "ar" && lang !== "en") return;
+    if (i18n.language !== lang) {
       i18n.changeLanguage(lang);
     }
 
@@ -42,6 +43,14 @@ const MainLayout = () => {
    * الدخول، أو رابط كُتب يدوياً) يُحوَّل إليها قبل أن تُحمَّل صفحته — فلا
    * تُطلق صفحةٌ طلباتٍ يردّها الخادم بـ403 على الشاشة أمام الطلاب.
    */
+  // لغة غير مدعومة في الرابط (مثل /fr/...): تُستبدل بالعربية مع بقية المسار
+  if (lang !== "ar" && lang !== "en") {
+    const rest = location.pathname.replace(/^\/[^/]*/, "");
+    return (
+      <Navigate to={`/ar${rest}${location.search}`} replace />
+    );
+  }
+
   if (isViewer && !location.pathname.endsWith("/reports")) {
     return <Navigate to={`/${lang ?? "ar"}/reports`} replace />;
   }
@@ -58,7 +67,7 @@ const MainLayout = () => {
         >
           <p className="min-w-0 truncate">
             <span className="font-semibold">
-              {lang === "en" ? "Browsing mosque:" : "تتصفح الجامع:"}
+              {t("mosquesPage.browsing")}
             </span>{" "}
             <span className="font-bold">{user?.mosque.name}</span>
           </p>
@@ -67,7 +76,7 @@ const MainLayout = () => {
             onClick={() => selectMosque(1)}
             className="shrink-0 rounded-md border border-amber-700/40 px-3 py-1.5 font-bold transition hover:bg-amber-100 dark:hover:bg-amber-900"
           >
-            {lang === "en" ? "Return to Al-Anis" : "العودة إلى جامع الأنيس"}
+            {t("mosquesPage.backToAnis")}
           </button>
         </div>
       )}

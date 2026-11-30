@@ -16,8 +16,14 @@ export default function RecitationPage() {
 
   // نفس علّة صفحة الحضور: قائمة الحلقات تفتح حلقة المدرّس تلقائياً،
   // فالعودة إليها ترتدّ إلى هنا. المدرّس يعود إلى الرئيسية.
-  const { isTeacher } = useCurrentHalaqa();
-  const backTo = isTeacher ? `/${lang}` : `/${lang}/recitation-groups`;
+  const { isTeacher, halaqaId: ownHalaqaId, halaqaName: ownHalaqaName } = useCurrentHalaqa();
+  // الأستاذ في حلقةٍ غير حلقته جاءها من «جميع طلاب الجامع»، فيعود إليها
+  const viewingOwn = isTeacher && ownHalaqaId === halaqaId;
+  const backTo = isTeacher
+    ? viewingOwn
+      ? `/${lang}`
+      : `/${lang}/recitation-groups?scope=all`
+    : `/${lang}/recitation-groups`;
   const { data: halaqa } = useHalaqa(halaqaId);
   const { data: students, isPending, isError, error, refetch } = useHalaqaStudents(halaqaId);
 
@@ -47,7 +53,7 @@ export default function RecitationPage() {
             shadow transition`}
         >
           <FaArrowLeft />
-          <span>{isTeacher ? t("common.backHome") : t("recitationPage.back")}</span>
+          <span>{viewingOwn ? t("common.backHome") : t("recitationPage.back")}</span>
         </button>
       </div>
 
@@ -59,6 +65,30 @@ export default function RecitationPage() {
           </span>
         )}
       </p>
+
+      {/* فلتر الأستاذ: حلقته افتراضياً، مع خيار جميع طلاب الجامع */}
+      {isTeacher && (
+        <div className="mb-3 flex gap-2 overflow-x-auto scrollbar-hide">
+          <button
+            onClick={() => ownHalaqaId && navigate(`/${lang}/recitation-groups/${ownHalaqaId}`)}
+            disabled={!ownHalaqaId}
+            className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition disabled:opacity-50 ${
+              viewingOwn
+                ? "bg-emerald-500 text-white"
+                : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:bg-dark-light dark:text-gray-200"
+            }`}
+          >
+            {t("recitationGroups.myHalaqa")}
+            {ownHalaqaName ? ` (${ownHalaqaName})` : ""}
+          </button>
+          <button
+            onClick={() => navigate(`/${lang}/recitation-groups?scope=all`)}
+            className="shrink-0 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-100 dark:border-gray-600 dark:bg-dark-light dark:text-gray-200"
+          >
+            {t("recitationGroups.allMosqueStudents")}
+          </button>
+        </div>
+      )}
 
       {/* Students Grid */}
       {isPending ? (

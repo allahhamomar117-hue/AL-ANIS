@@ -145,6 +145,8 @@ export const studentsApi = {
   /** status: 'active' (الافتراضي في الخادم) | 'archived' | 'all'. */
   list: (params?: {
     halaqaId?: number;
+    /** طلاب حلقات المستخدم المسندة إليه وحدها. */
+    mine?: boolean;
     search?: string;
     status?: StudentStatus | "all";
     limit?: number;

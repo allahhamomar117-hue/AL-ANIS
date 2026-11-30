@@ -130,6 +130,18 @@ export async function accessibleHalaqaIds(user: AuthUser): Promise<number[] | nu
     return rows.map((row) => row.id);
   }
 
+  return ownHalaqaIds(user);
+}
+
+/**
+ * الحلقات المسندة إلى المستخدم نفسه (أستاذها الأساسي أو عبر teacher_halaqat)
+ * داخل جامعه — لا كل ما يحقّ له رؤيته.
+ *
+ * الفرق مقصود: المدرّس يرى طلاب جامعه كلهم (accessibleHalaqaIds)، لكن
+ * الواجهة تفتح على حلقته هو افتراضياً حتى لا يختلط أمامه طلاب الصفوف
+ * الأخرى. فهذه الدالة للعرض الافتراضي و?mine=true، لا للصلاحية.
+ */
+export async function ownHalaqaIds(user: AuthUser): Promise<number[]> {
   // المعرّف يُمرَّر مرّتين لأن pg لا يدعم المعاملات المسمّاة
   const rows = await db().all<{ id: number }>(
     `SELECT id FROM halaqat WHERE teacher_id = ? AND mosque_id = ?
