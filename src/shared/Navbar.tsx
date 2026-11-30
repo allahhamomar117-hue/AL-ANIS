@@ -22,7 +22,6 @@ import {
   FaTv,
   FaLink,
   FaBuilding,
-  FaCog,
 } from "react-icons/fa";
 
 import ConfirmDialog from "./ConfirmDialog";
@@ -246,13 +245,6 @@ function StaffNavbar() {
       icon: FaChartLine,
       path: "statistics",
       managerOrTeacher: true,
-    },
-    {
-      key: "mosque-settings",
-      title: t("mosqueSettings.navTitle"),
-      icon: FaCog,
-      path: "mosque-settings",
-      adminOnly: true,
     },
     {
       key: "mosques",
