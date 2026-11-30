@@ -133,6 +133,28 @@
     "subtitle": "Select a halaqa to record students recitation today",
     "recordButton": "Recitation Records"
   },
+  "mosqueSwitcher": {
+    "label": "Mosque",
+    "allMosques": "All mosques",
+    "ownMosque": "My account's mosque",
+    "allModeNotice": "This page works on a single mosque. Choose the mosque to manage:",
+    "allModeHint": "Combined read-only view — to edit a record, pick its mosque in the switcher.",
+    "targetMosque": "Target mosque",
+    "selectMosque": "Choose a mosque",
+    "mosqueMissing": "Choose the mosque the student will be added to",
+    "inactive": "Inactive"
+  },
+  "tribeFlagWarning": {
+    "attendance": "Attendance saved, but the tribe flags could not be added.",
+    "recitation": "Recitation saved, but the tribe flags could not be added.",
+    "awqafUpdated": "Exam result updated, but the tribe flag could not be added.",
+    "awqafCreated": "Certificate recorded, but the tribe flag could not be added."
+  },
+  "publicBoard": {
+    "unavailableTitle": "Mosque unavailable",
+    "unavailableBody": "The link is incorrect or this mosque is currently inactive.",
+    "retry": "Try again"
+  },
   "teacherScope": {
     "label": "View scope",
     "mine": "My halaqa",
@@ -595,7 +617,6 @@
     "deactivate": "Deactivate",
     "manage": "Manage this mosque",
     "backToAnis": "Return to Al-Anis",
-    "browsing": "Browsing mosque:",
     "empty": "No mosques found.",
     "newTitle": "Create a mosque and its first administrator",
     "name": "Mosque name",

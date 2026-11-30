@@ -68,7 +68,7 @@ export default function PopupRecitationRegistration({ onClose }: Props) {
         pageCount,
         `تسميع بتقدير ${recitation.rating}`,
       ).catch(() => {
-        notify("تم حفظ التسميع، لكن تعذر إضافة رايات القبيلة.", "error");
+        notify(t("tribeFlagWarning.recitation"), "error");
       });
       onClose();
     },

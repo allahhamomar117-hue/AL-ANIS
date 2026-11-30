@@ -26,7 +26,12 @@ import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { idParam } from "../lib/schemas.js";
 import { requireStudentManager } from "../middleware/auth.js";
 import { addPoints, revertPointsFor } from "../services/points.js";
-import { applyStudentScope, assertStudentAccess, mosqueIdFor } from "../services/scope.js";
+import {
+  applyStudentScope,
+  assertStudentAccess,
+  mosqueCondition,
+  mosqueIdFor,
+} from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
 
 export const awqafRouter = Router();
@@ -76,7 +81,9 @@ const SELECT_RECORD = `
          a.juz,
          COALESCE(u.name, '')        AS "createdBy",
          a.created_at                AS "createdAt",
-         a.updated_at                AS "updatedAt"
+         a.updated_at                AS "updatedAt",
+         a.mosque_id                 AS "mosqueId",
+         (SELECT m.name FROM mosques m WHERE m.id = a.mosque_id) AS "mosqueName"
   FROM awqaf_records a
   JOIN students s ON s.id = a.student_id AND s.mosque_id = a.mosque_id
   LEFT JOIN halaqat h ON h.id = s.halaqa_id AND h.mosque_id = s.mosque_id
@@ -99,8 +106,10 @@ awqafRouter.get(
       req.query
     );
 
-    const where: string[] = [];
-    const params: SqlParam[] = [];
+    // جامعٌ واحد، أو كل الجوامع النشطة للسوبر أدمن في وضع «جميع الجوامع»
+    const mosque = mosqueCondition(req.user!, "a.mosque_id");
+    const where: string[] = [mosque.sql];
+    const params: SqlParam[] = [...mosque.params];
 
     if (query.month) {
       where.push("a.exam_month = ?");
@@ -133,8 +142,8 @@ awqafRouter.get(
      * شهراً لا سبر فيه لقسمه، فيختاره ويقع على جدول فارغ — وقد أفشى ضمناً
      * أن قسماً آخر سبر فيه.
      */
-    const monthWhere: string[] = [];
-    const monthParams: SqlParam[] = [];
+    const monthWhere: string[] = [mosque.sql];
+    const monthParams: SqlParam[] = [...mosque.params];
     await applyStudentScope(req.user!, "a.student_id", monthWhere, monthParams);
 
     const months = await db().all<{ month: string }>(

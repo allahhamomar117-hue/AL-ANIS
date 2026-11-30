@@ -24,6 +24,19 @@ export type Role = (typeof ROLES)[number];
  */
 const VIEWER_ALLOWED = new Set(["/api/auth/me", "/api/reports/leaderboard"]);
 
+/**
+ * مسارات القراءة التي تقبل ?mosqueId=all من السوبر أدمن. قائمة سماح:
+ * أي مسار آخر (وكل كتابة) يتطلّب جامعاً محدداً، فلا تُكتب بيانات في
+ * جامعٍ لم يختره المستخدم صراحةً.
+ */
+const ALL_MOSQUES_READS = [/^\/api\/statistics(\/|$)/, /^\/api\/students\/?$/, /^\/api\/awqaf\/?$/];
+
+function allMosquesAllowed(req: Request): boolean {
+  if (req.method !== "GET") return false;
+  const path = req.originalUrl.split("?")[0];
+  return ALL_MOSQUES_READS.some((pattern) => pattern.test(path));
+}
+
 function viewerMayAccess(req: Request): boolean {
   if (req.method !== "GET") return false;
   const path = req.originalUrl.split("?")[0];
@@ -44,6 +57,11 @@ export interface AuthUser {
    * عبر withTeacherMosqueScope في مسارات رجال الفجر والإحصاءات.
    */
   teacherScope?: "own" | "mosque";
+  /**
+   * وضع «جميع الجوامع» للسوبر أدمن (?mosqueId=all): قراءة مجمّعة من كل
+   * الجوامع النشطة. لا يُضبط إلا في مسارات ALL_MOSQUES_READS وبطريقة GET.
+   */
+  allMosques?: boolean;
   /**
    * أقسام الإداري (الجدول الوسيط user_departments).
    *
@@ -115,8 +133,17 @@ export const requireAuth = asyncHandler(async (req: Request, _res: Response, nex
     user.role = "TEACHER";
   }
 
+  /*
+   * mosqueId الخارجي للسوبر أدمن وحده. لغيره يُتجاهل تماماً، فيبقى نطاقه
+   * جامع حسابه (scopeMosqueId = mosqueId) مهما أُرسل في الطلب.
+   */
   user.scopeMosqueId = user.mosqueId;
-  if (user.role === "SUPER_ADMIN" && req.query.mosqueId !== undefined) {
+  if (user.role === "SUPER_ADMIN" && req.query.mosqueId === "all") {
+    if (!allMosquesAllowed(req)) {
+      return next(ApiError.badRequest("اختر جامعاً محدداً لهذه العملية"));
+    }
+    user.allMosques = true;
+  } else if (user.role === "SUPER_ADMIN" && req.query.mosqueId !== undefined) {
     const requestedMosqueId = Number(req.query.mosqueId);
     if (!Number.isSafeInteger(requestedMosqueId) || requestedMosqueId < 1) {
       return next(ApiError.badRequest("معرّف الجامع غير صالح"));

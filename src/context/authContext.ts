@@ -1,5 +1,6 @@
 import { createContext, use } from "react";
-import type { AuthUser, Department, PublicMosque, Role } from "../lib/api/types";
+import type { AuthUser, Department, MosqueSummary, PublicMosque, Role } from "../lib/api/types";
+import type { MosqueSelection } from "../lib/api/client";
 
 export interface AuthContextValue {
   /** المستخدم الحالي، أو null إن لم تكن هناك جلسة. */
@@ -40,8 +41,12 @@ export interface AuthContextValue {
   login: (username: string, password: string) => Promise<AuthUser>;
   logout: () => void;
   refresh: () => void;
-  /** يبدّل نطاق السوبر أدمن ويحفظ الاختيار للجلسة التالية. */
-  selectMosque: (id: number | null) => void;
+  /** يبدّل نطاق السوبر أدمن ("all" = جميع الجوامع) ويحفظ الاختيار. */
+  selectMosque: (id: MosqueSelection) => void;
+  /** السوبر أدمن في وضع «جميع الجوامع» (قراءة مجمّعة فقط). */
+  isAllMosques: boolean;
+  /** كل الجوامع المسجّلة — للسوبر أدمن وحده (فارغة لغيره). */
+  mosques: MosqueSummary[];
   /** يحدّث بيانات الجامع النشط فور نجاح PATCH. */
   updateMosque: (mosque: PublicMosque) => void;
 }

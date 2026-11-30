@@ -62,7 +62,7 @@ export default function PopupAwqafForm({ onClose }: { onClose: () => void }) {
           1,
           `شهادة أوقاف ${created.data.examMonth}`,
         ).catch(() => {
-          notify("تم تسجيل الشهادة، لكن تعذر إضافة راية القبيلة.", "error");
+          notify(t("tribeFlagWarning.awqafCreated"), "error");
         });
       }
       notify(t("awqaf.created"));

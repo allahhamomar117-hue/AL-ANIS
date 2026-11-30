@@ -42,6 +42,22 @@ export function mosqueIdFor(user: AuthUser): number {
   return user.scopeMosqueId ?? user.mosqueId;
 }
 
+/** السوبر أدمن في وضع «جميع الجوامع» (قراءة فقط — راجع requireAuth). */
+export function isAllMosques(user: AuthUser): boolean {
+  return user.role === "SUPER_ADMIN" && user.allMosques === true;
+}
+
+/**
+ * شرط الجامع على عمود mosque_id: جامعٌ واحد عادةً، أو كل الجوامع النشطة
+ * في وضع «جميع الجوامع».
+ */
+export function mosqueCondition(user: AuthUser, column: string): { sql: string; params: number[] } {
+  if (isAllMosques(user)) {
+    return { sql: `${column} IN (SELECT id FROM mosques WHERE is_active = TRUE)`, params: [] };
+  }
+  return { sql: `${column} = ?`, params: [mosqueIdFor(user)] };
+}
+
 /** إدارة حسابات الكادر — المدير وحده، لا المشرف. */
 export function canManageUsers(user: AuthUser): boolean {
   return user.role === "SUPER_ADMIN" || user.role === "ADMIN";
@@ -108,6 +124,20 @@ export function assertDepartmentAccess(user: AuthUser, dept: Department | null):
  *   مدرّس     ⇒ جميع حلقات جامع حسابه
  */
 export async function accessibleHalaqaIds(user: AuthUser): Promise<number[] | null> {
+  // السوبر أدمن في وضع «جميع الجوامع»: حلقات كل الجوامع النشطة، مع
+  // فلتر القسم إن اختاره (viewAsDepartment في الإحصاءات)
+  if (isAllMosques(user)) {
+    const scope = departmentScope(user);
+    const rows = await db().all<{ id: number }>(
+      `SELECT id FROM halaqat
+       WHERE mosque_id IN (SELECT id FROM mosques WHERE is_active = TRUE)${
+         scope?.length ? ` AND department IN (${scope.map(() => "?").join(", ")})` : ""
+       }`,
+      scope ?? []
+    );
+    return rows.map((row) => row.id);
+  }
+
   if (scopedByDepartments(user)) {
     const scope = departmentScope(user);
     const departmentFilter = scope?.length

@@ -23,6 +23,7 @@ import { EmptyState, ErrorState, LoadingState } from "../../shared/QueryState";
 import { useToast } from "../../shared/toast/toastContext";
 import { awardTribeFlagsForEvent } from "@/services/tribesService";
 import PopupAwqafForm from "./PopupAwqafForm";
+import { useAuth } from "../../context/authContext";
 
 /** ألوان الحالة — مصدر واحد للرقاقة ولأزرار الفلترة معاً. */
 const STATUS_STYLES: Record<AwqafStatus, string> = {
@@ -75,6 +76,11 @@ export default function AwqafExams() {
   const { t } = useTranslation();
   const { lang = "ar" } = useParams();
   const { notify } = useToast();
+  /*
+   * وضع «جميع الجوامع» (سوبر أدمن): السجلّات مجمّعة للقراءة مع اسم الجامع.
+   * الترشيح والتعديل والحذف تتطلّب جامعاً محدداً من المبدّل.
+   */
+  const { isAllMosques } = useAuth();
 
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<AwqafRecord | null>(null);
@@ -133,7 +139,7 @@ export default function AwqafExams() {
           1,
           `شهادة أوقاف ${updated.data.examMonth}`,
         ).catch(() => {
-          notify("تم تحديث نتيجة السبر، لكن تعذر إضافة راية القبيلة.", "error");
+          notify(t("tribeFlagWarning.awqafUpdated"), "error");
         });
       }
       notify(
@@ -194,13 +200,15 @@ export default function AwqafExams() {
             </p>
           </div>
 
-          <button
-            onClick={() => setAdding(true)}
-            className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 font-bold text-white shadow transition hover:bg-emerald-700"
-          >
-            <FaPlus />
-            {t("awqaf.add")}
-          </button>
+          {!isAllMosques && (
+            <button
+              onClick={() => setAdding(true)}
+              className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 font-bold text-white shadow transition hover:bg-emerald-700"
+            >
+              <FaPlus />
+              {t("awqaf.add")}
+            </button>
+          )}
         </header>
 
         {/* ===== الفلاتر ===== */}
@@ -269,6 +277,7 @@ export default function AwqafExams() {
                 pending={update.isPending}
                 onSetStatus={setStatusOf}
                 onDelete={setDeleting}
+                readOnly={isAllMosques}
               />
             ))}
           </div>
@@ -333,6 +342,7 @@ function MonthSection({
   pending,
   onSetStatus,
   onDelete,
+  readOnly,
 }: {
   group: MonthGroup;
   open: boolean;
@@ -340,6 +350,7 @@ function MonthSection({
   pending: boolean;
   onSetStatus: (record: AwqafRecord, next: AwqafStatus) => void;
   onDelete: (record: AwqafRecord) => void;
+  readOnly: boolean;
 }) {
   const { t } = useTranslation();
   const label = formatMonth(group.month);
@@ -394,6 +405,7 @@ function MonthSection({
             pending={pending}
             onSetStatus={onSetStatus}
             onDelete={onDelete}
+            readOnly={readOnly}
           />
 
           <div className="flex justify-end border-t border-gray-100 px-4 py-3 dark:border-gray-700">
@@ -423,11 +435,14 @@ function RecordsTable({
   pending,
   onSetStatus,
   onDelete,
+  readOnly,
 }: {
   records: AwqafRecord[];
   pending: boolean;
   onSetStatus: (record: AwqafRecord, next: AwqafStatus) => void;
   onDelete: (record: AwqafRecord) => void;
+  /** وضع «جميع الجوامع»: بلا أزرار، ومع اسم جامع كل سجلّ. */
+  readOnly: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -445,9 +460,11 @@ function RecordsTable({
             <th className="px-4 py-3 text-start font-bold">
               {t("awqaf.status")}
             </th>
-            <th className="px-4 py-3 text-start font-bold">
-              {t("awqaf.actions")}
-            </th>
+            {!readOnly && (
+              <th className="px-4 py-3 text-start font-bold">
+                {t("awqaf.actions")}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -477,6 +494,11 @@ function RecordsTable({
 
               <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
                 {record.halaqa || t("common.none")}
+                {readOnly && record.mosqueName && (
+                  <p className="text-xs font-bold text-sky-700 dark:text-sky-300">
+                    {record.mosqueName}
+                  </p>
+                )}
               </td>
 
               <td className="px-4 py-3">
@@ -493,53 +515,55 @@ function RecordsTable({
                * نتيجة مسجَّلة يُتاح "إعادة إلى مرشّح" لتصحيح إدخال خاطئ
                * بلا حذف السجل.
                */}
-              <td className="px-4 py-3">
-                <div className="flex flex-wrap gap-2">
-                  {record.status !== "passed" && (
-                    <button
-                      onClick={() => onSetStatus(record, "passed")}
-                      disabled={pending}
-                      title={t("awqaf.markPassed")}
-                      className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/20 dark:text-emerald-300"
-                    >
-                      <FaCheck />
-                      {t("awqafStatuses.passed")}
-                    </button>
-                  )}
+              {!readOnly && (
+                <td className="px-4 py-3">
+                  <div className="flex flex-wrap gap-2">
+                    {record.status !== "passed" && (
+                      <button
+                        onClick={() => onSetStatus(record, "passed")}
+                        disabled={pending}
+                        title={t("awqaf.markPassed")}
+                        className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/20 dark:text-emerald-300"
+                      >
+                        <FaCheck />
+                        {t("awqafStatuses.passed")}
+                      </button>
+                    )}
 
-                  {record.status !== "failed" && (
-                    <button
-                      onClick={() => onSetStatus(record, "failed")}
-                      disabled={pending}
-                      title={t("awqaf.markFailed")}
-                      className="flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-50 dark:bg-red-900/20 dark:text-red-400"
-                    >
-                      <FaTimes />
-                      {t("awqafStatuses.failed")}
-                    </button>
-                  )}
+                    {record.status !== "failed" && (
+                      <button
+                        onClick={() => onSetStatus(record, "failed")}
+                        disabled={pending}
+                        title={t("awqaf.markFailed")}
+                        className="flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-50 dark:bg-red-900/20 dark:text-red-400"
+                      >
+                        <FaTimes />
+                        {t("awqafStatuses.failed")}
+                      </button>
+                    )}
 
-                  {record.status !== "nominated" && (
-                    <button
-                      onClick={() => onSetStatus(record, "nominated")}
-                      disabled={pending}
-                      title={t("awqaf.markNominated")}
-                      className="flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 disabled:opacity-50 dark:bg-dark-light dark:text-gray-200"
-                    >
-                      <FaUndo />
-                      {t("awqafStatuses.nominated")}
-                    </button>
-                  )}
+                    {record.status !== "nominated" && (
+                      <button
+                        onClick={() => onSetStatus(record, "nominated")}
+                        disabled={pending}
+                        title={t("awqaf.markNominated")}
+                        className="flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 disabled:opacity-50 dark:bg-dark-light dark:text-gray-200"
+                      >
+                        <FaUndo />
+                        {t("awqafStatuses.nominated")}
+                      </button>
+                    )}
 
-                  <button
-                    onClick={() => onDelete(record)}
-                    title={t("common.delete")}
-                    className="flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-600 transition hover:bg-red-100 hover:text-red-700 dark:bg-dark-light dark:text-gray-300"
-                  >
-                    <FaTrashAlt />
-                  </button>
-                </div>
-              </td>
+                    <button
+                      onClick={() => onDelete(record)}
+                      title={t("common.delete")}
+                      className="flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-600 transition hover:bg-red-100 hover:text-red-700 dark:bg-dark-light dark:text-gray-300"
+                    >
+                      <FaTrashAlt />
+                    </button>
+                  </div>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

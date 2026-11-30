@@ -175,7 +175,7 @@ function AttendanceSheetForm({
           1,
           `حضور ${date}`,
         ).catch(() => {
-          notify("تم حفظ الحضور، لكن تعذر إضافة بعض رايات القبائل.", "error");
+          notify(t("tribeFlagWarning.attendance"), "error");
         });
       }
     },

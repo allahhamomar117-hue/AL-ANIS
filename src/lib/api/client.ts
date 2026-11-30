@@ -30,14 +30,29 @@ export function assetUrl(path: string | null | undefined): string | undefined {
 const TOKEN_KEY = "anis.token";
 const MOSQUE_SCOPE_KEY = "anis.mosqueId";
 
-export function getSelectedMosqueId(): number | null {
-  const value = Number(localStorage.getItem(MOSQUE_SCOPE_KEY));
+/** اختيار السوبر أدمن: جامع محدد، أو "all" لجميع الجوامع، أو null لجامع حسابه. */
+export type MosqueSelection = number | "all" | null;
+
+export function getSelectedMosqueId(): MosqueSelection {
+  const raw = localStorage.getItem(MOSQUE_SCOPE_KEY);
+  if (raw === "all") return "all";
+  const value = Number(raw);
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
-export function setSelectedMosqueId(id: number | null): void {
+export function setSelectedMosqueId(id: MosqueSelection): void {
   if (id) localStorage.setItem(MOSQUE_SCOPE_KEY, String(id));
   else localStorage.removeItem(MOSQUE_SCOPE_KEY);
+}
+
+/**
+ * القراءات التي يدعم فيها الخادم وضع «جميع الجوامع» (مطابقة لـ
+ * ALL_MOSQUES_READS في server/src/middleware/auth.ts).
+ */
+const ALL_MOSQUES_READS = [/^\/statistics(\/|$)/, /^\/students\/?$/, /^\/awqaf\/?$/];
+
+export function supportsAllMosques(method: string, path: string): boolean {
+  return method === "GET" && ALL_MOSQUES_READS.some((pattern) => pattern.test(path));
 }
 
 export function getToken(): string | null {
@@ -86,7 +101,22 @@ async function request<T>(
   const token = getToken();
   const query = { ...options.query };
   const selectedMosqueId = getSelectedMosqueId();
-  if (token && selectedMosqueId && !path.includes("/public/") && !path.startsWith("/auth/")) {
+  /*
+   * mosqueId صريح في الطلب (مثل إضافة طالب إلى جامع اختير في النافذة) يغلب
+   * الاختيار العام. و"all" لا يُرسل إلا للقراءات التي تدعمه؛ ما عداها في
+   * هذا الوضع يذهب بلا mosqueId (جامع الحساب) — والواجهة لا تفتح صفحاتها
+   * أصلاً في وضع «جميع الجوامع» (راجع MainLayout).
+   */
+  if (
+    token &&
+    query.mosqueId === undefined &&
+    selectedMosqueId &&
+    !path.includes("/public/") &&
+    !path.startsWith("/auth/") &&
+    // مسارات الجوامع تأخذ الجامع من المسار نفسه (/mosques/:id) لا من النطاق
+    !path.startsWith("/mosques") &&
+    (selectedMosqueId !== "all" || supportsAllMosques(method, path))
+  ) {
     query.mosqueId = selectedMosqueId;
   }
 
@@ -117,8 +147,8 @@ async function request<T>(
 
 export const api = {
   get: <T>(path: string, query?: Query) => request<T>("GET", path, { query }),
-  post: <T>(path: string, body?: unknown) => request<T>("POST", path, { body }),
-  put: <T>(path: string, body?: unknown) => request<T>("PUT", path, { body }),
-  patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, { body }),
+  post: <T>(path: string, body?: unknown, query?: Query) => request<T>("POST", path, { body, query }),
+  put: <T>(path: string, body?: unknown, query?: Query) => request<T>("PUT", path, { body, query }),
+  patch: <T>(path: string, body?: unknown, query?: Query) => request<T>("PATCH", path, { body, query }),
   delete: <T>(path: string, query?: Query) => request<T>("DELETE", path, { query }),
 };

@@ -14,6 +14,7 @@ import {
   applyScope,
   assertHalaqaAccess,
   assertStudentAccess,
+  mosqueCondition,
   mosqueIdFor,
 } from "../services/scope.js";
 import { existingStudent, STUDENT_STATUSES } from "../services/studentSql.js";
@@ -33,7 +34,9 @@ const SELECT_STUDENT = `
          s.points,
          s.status,
          s.is_active                AS "isActive",
-         s.created_at               AS "createdAt"
+         s.created_at               AS "createdAt",
+         s.mosque_id                AS "mosqueId",
+         (SELECT m.name FROM mosques m WHERE m.id = s.mosque_id) AS "mosqueName"
   FROM students s
   LEFT JOIN halaqat h ON h.id = s.halaqa_id AND h.mosque_id = s.mosque_id
 `;
@@ -128,8 +131,10 @@ studentsRouter.get(
 
     const where: string[] = [];
     const params: SqlParam[] = [];
-    where.push("s.mosque_id = ?");
-    params.push(mosqueIdFor(req.user!));
+    // جامعٌ واحد، أو كل الجوامع النشطة للسوبر أدمن في وضع «جميع الجوامع»
+    const mosque = mosqueCondition(req.user!, "s.mosque_id");
+    where.push(mosque.sql);
+    params.push(...mosque.params);
     // active يخصّ السجلّ (محذوف أو لا)، و status يخصّ طور الطالب
     if (q.active) where.push(existingStudent("s"));
     if (q.status !== "all") {

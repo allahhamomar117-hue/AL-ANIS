@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useCreateStudent, useHalaqat } from "../../lib/api/hooks";
+import { halaqatApi } from "../../lib/api";
 import { useAuth } from "../../context/authContext";
 import { phoneAcceptable } from "../../lib/phone";
 import { useToast } from "../../shared/toast/toastContext";
@@ -11,12 +13,32 @@ type AddStudentPopupProps = {
   defaultHalaqaId?: number;
 };
 
-export function PopupAddStudent({ onClose, defaultHalaqaId }: AddStudentPopupProps) {
+export function PopupAddStudent({
+  onClose,
+  defaultHalaqaId,
+}: AddStudentPopupProps) {
   const { t } = useTranslation();
-  const { data: halaqat = [] } = useHalaqat();
   const createStudent = useCreateStudent();
   const { notify } = useToast();
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, isAllMosques, mosques } = useAuth();
+
+  /*
+   * وضع «جميع الجوامع»: لا جامع ضمنيّ للإضافة، فيُختار الجامع المستهدف
+   * هنا أولاً، ثم تُجلب حلقاته هو (?mosqueId=<المستهدف>) ويُرسل الطالب إليه.
+   */
+  const [targetMosqueId, setTargetMosqueId] = useState<number | "">("");
+  const scopedHalaqat = useHalaqat();
+  const targetHalaqat = useQuery({
+    queryKey: ["halaqat", "for-mosque", targetMosqueId],
+    queryFn: () =>
+      halaqatApi.list({ active: true, mosqueId: Number(targetMosqueId) }),
+    select: (result) => result.data,
+    enabled: isAllMosques && targetMosqueId !== "",
+  });
+  const halaqat = isAllMosques
+    ? (targetHalaqat.data ?? [])
+    : (scopedHalaqat.data ?? []);
+  const mosqueMissing = isAllMosques && targetMosqueId === "";
 
   /*
    * ── الحلقة إلزامية لكل من يضيف طالباً — المدير العام معه ──────────
@@ -53,6 +75,7 @@ export function PopupAddStudent({ onClose, defaultHalaqaId }: AddStudentPopupPro
 
   const valid =
     name.trim().length > 0 &&
+    !mosqueMissing &&
     !halaqaMissing &&
     studentPhoneOk &&
     parentPhoneOk;
@@ -64,6 +87,10 @@ export function PopupAddStudent({ onClose, defaultHalaqaId }: AddStudentPopupPro
    * يحدث شيء، ولا شيء يربط الجمود بالحقل الناقص. والتنبيه يسمّي النقص.
    */
   const handleAdd = async () => {
+    if (mosqueMissing) {
+      notify(t("mosqueSwitcher.mosqueMissing"), "error");
+      return;
+    }
     if (halaqaMissing) {
       notify(t("popupAddStudent.halaqaMissing"), "error");
       return;
@@ -77,6 +104,7 @@ export function PopupAddStudent({ onClose, defaultHalaqaId }: AddStudentPopupPro
         birth_date: birthDate || null,
         student_phone: studentPhone || null,
         parent_phone: parentPhone || null,
+        mosqueId: isAllMosques ? Number(targetMosqueId) : undefined,
       });
     } catch {
       // الرسالة تظهر من createStudent.error أسفل النموذج
@@ -91,7 +119,10 @@ export function PopupAddStudent({ onClose, defaultHalaqaId }: AddStudentPopupPro
     "w-full border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark-light text-gray-800 dark:text-white rounded-xl p-3 text-right focus:outline-none focus:ring-2 focus:ring-emerald-500";
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={onClose}>
+    <div
+      className="fixed inset-0 bg-black/40 flex items-center justify-center z-50"
+      onClick={onClose}
+    >
       <div
         className="bg-white dark:bg-dark rounded-2xl p-6 w-11/12 max-w-md space-y-4 shadow-lg border dark:border-gray-600 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
@@ -104,7 +135,12 @@ export function PopupAddStudent({ onClose, defaultHalaqaId }: AddStudentPopupPro
           <label className="text-sm font-semibold mb-1 block text-gray-700 dark:text-gray-300">
             {t("popupAddStudent.name")}
           </label>
-          <input type="text" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            type="text"
+            className={inputClass}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </div>
 
         <div>
@@ -119,6 +155,35 @@ export function PopupAddStudent({ onClose, defaultHalaqaId }: AddStudentPopupPro
           />
         </div>
 
+        {/* الجامع المستهدف — في وضع «جميع الجوامع» وحده */}
+        {isAllMosques && (
+          <div>
+            <label className="text-sm font-semibold mb-1 block text-gray-700 dark:text-gray-300">
+              {t("mosqueSwitcher.targetMosque")}
+            </label>
+            <select
+              className={inputClass}
+              value={targetMosqueId}
+              onChange={(e) => {
+                setTargetMosqueId(
+                  e.target.value === "" ? "" : Number(e.target.value),
+                );
+                // حلقات الجامع السابق لا تصلح للجديد
+                setHalaqaId("");
+              }}
+            >
+              <option value="">{t("mosqueSwitcher.selectMosque")}</option>
+              {mosques
+                .filter((mosque) => mosque.isActive)
+                .map((mosque) => (
+                  <option key={mosque.id} value={mosque.id}>
+                    {mosque.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+        )}
+
         {/* الحلقة تُختار من الحلقات الموجودة فعلاً في الخادم */}
         <div>
           <label className="text-sm font-semibold mb-1 block text-gray-700 dark:text-gray-300">
@@ -127,7 +192,10 @@ export function PopupAddStudent({ onClose, defaultHalaqaId }: AddStudentPopupPro
           <select
             className={inputClass}
             value={halaqaId}
-            onChange={(e) => setHalaqaId(e.target.value === "" ? "" : Number(e.target.value))}
+            disabled={mosqueMissing}
+            onChange={(e) =>
+              setHalaqaId(e.target.value === "" ? "" : Number(e.target.value))
+            }
           >
             <option value="">{t("popupAddStudent.selectHalaqa")}</option>
             {halaqat.map((h) => (
@@ -141,7 +209,7 @@ export function PopupAddStudent({ onClose, defaultHalaqaId }: AddStudentPopupPro
             موجودة لكن بلا قسم مُسنَد (halaqat.department = NULL لكل حلقة
             سابقة للترقية 012)، فلا تدخل نطاقه. الرسالة تدلّ على الإصلاح.
           */}
-          {!isSuperAdmin && halaqat.length === 0 ? (
+          {mosqueMissing ? null : !isSuperAdmin && halaqat.length === 0 ? (
             <p className="mt-1 text-xs font-bold text-red-600 dark:text-red-400">
               {t("popupAddStudent.noHalaqatInDepartment")}
             </p>
@@ -189,12 +257,16 @@ export function PopupAddStudent({ onClose, defaultHalaqaId }: AddStudentPopupPro
         </div>
 
         {!name.trim() && (
-          <p className="text-xs text-gray-400">{t("popupAddStudent.nameRequired")}</p>
+          <p className="text-xs text-gray-400">
+            {t("popupAddStudent.nameRequired")}
+          </p>
         )}
 
         {createStudent.isError && (
           <p className="text-sm font-bold text-red-600 dark:text-red-400">
-            {createStudent.error instanceof Error ? createStudent.error.message : t("state.error")}
+            {createStudent.error instanceof Error
+              ? createStudent.error.message
+              : t("state.error")}
           </p>
         )}
 
@@ -213,7 +285,9 @@ export function PopupAddStudent({ onClose, defaultHalaqaId }: AddStudentPopupPro
             disabled={(!valid && !halaqaMissing) || createStudent.isPending}
             className="px-4 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition disabled:opacity-50"
           >
-            {createStudent.isPending ? t("popupAddStudent.saving") : t("popupAddStudent.add")}
+            {createStudent.isPending
+              ? t("popupAddStudent.saving")
+              : t("popupAddStudent.add")}
           </button>
         </div>
       </div>

@@ -97,7 +97,8 @@ export const mosquesApi = {
 /* ==================== الحلقات ==================== */
 
 export const halaqatApi = {
-  list: (params?: { mine?: boolean; active?: boolean }) =>
+  /** mosqueId: حلقات جامعٍ بعينه (للسوبر أدمن في نافذة الإضافة). */
+  list: (params?: { mine?: boolean; active?: boolean; mosqueId?: number }) =>
     api.get<{ data: Halaqa[] }>("/halaqat", params),
   get: (id: number) => api.get<{ data: Halaqa }>(`/halaqat/${id}`),
   students: (id: number) => api.get<{ data: HalaqaStudent[] }>(`/halaqat/${id}/students`),
@@ -160,7 +161,9 @@ export const studentsApi = {
     birth_date?: string | null;
     student_phone?: string | null;
     parent_phone?: string | null;
-  }) => api.post<{ data: Student }>("/students", body),
+  }, mosqueId?: number) =>
+    // mosqueId: الجامع المستهدف حين يضيف السوبر أدمن من وضع «جميع الجوامع»
+    api.post<{ data: Student }>("/students", body, mosqueId ? { mosqueId } : undefined),
 
   update: (id: number, body: Partial<{ name: string; halaqa_id: number | null; birth_date: string | null; student_phone: string | null; parent_phone: string | null; is_active: boolean }>) =>
     api.patch<{ data: Student }>(`/students/${id}`, body),

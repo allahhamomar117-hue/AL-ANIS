@@ -7,7 +7,11 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, authApi, getToken, mosquesApi, setToken } from "../lib/api";
-import { getSelectedMosqueId, setSelectedMosqueId } from "../lib/api/client";
+import {
+  getSelectedMosqueId,
+  setSelectedMosqueId,
+  type MosqueSelection,
+} from "../lib/api/client";
 import { qk } from "../lib/api/queryKeys";
 import type { PublicMosque } from "../lib/api/types";
 import { AuthContext, type AuthContextValue } from "./authContext";
@@ -36,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * إلى الجلسة الجديدة (كان يسبب ارتداداً إلى /login بعد الدخول).
    */
   const [, setTokenRevision] = useState(0);
-  const [selectedMosqueId, setSelectedMosqueState] = useState<number | null>(
+  const [selectedMosqueId, setSelectedMosqueState] = useState<MosqueSelection>(
     getSelectedMosqueId,
   );
   const [mosqueOverride, setMosqueOverride] = useState<PublicMosque | null>(
@@ -57,7 +61,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const mosqueList = useQuery({
     queryKey: ["mosques", "all"],
-    queryFn: () => mosquesApi.list(),
+    queryFn: async () => {
+      const result = await mosquesApi.list();
+      /*
+       * اختيارٌ محفوظ لجامعٍ لم يعد موجوداً (حُذف، أو قاعدة أخرى) يجعل كل
+       * طلب يُردّ بـ404 «الجامع غير موجود» فتتعطّل الواجهة كلها — فيُعاد
+       * إلى جامع الحساب. (طلب /mosques نفسه لا يحمل mosqueId، راجع client.ts)
+       */
+      const selected = getSelectedMosqueId();
+      if (
+        typeof selected === "number" &&
+        !result.data.some((mosque) => mosque.id === selected)
+      ) {
+        setSelectedMosqueId(null);
+        setSelectedMosqueState(null);
+        void queryClient.invalidateQueries({
+          predicate: (query) => query.queryKey[0] !== "mosques",
+        });
+      }
+      return result;
+    },
     enabled: session.data?.role === "SUPER_ADMIN" && !demo.isDemoMode,
     staleTime: 60_000,
   });
@@ -89,8 +112,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const sessionUser = demo.isDemoMode ? getDemoUser() : (session.data ?? null);
+  const isSuperAdminSession = sessionUser?.role === "SUPER_ADMIN";
+  const isAllMosques = isSuperAdminSession && selectedMosqueId === "all";
   const selectedMosque =
-    sessionUser?.role === "SUPER_ADMIN"
+    isSuperAdminSession && typeof selectedMosqueId === "number"
       ? (mosqueList.data?.data.find(
           (mosque) => mosque.id === selectedMosqueId,
         ) ?? null)
@@ -98,18 +123,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const activeMosque = selectedMosque ?? sessionUser?.mosque ?? null;
   const displayedMosque =
     mosqueOverride?.id === activeMosque?.id ? mosqueOverride : activeMosque;
-  const user =
-    sessionUser && displayedMosque
-      ? {
-          ...sessionUser,
-          mosqueId: displayedMosque.id,
-          mosque: displayedMosque,
-        }
-      : sessionUser;
+  // ثابت المرجع بين الرسمات ما لم يتغيّر مصدره، فلا يُعاد بناء قيمة السياق بلا داعٍ
+  const user = useMemo(
+    () =>
+      sessionUser && displayedMosque
+        ? {
+            ...sessionUser,
+            mosqueId: displayedMosque.id,
+            mosque: displayedMosque,
+          }
+        : sessionUser,
+    [sessionUser, displayedMosque],
+  );
   const { isPending, isError, error, refetch } = session;
 
   const selectMosque = useCallback(
-    (id: number | null) => {
+    (id: MosqueSelection) => {
       setSelectedMosqueId(id);
       setSelectedMosqueState(id);
       setMosqueOverride(null);
@@ -180,6 +209,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh: () => void refetch(),
       selectMosque,
       updateMosque,
+      isAllMosques,
+      mosques: isSuperAdminSession ? (mosqueList.data?.data ?? []) : [],
     }),
     [
       user,
@@ -193,6 +224,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       selectMosque,
       updateMosque,
+      isAllMosques,
+      isSuperAdminSession,
+      mosqueList.data,
     ],
   );
 

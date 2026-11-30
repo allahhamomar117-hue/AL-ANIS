@@ -122,6 +122,9 @@ export interface Student {
   status: StudentStatus;
   isActive: number;
   createdAt: string;
+  /** جامع الطالب — يُعرض اسمه في وضع «جميع الجوامع» للسوبر أدمن. */
+  mosqueId?: number;
+  mosqueName?: string;
 }
 
 export interface HalaqaStudent {
@@ -412,6 +415,8 @@ export interface AwqafRecord {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  mosqueId?: number;
+  mosqueName?: string;
 }
 
 /* ==================== لوحة الإحصاءات ==================== */

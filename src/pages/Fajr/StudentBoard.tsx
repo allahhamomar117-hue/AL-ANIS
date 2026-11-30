@@ -194,15 +194,16 @@ function PublicUnavailable({
   lang: string;
   onRetry?: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <main
       dir={lang === "ar" ? "rtl" : "ltr"}
       className="grid min-h-dvh place-items-center bg-[#07100f] px-5 text-white"
     >
       <section className="max-w-md text-center" role="alert">
-        <h1 className="text-xl font-black">الجامع غير متاح</h1>
+        <h1 className="text-xl font-black">{t("publicBoard.unavailableTitle")}</h1>
         <p className="mt-2 text-sm leading-6 text-white/65">
-          الرابط غير صحيح أو أن هذا الجامع غير مفعّل حالياً.
+          {t("publicBoard.unavailableBody")}
         </p>
         {onRetry && (
           <button
@@ -210,7 +211,7 @@ function PublicUnavailable({
             onClick={onRetry}
             className="mt-5 min-h-11 rounded-lg border border-white/15 px-4 text-sm font-bold hover:bg-white/10"
           >
-            إعادة المحاولة
+            {t("publicBoard.retry")}
           </button>
         )}
       </section>

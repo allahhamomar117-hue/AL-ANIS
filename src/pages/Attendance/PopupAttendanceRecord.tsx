@@ -42,7 +42,7 @@ export default function PopupAttendanceRecord({ session, onClose }: Props) {
         1,
         `حضور ${session.date}`,
       ).catch(() => {
-        notify("تم حفظ الحضور، لكن تعذر إضافة رايات القبيلة.", "error");
+        notify(t("tribeFlagWarning.attendance"), "error");
       });
       onClose();
     },

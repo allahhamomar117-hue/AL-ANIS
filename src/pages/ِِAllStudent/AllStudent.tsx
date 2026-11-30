@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { MdVisibility, MdEdit, MdDelete, MdSwapHoriz, MdArchive, MdUnarchive } from "react-icons/md";
+import {
+  MdVisibility,
+  MdEdit,
+  MdDelete,
+  MdSwapHoriz,
+  MdArchive,
+  MdUnarchive,
+} from "react-icons/md";
 import { IoPersonAdd } from "react-icons/io5";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -15,7 +22,12 @@ import {
   useStudents,
 } from "../../lib/api/hooks";
 import type { Student, StudentStatus } from "../../lib/api/types";
-import { EmptyState, ErrorState, LoadingState, Spinner } from "../../shared/QueryState";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Spinner,
+} from "../../shared/QueryState";
 import { useCurrentHalaqa } from "../../lib/api/useCurrentHalaqa";
 import { useToast } from "../../shared/toast/toastContext";
 import Avatar from "../../shared/Avatar";
@@ -47,7 +59,9 @@ export default function AllStudent() {
    * طور الطالب المعروض. الافتراضي «النشطون» — الدورة الجارية هي شغل
    * اليوم، والمؤرشفون أرشيفٌ يُطلب عند الحاجة.
    */
-  const [statusFilter, setStatusFilter] = useState<StudentStatus | "all">("active");
+  const [statusFilter, setStatusFilter] = useState<StudentStatus | "all">(
+    "active",
+  );
 
   const current = useCurrentHalaqa();
   /**
@@ -56,7 +70,22 @@ export default function AllStudent() {
    * إلى هذه الصفحة أصلاً (RequireStudentManager).
    * الخادم يفرض القيد نفسه، فهذا لتوضيح الواجهة لا للحماية.
    */
-  const { canManageStudents } = useAuth();
+  const {
+    canManageStudents: canAddStudents,
+    isAllMosques,
+    selectMosque,
+  } = useAuth();
+  /*
+   * وضع «جميع الجوامع» (سوبر أدمن): عرض مجمّع للقراءة. الإضافة تبقى (مع
+   * اختيار الجامع المستهدف في النافذة)، أمّا التعديل والحذف والأرشفة والنقل
+   * فتتطلّب جامع الطالب نفسه — يُختار من المبدّل أو بفتح ملف الطالب.
+   */
+  const canManageStudents = canAddStudents && !isAllMosques;
+  /** فتح ملف الطالب: في وضع «جميع الجوامع» يُنتقل أولاً إلى جامعه. */
+  const viewStudent = (student: Student) => {
+    if (isAllMosques && student.mosqueId) selectMosque(student.mosqueId);
+    navigate(`StudentProfile/${student.id}`);
+  };
   const halaqatQuery = useHalaqat();
   /*
    * المدرّس: بلا مرشّح حلقة إطلاقاً.
@@ -68,11 +97,12 @@ export default function AllStudent() {
    *
    * المدير والمشرف يختاران من الشريط.
    */
-  const effectiveHalaqaId = current.isTeacher
-    ? undefined
-    : selectedHalaqa === "all"
+  const effectiveHalaqaId =
+    current.isTeacher || isAllMosques
       ? undefined
-      : selectedHalaqa;
+      : selectedHalaqa === "all"
+        ? undefined
+        : selectedHalaqa;
 
   const studentsQuery = useStudents({
     halaqaId: effectiveHalaqaId,
@@ -92,8 +122,11 @@ export default function AllStudent() {
   const halaqat = halaqatQuery.data ?? [];
 
   /** المحدَّدون الظاهرون في القائمة الحالية وحدهم. */
-  const selectedIds = students.filter((s) => selection.has(s.id)).map((s) => s.id);
-  const allVisibleSelected = students.length > 0 && selectedIds.length === students.length;
+  const selectedIds = students
+    .filter((s) => selection.has(s.id))
+    .map((s) => s.id);
+  const allVisibleSelected =
+    students.length > 0 && selectedIds.length === students.length;
 
   const toggleStudent = (id: number) =>
     setSelection((prev) => {
@@ -120,12 +153,15 @@ export default function AllStudent() {
 
   const handleBulkTransfer = async (newHalaqaId: number) => {
     if (selectedIds.length === 0) return;
-    const res = await bulkTransfer.mutateAsync({ studentIds: selectedIds, newHalaqaId });
+    const res = await bulkTransfer.mutateAsync({
+      studentIds: selectedIds,
+      newHalaqaId,
+    });
     notify(
       t("toast.studentsTransferred", {
         count: res.meta.moved,
         halaqa: halaqat.find((h) => h.id === newHalaqaId)?.name ?? "",
-      })
+      }),
     );
     setSelection(new Set());
     handleClose();
@@ -150,16 +186,25 @@ export default function AllStudent() {
    * على ما جرى.
    */
   const toggleArchive = async (student: Student) => {
-    const next: StudentStatus = student.status === "archived" ? "active" : "archived";
+    const next: StudentStatus =
+      student.status === "archived" ? "active" : "archived";
     try {
       await setStudentStatus.mutateAsync({ id: student.id, status: next });
       notify(
-        t(next === "archived" ? "toast.studentArchived" : "toast.studentRestored", {
-          name: student.name,
-        })
+        t(
+          next === "archived"
+            ? "toast.studentArchived"
+            : "toast.studentRestored",
+          {
+            name: student.name,
+          },
+        ),
       );
     } catch (error) {
-      notify(error instanceof Error ? error.message : t("state.error"), "error");
+      notify(
+        error instanceof Error ? error.message : t("state.error"),
+        "error",
+      );
     }
   };
 
@@ -173,7 +218,12 @@ export default function AllStudent() {
   const renderBody = () => {
     if (studentsQuery.isPending) return <LoadingState />;
     if (studentsQuery.isError) {
-      return <ErrorState error={studentsQuery.error} onRetry={() => void studentsQuery.refetch()} />;
+      return (
+        <ErrorState
+          error={studentsQuery.error}
+          onRetry={() => void studentsQuery.refetch()}
+        />
+      );
     }
     if (students.length === 0) {
       return <EmptyState message={t("allStudents.noStudents")} icon="🧑‍🎓" />;
@@ -198,15 +248,24 @@ export default function AllStudent() {
                     />
                   </th>
                 )}
-                <th className="px-6 py-4 font-bold">{t("allStudents.studentName")}</th>
-                <th className="px-6 py-4 font-bold">{t("allStudents.points")}</th>
-                <th className="px-6 py-4 font-bold text-left">{t("allStudents.actions")}</th>
+                <th className="px-6 py-4 font-bold">
+                  {t("allStudents.studentName")}
+                </th>
+                <th className="px-6 py-4 font-bold">
+                  {t("allStudents.points")}
+                </th>
+                <th className="px-6 py-4 font-bold text-left">
+                  {t("allStudents.actions")}
+                </th>
               </tr>
             </thead>
 
             <tbody className="divide-y dark:divide-gray-700">
               {students.map((s) => (
-                <tr key={s.id} className="hover:bg-emerald-50/60 dark:hover:bg-dark-light">
+                <tr
+                  key={s.id}
+                  className="hover:bg-emerald-50/60 dark:hover:bg-dark-light"
+                >
                   {canManageStudents && (
                     <td className="px-4 py-4">
                       <input
@@ -220,14 +279,23 @@ export default function AllStudent() {
                   )}
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <Avatar name={s.name} url={s.avatarUrl} className="size-10" />
+                      <Avatar
+                        name={s.name}
+                        url={s.avatarUrl}
+                        className="size-10"
+                      />
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-gray-800 dark:text-white">{s.name}</span>
+                          <span className="font-bold text-gray-800 dark:text-white">
+                            {s.name}
+                          </span>
                           {s.status === "archived" && <ArchivedBadge />}
                         </div>
                         <div className="text-xs text-emerald-700/70 dark:text-gray-400">
                           #{s.code}
+                          {isAllMosques && s.mosqueName && (
+                            <MosqueTag name={s.mosqueName} />
+                          )}
                         </div>
                       </div>
                     </div>
@@ -239,7 +307,7 @@ export default function AllStudent() {
                     <ActionButtons
                       student={s}
                       canManage={canManageStudents}
-                      onView={() => navigate(`StudentProfile/${s.id}`)}
+                      onView={() => viewStudent(s)}
                       onPopup={openPopup}
                       onToggleArchive={() => void toggleArchive(s)}
                       archiving={setStudentStatus.isPending}
@@ -268,14 +336,24 @@ export default function AllStudent() {
                     className="size-5 accent-emerald-500 cursor-pointer"
                   />
                 )}
-                <Avatar name={s.name} url={s.avatarUrl} className="size-12" textClassName="text-lg" />
+                <Avatar
+                  name={s.name}
+                  url={s.avatarUrl}
+                  className="size-12"
+                  textClassName="text-lg"
+                />
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-gray-800 dark:text-white">{s.name}</span>
+                    <span className="font-bold text-gray-800 dark:text-white">
+                      {s.name}
+                    </span>
                     {s.status === "archived" && <ArchivedBadge />}
                   </div>
                   <div className="text-xs text-emerald-700/70 dark:text-gray-400">
                     {t("allStudents.studentNumber")} {s.code}
+                    {isAllMosques && s.mosqueName && (
+                      <MosqueTag name={s.mosqueName} />
+                    )}
                   </div>
                 </div>
                 <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
@@ -288,7 +366,7 @@ export default function AllStudent() {
                 <ActionButtons
                   student={s}
                   canManage={canManageStudents}
-                  onView={() => navigate(`StudentProfile/${s.id}`)}
+                  onView={() => viewStudent(s)}
                   onPopup={openPopup}
                   onToggleArchive={() => void toggleArchive(s)}
                   archiving={setStudentStatus.isPending}
@@ -315,9 +393,9 @@ export default function AllStudent() {
               {t("allStudents.title")}
             </h1>
             <p className="text-gray-600 dark:text-gray-300 text-sm md:text-base">
-              {canManageStudents
+              {canAddStudents
                 ? t("allStudents.subtitle")
-                : current.halaqaName ?? t("allStudents.readOnlySubtitle")}
+                : (current.halaqaName ?? t("allStudents.readOnlySubtitle"))}
               {!studentsQuery.isPending && (
                 <span className="ms-2 font-bold text-emerald-700 dark:text-emerald-400">
                   ({t("allStudents.total")}: {total})
@@ -326,7 +404,7 @@ export default function AllStudent() {
             </p>
           </div>
 
-          {canManageStudents && (
+          {canAddStudents && (
             <button
               onClick={() => openPopup("addStudent")}
               className="flex w-full md:w-auto min-h-[48px] items-center justify-center gap-2 bg-emerald-400
@@ -355,7 +433,7 @@ export default function AllStudent() {
         </div>
 
         {/* ===== فلتر طور الطالب — للمدير وحده (هو من يؤرشف) ===== */}
-        {canManageStudents && (
+        {canAddStudents && (
           <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
             {(["active", "archived", "all"] as const).map((option) => (
               <button
@@ -370,22 +448,25 @@ export default function AllStudent() {
         )}
 
         {/* ===== FILTER (SCROLLABLE) — للمشرف فقط ===== */}
-        {current.showHalaqaPicker && (
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
-          <button onClick={() => setSelectedHalaqa("all")} className={chipClass(selectedHalaqa === "all")}>
-            {t("allStudents.allStudents")}
-          </button>
-
-          {halaqat.map((h) => (
+        {current.showHalaqaPicker && !isAllMosques && (
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
             <button
-              key={h.id}
-              onClick={() => setSelectedHalaqa(h.id)}
-              className={chipClass(selectedHalaqa === h.id)}
+              onClick={() => setSelectedHalaqa("all")}
+              className={chipClass(selectedHalaqa === "all")}
             >
-              {h.name}
+              {t("allStudents.allStudents")}
             </button>
-          ))}
-        </div>
+
+            {halaqat.map((h) => (
+              <button
+                key={h.id}
+                onClick={() => setSelectedHalaqa(h.id)}
+                className={chipClass(selectedHalaqa === h.id)}
+              >
+                {h.name}
+              </button>
+            ))}
+          </div>
         )}
 
         {/* ===== BULK TRANSFER BAR — يظهر بمجرد تحديد طالب ===== */}
@@ -406,7 +487,9 @@ export default function AllStudent() {
                 className="flex min-h-[44px] items-center justify-center gap-2 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold shadow transition active:scale-95"
               >
                 <MdSwapHoriz className="text-xl" />
-                {t("allStudents.transferSelected", { count: selectedIds.length })}
+                {t("allStudents.transferSelected", {
+                  count: selectedIds.length,
+                })}
               </button>
             </div>
           </div>
@@ -428,7 +511,9 @@ export default function AllStudent() {
           onClose={handleClose}
         />
       )}
-      {popup === "addStudent" && canManageStudents && <PopupAddStudent onClose={handleClose} />}
+      {popup === "addStudent" && canAddStudents && (
+        <PopupAddStudent onClose={handleClose} />
+      )}
       {popup === "transfer" && canManageStudents && (
         <PopupTransferStudents
           count={selectedIds.length}
@@ -448,6 +533,15 @@ export default function AllStudent() {
  * واحدة فلا يميّزهما شيء. تُحذف الحاجة إليها في الفلترين الآخرين لأن
  * القائمة كلها من طورٍ واحد، لكن إبقاءها أبسط من إخفائها شرطياً.
  */
+/** اسم جامع الطالب — في وضع «جميع الجوامع» وحده. */
+function MosqueTag({ name }: { name: string }) {
+  return (
+    <span className="ms-2 inline-block rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
+      {name}
+    </span>
+  );
+}
+
 function ArchivedBadge() {
   const { t } = useTranslation();
   return (
@@ -489,7 +583,8 @@ function ActionButtons({
   const row = small
     ? "flex flex-row flex-nowrap items-center justify-center gap-3"
     : "flex flex-row flex-nowrap items-center gap-2";
-  const base = "rounded-xl flex items-center justify-center active:scale-95 transition";
+  const base =
+    "rounded-xl flex items-center justify-center active:scale-95 transition";
 
   return (
     <div className={row}>

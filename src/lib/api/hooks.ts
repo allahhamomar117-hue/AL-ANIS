@@ -160,7 +160,11 @@ export function useRemoveAvatar() {
 export function useCreateStudent() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Parameters<typeof studentsApi.create>[0]) => studentsApi.create(body),
+    mutationFn: ({
+      mosqueId,
+      ...body
+    }: Parameters<typeof studentsApi.create>[0] & { mosqueId?: number }) =>
+      studentsApi.create(body, mosqueId),
     onSuccess: () => invalidateStudent(qc),
   });
 }
