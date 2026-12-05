@@ -214,13 +214,6 @@ function StaffNavbar() {
       intensiveOnly: true,
     },
     {
-      key: "awqaf",
-      title: t("awqaf.navTitle"),
-      icon: FaCertificate,
-      path: "awqaf",
-      adminOnly: true,
-    },
-    {
       key: "students",
       title: t("dashboard.students.title"),
       icon: FaUsers,
@@ -246,6 +239,13 @@ function StaffNavbar() {
       path: "admin/tribes",
       tribeAwardOnly: true,
     },
+    {
+      key: "awqaf",
+      title: t("awqaf.navTitle"),
+      icon: FaCertificate,
+      path: "awqaf",
+      adminOnly: true,
+    },
   ].filter(
     (item) =>
       !(isSupervisor && SUPERVISOR_HIDDEN.has(item.key)) &&
@@ -266,22 +266,7 @@ function StaffNavbar() {
     return current === path || current.startsWith(`${path}/`);
   };
 
-  /*
-   * «شهادات الأوقاف» تُعرض قبل الخانة الأخيرة مباشرةً في كل شريط.
-   * يُحسب موضعها بعد الفلترة لا في المصفوفة الأصلية: الخانة الأخيرة تتبدّل
-   * بحسب الدور (إدارة القبائل، الإحصاءات…).
-   *
-   * «إدارة الجوامع» و«إعدادات الجامع» ليستا في الشريط: تُفتحان من صفحة
-   * الإعدادات وحدها.
-   */
-  const placeAwqafBeforeLast = <T extends { key: string }>(items: T[]): T[] => {
-    const awqaf = items.find((item) => item.key === "awqaf");
-    if (!awqaf) return items;
-    const rest = items.filter((item) => item !== awqaf);
-    if (rest.length === 0) return [awqaf];
-    return [...rest.slice(0, -1), awqaf, rest[rest.length - 1]];
-  };
-  const orderedNavItems = placeAwqafBeforeLast(navItems);
+  const orderedNavItems = navItems;
 
   return (
     <>
@@ -333,7 +318,7 @@ function StaffNavbar() {
         {/* على الجوال: مساحة مرنة تدفع الأزرار إلى الطرف */}
         <div className="flex-1 md:hidden" />
 
-        {isSuperAdmin && (
+        {(isSuperAdmin || me?.role === "ADMIN") && (
           <button
             type="button"
             onClick={() => void copyStudentPortal()}

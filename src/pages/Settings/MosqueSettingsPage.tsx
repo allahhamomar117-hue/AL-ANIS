@@ -39,6 +39,7 @@ export default function MosqueSettingsPage() {
   const { user, updateMosque, isSuperAdmin } = useAuth();
   const { notify } = useToast();
   const mosque = user?.mosque;
+  const canEditPoints = isSuperAdmin || user?.role === "ADMIN";
   const [name, setName] = useState(mosque?.name ?? "");
   const [logoUrl, setLogoUrl] = useState<string | null>(
     mosque?.logoUrl ?? null,
@@ -55,7 +56,7 @@ export default function MosqueSettingsPage() {
   }, [mosque]);
 
   useEffect(() => {
-    if (!isSuperAdmin || !mosque) {
+    if (!canEditPoints || !mosque) {
       setSettings(null);
       return;
     }
@@ -78,7 +79,7 @@ export default function MosqueSettingsPage() {
     return () => {
       active = false;
     };
-  }, [isSuperAdmin, mosque, notify, t]);
+  }, [canEditPoints, mosque, notify, t]);
 
   const savePointSettings = async () => {
     if (!mosque || !settings) return;
@@ -261,9 +262,8 @@ export default function MosqueSettingsPage() {
           </footer>
         </form>
 
-        {isSuperAdmin && (
-          <>
-            <section className="space-y-5 border-t border-gray-200 pt-7 dark:border-gray-700">
+        {canEditPoints && (
+          <section className="space-y-5 border-t border-gray-200 pt-7 dark:border-gray-700">
               <header>
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                   {t("mosqueSettings.points.title")}
@@ -320,9 +320,11 @@ export default function MosqueSettingsPage() {
                   {t("state.loading")}
                 </p>
               )}
-            </section>
+          </section>
+        )}
 
-            <section className="space-y-5 border-t border-gray-200 pt-7 dark:border-gray-700">
+        {isSuperAdmin && (
+          <section className="space-y-5 border-t border-gray-200 pt-7 dark:border-gray-700">
               <header>
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                   {t("mosqueSettings.board.title")}
@@ -396,8 +398,7 @@ export default function MosqueSettingsPage() {
                   {t("state.loading")}
                 </p>
               )}
-            </section>
-          </>
+          </section>
         )}
       </div>
     </div>

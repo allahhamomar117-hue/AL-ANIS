@@ -146,10 +146,15 @@ mosquesRouter.patch(
 mosquesRouter.get(
   "/:id/settings",
   requireAuth,
-  requireSuperAdmin,
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1) throw ApiError.badRequest("معرّف الجامع غير صالح");
+    if (
+      req.user!.role !== "SUPER_ADMIN" &&
+      (req.user!.role !== "ADMIN" || req.user!.mosqueId !== id)
+    ) {
+      throw ApiError.forbidden("لا يمكنك عرض إعدادات هذا الجامع");
+    }
     const settings = await getMosqueSettings(id);
     res.json({ data: settings });
   })
@@ -158,10 +163,13 @@ mosquesRouter.get(
 mosquesRouter.patch(
   "/:id/settings",
   requireAuth,
-  requireSuperAdmin,
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1) throw ApiError.badRequest("معرّف الجامع غير صالح");
+    const isSuperAdmin = req.user!.role === "SUPER_ADMIN";
+    if (!isSuperAdmin && (req.user!.role !== "ADMIN" || req.user!.mosqueId !== id)) {
+      throw ApiError.forbidden("لا يمكنك تعديل إعدادات هذا الجامع");
+    }
     const body = parse(
       z.object({
         attendancePresent: z.number().int().min(0).max(1_000_000).optional(),
@@ -177,6 +185,13 @@ mosquesRouter.patch(
       }).refine((value) => Object.keys(value).length > 0, "أرسل إعداداً واحداً على الأقل"),
       req.body,
     );
+    if (
+      !isSuperAdmin &&
+      (body.studentBoardEnabled !== undefined ||
+        body.studentBoardPausedMessage !== undefined)
+    ) {
+      throw ApiError.forbidden("إدارة رابط صفحة الطلاب متاحة للمدير العام فقط");
+    }
     const columns: Record<keyof typeof body, string> = {
       attendancePresent: "points_attendance",
       recitationExcellent: "points_recitation_excellent",
