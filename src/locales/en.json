@@ -101,7 +101,11 @@
     "none": "—",
     "today": "Today",
     "yesterday": "Yesterday",
+    "days_zero": "0 days",
     "days_one": "{{count}} day",
+    "days_two": "{{count}} days",
+    "days_few": "{{count}} days",
+    "days_many": "{{count}} days",
     "days_other": "{{count}} days",
     "backHome": "Back to home",
     "confirm": "Confirm"
@@ -153,7 +157,10 @@
   "publicBoard": {
     "unavailableTitle": "Mosque unavailable",
     "unavailableBody": "The link is incorrect or this mosque is currently inactive.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "pausedEyebrow": "A little update in progress",
+    "pausedTitle": "We'll be back soon",
+    "pausedFooter": "Thank you for your patience, champions"
   },
   "teacherScope": {
     "label": "View scope",
@@ -601,7 +608,38 @@
     "saving": "Saving…",
     "saved": "Mosque settings saved",
     "saveError": "Could not save mosque settings",
-    "imageError": "Could not process this image"
+    "imageError": "Could not process this image",
+    "points": {
+      "title": "Activity point settings",
+      "subtitle": "Set the automatic points students earn at this mosque.",
+      "fields": {
+        "attendancePresent": "Attendance",
+        "recitationExcellent": "Recitation: excellent per page",
+        "recitationGood": "Recitation: good per page",
+        "recitationNeeds": "Recitation: needs improvement per page",
+        "recitationMin": "Minimum recitation points",
+        "fajrPerPrayer": "Fajr prayer per day",
+        "awqafPerJuz": "Awqaf exam per juz",
+        "assignmentDone": "Assignment completion"
+      },
+      "save": "Save activity points",
+      "saving": "Saving points…",
+      "saved": "Activity point settings saved",
+      "saveError": "Could not save point settings",
+      "loadError": "Could not load point settings"
+    },
+    "board": {
+      "title": "Student page link control",
+      "subtitle": "Temporarily pause the student board and show a custom message.",
+      "status": "Student page status",
+      "enabled": "Enabled",
+      "paused": "Temporarily paused",
+      "messageLabel": "Message shown while paused",
+      "save": "Save link settings",
+      "saving": "Saving settings…",
+      "saved": "Student page settings saved",
+      "saveError": "Could not save student page settings"
+    }
   },
   "mosquesPage": {
     "navTitle": "Manage mosques",
@@ -827,20 +865,32 @@
     "collapseSection": "Done editing",
     "expandHint": "Expand {{month}}",
     "collapseHint": "Collapse {{month}}",
+    "recordsCount_zero": "No students",
     "recordsCount_one": "1 student",
+    "recordsCount_two": "{{count}} students",
+    "recordsCount_few": "{{count}} students",
+    "recordsCount_many": "{{count}} students",
     "recordsCount_other": "{{count}} students",
+    "passedBadge_zero": "None passed",
     "passedBadge_one": "1 passed",
+    "passedBadge_two": "{{count}} passed",
+    "passedBadge_few": "{{count}} passed",
+    "passedBadge_many": "{{count}} passed",
     "passedBadge_other": "{{count}} passed",
     "juzList": "Juz",
     "juzHint": "Pick one or more — the student passes or fails them all together",
     "clearJuz": "Clear selection",
     "juzNoneSelected": "No juz selected yet",
     "listSeparator": ", ",
+    "juzSummary_zero": "No juz selected yet",
     "juzSummary_one": "1 juz selected ({{list}}) — {{points}} points on passing",
+    "juzSummary_two": "{{count}} juz selected ({{list}}) — {{points}} points on passing",
+    "juzSummary_few": "{{count}} juz selected ({{list}}) — {{points}} points on passing",
+    "juzSummary_many": "{{count}} juz selected ({{list}}) — {{points}} points on passing",
     "juzSummary_other": "{{count}} juz selected ({{list}}) — {{points}} points on passing",
     "requiredHint": "Select a student and at least one juz to save",
     "pointsValue": "{{points}} pts",
-    "pointsHint": "Pass points: 100 per juz, granted when marked passed and withdrawn if the pass is reversed"
+    "pointsHint": "Pass points: {{points}} per juz, granted when marked passed and withdrawn if the pass is reversed"
   },
   "awqafStatuses": {
     "nominated": "Nominated",

@@ -16,6 +16,16 @@ CREATE TABLE IF NOT EXISTS mosques (
   slug       TEXT        NOT NULL UNIQUE,
   logo_url   TEXT,
   is_active  BOOLEAN     NOT NULL DEFAULT TRUE,
+  points_attendance INTEGER NOT NULL DEFAULT 10,
+  points_recitation_excellent INTEGER NOT NULL DEFAULT 30,
+  points_recitation_good INTEGER NOT NULL DEFAULT 25,
+  points_recitation_needs INTEGER NOT NULL DEFAULT 20,
+  points_recitation_min INTEGER NOT NULL DEFAULT 1,
+  points_fajr_prayer INTEGER NOT NULL DEFAULT 20,
+  points_awqaf_juz INTEGER NOT NULL DEFAULT 100,
+  points_assignment INTEGER NOT NULL DEFAULT 25,
+  student_board_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  student_board_paused_message TEXT DEFAULT 'جاري تحديث لوحة الأوائل وتدقيق النقاط... ترقّبوا النتائج قريباً بإذن الله ✨',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 INSERT INTO mosques (id, name, slug, is_active)

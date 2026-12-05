@@ -1,0 +1,10 @@
+ALTER TABLE mosques ADD COLUMN points_attendance INTEGER NOT NULL DEFAULT 10;
+ALTER TABLE mosques ADD COLUMN points_recitation_excellent INTEGER NOT NULL DEFAULT 30;
+ALTER TABLE mosques ADD COLUMN points_recitation_good INTEGER NOT NULL DEFAULT 25;
+ALTER TABLE mosques ADD COLUMN points_recitation_needs INTEGER NOT NULL DEFAULT 20;
+ALTER TABLE mosques ADD COLUMN points_recitation_min INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE mosques ADD COLUMN points_fajr_prayer INTEGER NOT NULL DEFAULT 20;
+ALTER TABLE mosques ADD COLUMN points_awqaf_juz INTEGER NOT NULL DEFAULT 100;
+ALTER TABLE mosques ADD COLUMN points_assignment INTEGER NOT NULL DEFAULT 25;
+ALTER TABLE mosques ADD COLUMN student_board_enabled INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE mosques ADD COLUMN student_board_paused_message TEXT DEFAULT 'جاري تحديث لوحة الأوائل وتدقيق النقاط... ترقّبوا النتائج قريباً بإذن الله ✨';

@@ -6,6 +6,7 @@ import { requireAuth, requireSuperAdmin } from "../middleware/auth.js";
 import { hashPassword } from "../lib/password.js";
 import { saveAvatar } from "../lib/avatars.js";
 import { findPublicMosque } from "../services/publicMosque.js";
+import { getMosqueSettings } from "../services/mosqueSettings.js";
 
 export const mosquesRouter = Router();
 
@@ -139,6 +140,66 @@ mosquesRouter.patch(
       [id]
     );
     res.json({ data: withBooleanActive(mosque) });
+  })
+);
+
+mosquesRouter.get(
+  "/:id/settings",
+  requireAuth,
+  requireSuperAdmin,
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) throw ApiError.badRequest("معرّف الجامع غير صالح");
+    const settings = await getMosqueSettings(id);
+    res.json({ data: settings });
+  })
+);
+
+mosquesRouter.patch(
+  "/:id/settings",
+  requireAuth,
+  requireSuperAdmin,
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) throw ApiError.badRequest("معرّف الجامع غير صالح");
+    const body = parse(
+      z.object({
+        attendancePresent: z.number().int().min(0).max(1_000_000).optional(),
+        recitationExcellent: z.number().int().min(0).max(1_000_000).optional(),
+        recitationGood: z.number().int().min(0).max(1_000_000).optional(),
+        recitationNeeds: z.number().int().min(0).max(1_000_000).optional(),
+        recitationMin: z.number().int().min(0).max(1_000_000).optional(),
+        fajrPerPrayer: z.number().int().min(0).max(1_000_000).optional(),
+        awqafPerJuz: z.number().int().min(0).max(1_000_000).optional(),
+        assignmentDone: z.number().int().min(0).max(1_000_000).optional(),
+        studentBoardEnabled: z.boolean().optional(),
+        studentBoardPausedMessage: z.string().trim().min(1).max(500).optional(),
+      }).refine((value) => Object.keys(value).length > 0, "أرسل إعداداً واحداً على الأقل"),
+      req.body,
+    );
+    const columns: Record<keyof typeof body, string> = {
+      attendancePresent: "points_attendance",
+      recitationExcellent: "points_recitation_excellent",
+      recitationGood: "points_recitation_good",
+      recitationNeeds: "points_recitation_needs",
+      recitationMin: "points_recitation_min",
+      fajrPerPrayer: "points_fajr_prayer",
+      awqafPerJuz: "points_awqaf_juz",
+      assignmentDone: "points_assignment",
+      studentBoardEnabled: "student_board_enabled",
+      studentBoardPausedMessage: "student_board_paused_message",
+    };
+    const fields: string[] = [];
+    const values: (string | number | boolean)[] = [];
+    for (const [key, value] of Object.entries(body)) {
+      if (value === undefined) continue;
+      fields.push(`${columns[key as keyof typeof body]} = ?`);
+      values.push(value);
+    }
+    values.push(id);
+    const result = await db().run(`UPDATE mosques SET ${fields.join(", ")} WHERE id = ?`, values);
+    if (!result.changes) throw ApiError.notFound("الجامع غير موجود");
+    res.json({ data: await getMosqueSettings(id) });
   })
 );
 

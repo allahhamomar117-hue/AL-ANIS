@@ -102,8 +102,8 @@
     "today": "اليوم",
     "yesterday": "أمس",
     "days_zero": "0 أيام",
-    "days_one": "يوم واحد",
-    "days_two": "يومان",
+    "days_one": "{{count}} يوم",
+    "days_two": "{{count}} يوم",
     "days_few": "{{count}} أيام",
     "days_many": "{{count}} يوماً",
     "days_other": "{{count}} يوم",
@@ -157,7 +157,10 @@
   "publicBoard": {
     "unavailableTitle": "الجامع غير متاح",
     "unavailableBody": "الرابط غير صحيح أو أن هذا الجامع غير مفعّل حالياً.",
-    "retry": "إعادة المحاولة"
+    "retry": "إعادة المحاولة",
+    "pausedEyebrow": "تحديثات تجرى الآن",
+    "pausedTitle": "نعود إليكم قريباً",
+    "pausedFooter": "شكراً لصبركم، وبالتوفيق لأبطالنا"
   },
   "teacherScope": {
     "label": "نطاق العرض",
@@ -605,7 +608,38 @@
     "saving": "جارٍ الحفظ…",
     "saved": "تم حفظ إعدادات الجامع",
     "saveError": "تعذّر حفظ إعدادات الجامع",
-    "imageError": "تعذّرت معالجة هذه الصورة"
+    "imageError": "تعذّرت معالجة هذه الصورة",
+    "points": {
+      "title": "تخصيص نقاط الأنشطة",
+      "subtitle": "حدد النقاط التي يحصل عليها الطلاب تلقائياً في هذا الجامع.",
+      "fields": {
+        "attendancePresent": "الحضور",
+        "recitationExcellent": "التسميع: ممتاز لكل صفحة",
+        "recitationGood": "التسميع: جيد لكل صفحة",
+        "recitationNeeds": "التسميع: يحتاج تحسين لكل صفحة",
+        "recitationMin": "الحد الأدنى لنقاط التسميع",
+        "fajrPerPrayer": "صلاة الفجر لكل يوم",
+        "awqafPerJuz": "سبر الأوقاف لكل جزء",
+        "assignmentDone": "إنجاز المقرّر"
+      },
+      "save": "حفظ نقاط الأنشطة",
+      "saving": "جارٍ حفظ النقاط…",
+      "saved": "تم حفظ تخصيص نقاط الأنشطة",
+      "saveError": "تعذّر حفظ تخصيص النقاط",
+      "loadError": "تعذّر تحميل تخصيص النقاط"
+    },
+    "board": {
+      "title": "التحكم برابط صفحة الطلاب",
+      "subtitle": "يمكنك إيقاف لوحة الطلاب مؤقتاً وإظهار رسالة مخصصة.",
+      "status": "حالة رابط الطلاب",
+      "enabled": "مفعّل",
+      "paused": "متوقف مؤقتاً",
+      "messageLabel": "رسالة الطلاب عند الإيقاف",
+      "save": "حفظ إعدادات الرابط",
+      "saving": "جارٍ حفظ الإعداد…",
+      "saved": "تم حفظ إعدادات رابط الطلاب",
+      "saveError": "تعذّر حفظ إعدادات رابط الطلاب"
+    }
   },
   "mosquesPage": {
     "navTitle": "إدارة الجوامع",
@@ -833,13 +867,13 @@
     "collapseHint": "طيّ قسم {{month}}",
     "recordsCount_zero": "لا طلاب",
     "recordsCount_one": "طالب واحد",
-    "recordsCount_two": "طالبان",
+    "recordsCount_two": "{{count}} من الطلاب",
     "recordsCount_few": "{{count}} طلاب",
     "recordsCount_many": "{{count}} طالباً",
     "recordsCount_other": "{{count}} طالب",
     "passedBadge_zero": "لا ناجحين",
     "passedBadge_one": "ناجح واحد",
-    "passedBadge_two": "ناجحان",
+    "passedBadge_two": "عدد الناجحين: {{count}}",
     "passedBadge_few": "{{count}} ناجحين",
     "passedBadge_many": "{{count}} ناجحاً",
     "passedBadge_other": "{{count}} ناجح",
@@ -850,13 +884,13 @@
     "listSeparator": "، ",
     "juzSummary_zero": "لم يُختر أي جزء بعد",
     "juzSummary_one": "تم اختيار جزء واحد ({{list}}) — {{points}} نقطة عند النجاح",
-    "juzSummary_two": "تم اختيار جزأين ({{list}}) — {{points}} نقطة عند النجاح",
+    "juzSummary_two": "{{count}} من الأجزاء المحددة ({{list}}) — {{points}} نقطة عند النجاح",
     "juzSummary_few": "تم اختيار {{count}} أجزاء ({{list}}) — {{points}} نقطة عند النجاح",
     "juzSummary_many": "تم اختيار {{count}} جزءاً ({{list}}) — {{points}} نقطة عند النجاح",
     "juzSummary_other": "تم اختيار {{count}} جزء ({{list}}) — {{points}} نقطة عند النجاح",
     "requiredHint": "اختر طالباً وجزءاً واحداً على الأقل لحفظ الترشيح",
     "pointsValue": "{{points}} نقطة",
-    "pointsHint": "نقاط النجاح: 100 لكل جزء، تُمنح عند تعليمه ناجحاً وتُسحب عند الرجوع عن النجاح"
+    "pointsHint": "نقاط النجاح: {{points}} لكل جزء، تُمنح عند تعليمه ناجحاً وتُسحب عند الرجوع عن النجاح"
   },
   "awqafStatuses": {
     "nominated": "مرشّح",

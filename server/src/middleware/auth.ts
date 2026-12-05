@@ -54,7 +54,7 @@ export interface AuthUser {
   scopeMosqueId?: number;
   /**
    * نطاق المدرّس: حلقاته المسندة وحدها افتراضياً. "mosque" لا يُضبط إلا
-   * عبر withTeacherMosqueScope في مسارات رجال الفجر والإحصاءات.
+  * عبر withTeacherMosqueScope في مسار رجال الفجر وحده.
    */
   teacherScope?: "own" | "mosque";
   /**

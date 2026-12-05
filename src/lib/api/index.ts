@@ -19,12 +19,14 @@ import type {
   HalaqaStage,
   HalaqaStudent,
   FajrAttendanceStudent,
-  FajrLeaderboardRow,
+  FajrLeaderboardData,
+  FajrLeaderboardPaused,
   LeaderboardRow,
   Paged,
   PointTransaction,
   PublicMosque,
   MosqueSummary,
+  MosqueSettings,
   Rating,
   Recitation,
   RecitationType,
@@ -92,6 +94,9 @@ export const mosquesApi = {
   }) => api.post<{ data: PublicMosque }>("/mosques", body),
   update: (id: number, body: Partial<Pick<PublicMosque, "name" | "slug" | "logoUrl" | "isActive">>) =>
     api.patch<{ data: PublicMosque }>(`/mosques/${id}`, body),
+  settings: (id: number) => api.get<{ data: MosqueSettings }>(`/mosques/${id}/settings`),
+  updateSettings: (id: number, body: Partial<MosqueSettings>) =>
+    api.patch<{ data: MosqueSettings }>(`/mosques/${id}/settings`, body),
 };
 
 /* ==================== الحلقات ==================== */
@@ -274,18 +279,7 @@ export const fajrApi = {
     ),
 
   leaderboard: (date?: string, tenant?: { slug?: string; mosqueId?: number }) =>
-    api.get<{
-      mosque: PublicMosque;
-      data: FajrLeaderboardRow[];
-      meta: {
-        date: string;
-        totalFajr: number;
-        /** طلاب الجامع الفعّالون الذين صلّوا الفجر في `date`. */
-        fajrTodayCount: number;
-        /** كل طلاب الجامع الفعّالين — مقام شريط التقدّم. */
-        totalStudentsCount: number;
-      };
-    }>("/fajr/leaderboard", { date, ...tenant }),
+    api.get<FajrLeaderboardData | FajrLeaderboardPaused>("/fajr/leaderboard", { date, ...tenant }),
 };
 
 /* ==================== المقرَّرات (الواجبات) ==================== */
@@ -452,7 +446,7 @@ export const usersApi = {
 export const awqafApi = {
   /** meta.months يحمل كل الأشهر المسجَّلة، لا أشهر النتيجة المفلترة. */
   list: (params?: { month?: string; status?: AwqafStatus; halaqaId?: number }) =>
-    api.get<{ data: AwqafRecord[]; meta: { months: string[] } }>("/awqaf", params),
+    api.get<{ data: AwqafRecord[]; meta: { months: string[]; pointsPerJuz: number } }>("/awqaf", params),
 
   get: (id: number) => api.get<{ data: AwqafRecord }>(`/awqaf/${id}`),
 
@@ -481,14 +475,9 @@ export const statisticsApi = {
    * `department` فلتر عرضٍ للمدير العام وحده؛ الخادم يتجاهله لمدير القسم
    * فيبقى مقيَّداً بقسمه. `undefined` = كل الأقسام.
    */
-  dashboard: (
-    department?: Department | null,
-    period?: RecitationPeriod,
-    scope?: TeacherScope,
-  ) =>
+  dashboard: (department?: Department | null, period?: RecitationPeriod) =>
     api.get<{ data: StatisticsDashboard }>("/statistics/dashboard", {
       department: department ?? undefined,
       period,
-      scope,
     }),
 };

@@ -333,15 +333,17 @@ function StaffNavbar() {
         {/* على الجوال: مساحة مرنة تدفع الأزرار إلى الطرف */}
         <div className="flex-1 md:hidden" />
 
-        <button
-          type="button"
-          onClick={() => void copyStudentPortal()}
-          title={t("navbar.copyPortal")}
-          aria-label={t("navbar.copyPortal")}
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
-        >
-          <FaLink className="text-lg" />
-        </button>
+        {isSuperAdmin && (
+          <button
+            type="button"
+            onClick={() => void copyStudentPortal()}
+            title={t("navbar.copyPortal")}
+            aria-label={t("navbar.copyPortal")}
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
+          >
+            <FaLink className="text-lg" />
+          </button>
+        )}
 
         {/* ===== نقاط سريعة وتقرير اليوم: لجامع واحد، فيختفيان في وضع «جميع الجوامع» ===== */}
         {!isAllMosques && (

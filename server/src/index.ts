@@ -51,6 +51,7 @@ async function verifySchema(): Promise<void> {
     users: ["username", "password_hash", "role"],
     halaqat: ["department", "sort_order"],
     teacher_halaqat: ["user_id", "halaqa_id"],
+    awqaf_records: ["juz_list"],
     /*
      * نطاق الإداري كلّه هنا منذ الترقية 017 (لا عمود users.department).
      * غيابُه لا يعني نقصَ حقلٍ بل انهيارَ طبقة الصلاحيات: loadDepartments

@@ -22,8 +22,6 @@ import {
 } from "react-icons/fa";
 import { Area, AreaChart } from "recharts";
 import { useAuth } from "../../context/authContext";
-import TeacherScopeToggle from "../../shared/TeacherScopeToggle";
-import type { TeacherScope } from "../../lib/api";
 import { useStatistics } from "../../lib/api/hooks";
 import { DEPARTMENTS } from "../../lib/api/types";
 import type {
@@ -35,8 +33,8 @@ import { formatMonth, formatShortDate } from "../../lib/format/date";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/QueryState";
 
 /**
- * لوحة الإحصاءات الشاملة — للمدير وحده (المسار محميّ بـ RequireManager،
- * و/api/statistics محصور بدور ADMIN على الخادم).
+ * لوحة الإحصاءات الشاملة — للأستاذ ضمن حلقاته المسندة إليه، وللمدير ضمن
+ * نطاقه الإداري.
  *
  * الأرقام الكلّية بطاقاتٌ لا مخطّطات: رقم واحد لا يحتاج محورين ليُقرأ،
  * ومخطّطٌ بعمود واحد يخفي الرقم بدل أن يُظهره.
@@ -50,12 +48,9 @@ export default function StatisticsDashboard() {
    * فتبويبٌ يعرض عليه أقساماً لا يراها وعدٌ كاذب — والخادم يردّ بأرقام قسمه
    * مهما اختار. `null` = كل الأقسام.
    */
-  const { isSuperAdmin, isTeacher, halaqaName, halaqat } = useAuth();
+  const { isSuperAdmin } = useAuth();
   const [department, setDepartment] = useState<Department | null>(null);
   const active = isSuperAdmin ? department : null;
-
-  /* الأستاذ: أرقام حلقته افتراضياً، أو جامعه كله باختياره */
-  const [teacherScope, setTeacherScope] = useState<TeacherScope>("own");
 
   /*
    * حبيبة مخطّط التسميع حالةُ الصفحة لا حالةُ المخطّط، خلافاً لحبيبة
@@ -64,12 +59,7 @@ export default function StatisticsDashboard() {
    */
   const [period, setPeriod] = useState<RecitationPeriod>("monthly");
 
-  const stats = useStatistics(
-    active,
-    period,
-    true,
-    isTeacher ? teacherScope : undefined,
-  );
+  const stats = useStatistics(active, period);
 
   return (
     <div
@@ -91,20 +81,19 @@ export default function StatisticsDashboard() {
           <DepartmentTabs value={department} onChange={setDepartment} />
         )}
 
-        {isTeacher && (
-          <TeacherScopeToggle
-            value={teacherScope}
-            onChange={setTeacherScope}
-            halaqaName={halaqat.length <= 1 ? halaqaName : null}
-          />
-        )}
-
         {stats.isPending ? (
           <LoadingState />
         ) : stats.isError ? (
-          <ErrorState error={stats.error} onRetry={() => void stats.refetch()} />
+          <ErrorState
+            error={stats.error}
+            onRetry={() => void stats.refetch()}
+          />
         ) : (
-          <StatisticsContent data={stats.data!} period={period} onPeriodChange={setPeriod} />
+          <StatisticsContent
+            data={stats.data!}
+            period={period}
+            onPeriodChange={setPeriod}
+          />
         )}
       </div>
     </div>
@@ -180,13 +169,17 @@ function StatisticsContent({
           icon={FaBookOpen}
           label={t("statistics.cards.pages")}
           value={formatNumber(totals.recitationPages)}
-          hint={t("statistics.cards.pagesHint", { count: totals.recitationCount })}
+          hint={t("statistics.cards.pagesHint", {
+            count: totals.recitationCount,
+          })}
         />
         <StatCard
           icon={FaCalendarCheck}
           label={t("statistics.cards.days")}
           value={formatNumber(totals.attendanceDays)}
-          hint={t("statistics.cards.daysHint", { count: totals.attendanceSessions })}
+          hint={t("statistics.cards.daysHint", {
+            count: totals.attendanceSessions,
+          })}
         />
         <StatCard
           icon={FaCertificate}
@@ -243,7 +236,9 @@ function StatCard({
           {label}
         </span>
       </div>
-      <p className="text-3xl font-bold text-gray-800 dark:text-white">{value}</p>
+      <p className="text-3xl font-bold text-gray-800 dark:text-white">
+        {value}
+      </p>
       <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</p>
     </div>
   );
@@ -274,7 +269,9 @@ function ChartPanel({
     <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-dark">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-gray-800 dark:text-white">{title}</h2>
+          <h2 className="text-lg font-bold text-gray-800 dark:text-white">
+            {title}
+          </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">{subtitle}</p>
         </div>
         {action}
@@ -367,7 +364,11 @@ function RecitationChart({
           margin={{ top: 8, right: 16, bottom: 4, left: 0 }}
         >
           {/* شبكة أفقية فقط وبخطّ شعري متّصل: مرجعٌ للقيم لا زخرفة */}
-          <CartesianGrid stroke="var(--chart-grid)" strokeWidth={1} vertical={false} />
+          <CartesianGrid
+            stroke="var(--chart-grid)"
+            strokeWidth={1}
+            vertical={false}
+          />
           <XAxis
             dataKey="bucket"
             tickFormatter={(bucket: string) => formatBucket(bucket, shown)}
@@ -407,11 +408,11 @@ function RecitationChart({
               shown === "daily"
                 ? false
                 : {
-                  r: 4,
-                  fill: "var(--chart-recitation)",
-                  stroke: "var(--chart-surface)",
-                  strokeWidth: 2,
-                }
+                    r: 4,
+                    fill: "var(--chart-recitation)",
+                    stroke: "var(--chart-surface)",
+                    strokeWidth: 2,
+                  }
             }
             activeDot={{
               r: 6,
@@ -486,19 +487,34 @@ function AttendanceChart({
   return (
     <ChartPanel title={title} subtitle={subtitle} action={toggle}>
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={series.points} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
+        <AreaChart
+          data={series.points}
+          margin={{ top: 8, right: 16, bottom: 4, left: 0 }}
+        >
           {/*
             تدرّج رأسي من لون المخطّط إلى الشفافية: يُثقل قاعدة المساحة
             ويُخفّ عند الخطّ، فلا تنافس التعبئةُ الخطَّ الذي يحمل القيمة.
           */}
           <defs>
             <linearGradient id="attendanceFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--chart-attendance)" stopOpacity={0.35} />
-              <stop offset="100%" stopColor="var(--chart-attendance)" stopOpacity={0.02} />
+              <stop
+                offset="0%"
+                stopColor="var(--chart-attendance)"
+                stopOpacity={0.35}
+              />
+              <stop
+                offset="100%"
+                stopColor="var(--chart-attendance)"
+                stopOpacity={0.02}
+              />
             </linearGradient>
           </defs>
 
-          <CartesianGrid stroke="var(--chart-grid)" strokeWidth={1} vertical={false} />
+          <CartesianGrid
+            stroke="var(--chart-grid)"
+            strokeWidth={1}
+            vertical={false}
+          />
           <XAxis
             dataKey="bucket"
             tickFormatter={(bucket: string) => formatBucket(bucket, shown)}
@@ -538,11 +554,11 @@ function AttendanceChart({
               shown === "daily"
                 ? false
                 : {
-                  r: 4,
-                  fill: "var(--chart-attendance)",
-                  stroke: "var(--chart-surface)",
-                  strokeWidth: 2,
-                }
+                    r: 4,
+                    fill: "var(--chart-attendance)",
+                    stroke: "var(--chart-surface)",
+                    strokeWidth: 2,
+                  }
             }
             activeDot={{
               r: 6,
@@ -621,8 +637,15 @@ function AwqafChart({ stats }: { stats: Stats["awqafStats"] }) {
       action={toggle}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={rows} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
-          <CartesianGrid stroke="var(--chart-grid)" strokeWidth={1} vertical={false} />
+        <BarChart
+          data={rows}
+          margin={{ top: 8, right: 16, bottom: 4, left: 0 }}
+        >
+          <CartesianGrid
+            stroke="var(--chart-grid)"
+            strokeWidth={1}
+            vertical={false}
+          />
           <XAxis
             dataKey="label"
             tick={AXIS_TICK}
@@ -641,7 +664,10 @@ function AwqafChart({ stats }: { stats: Stats["awqafStats"] }) {
             width={40}
             allowDecimals={false}
           />
-          <Tooltip content={<AwqafTooltip />} cursor={{ fill: "var(--chart-grid)", opacity: 0.4 }} />
+          <Tooltip
+            content={<AwqafTooltip />}
+            cursor={{ fill: "var(--chart-grid)", opacity: 0.4 }}
+          />
           {/*
            * عمود ‎≤24px برأس مستدير 4px وقاعدة قائمة على خطّ الأساس،
            * والفراغ المتبقي من الشريحة يبقى هواءً لا يملؤه العمود.
@@ -667,7 +693,13 @@ interface TooltipProps {
 }
 
 /** صندوق التلميح — شكل واحد للمخطّطين. */
-function TooltipBox({ title, rows }: { title: string; rows: [string, string][] }) {
+function TooltipBox({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: [string, string][];
+}) {
   return (
     <div
       dir="auto"
@@ -675,9 +707,14 @@ function TooltipBox({ title, rows }: { title: string; rows: [string, string][] }
     >
       <p className="mb-1 font-bold text-gray-800 dark:text-white">{title}</p>
       {rows.map(([key, value]) => (
-        <p key={key} className="flex justify-between gap-4 text-gray-600 dark:text-gray-300">
+        <p
+          key={key}
+          className="flex justify-between gap-4 text-gray-600 dark:text-gray-300"
+        >
           <span>{key}</span>
-          <span className="font-bold text-gray-800 dark:text-white">{value}</span>
+          <span className="font-bold text-gray-800 dark:text-white">
+            {value}
+          </span>
         </p>
       ))}
     </div>
@@ -692,12 +729,18 @@ function RecitationTooltip({
   const { t } = useTranslation();
   if (!active || !payload?.length) return null;
 
-  const row = payload[0].payload as { bucket: string; pages: number; count: number };
+  const row = payload[0].payload as {
+    bucket: string;
+    pages: number;
+    count: number;
+  };
   // التلميح يحمل التاريخ كاملاً وإن اختُصر على المحور: هنا متّسع لسطر
   return (
     <TooltipBox
       title={
-        period === "daily" ? formatShortDate(row.bucket) : formatMonth(row.bucket)
+        period === "daily"
+          ? formatShortDate(row.bucket)
+          : formatMonth(row.bucket)
       }
       rows={[
         [t("statistics.recitationChart.pages"), formatNumber(row.pages)],
@@ -730,7 +773,11 @@ function AttendanceTooltip({
 
   return (
     <TooltipBox
-      title={period === "daily" ? formatShortDate(row.bucket) : formatMonth(row.bucket)}
+      title={
+        period === "daily"
+          ? formatShortDate(row.bucket)
+          : formatMonth(row.bucket)
+      }
       rows={[
         [t("statistics.attendanceChart.rate"), `${formatNumber(row.rate)}%`],
         [

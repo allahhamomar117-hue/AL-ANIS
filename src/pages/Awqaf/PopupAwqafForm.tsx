@@ -5,7 +5,6 @@ import { FaCertificate, FaSearch, FaTimes } from "react-icons/fa";
 import { useCreateAwqafRecord, useStudents } from "../../lib/api/hooks";
 import { awardTribeFlagsForEvent } from "@/services/tribesService";
 import {
-  AWQAF_POINTS_PER_JUZ,
   AWQAF_STATUSES,
   type AwqafRecord,
   type AwqafStatus,
@@ -31,8 +30,10 @@ function currentMonth(): string {
 export default function PopupAwqafForm({
   onClose,
   onCreated,
+  pointsPerJuz,
 }: {
   onClose: () => void;
+  pointsPerJuz: number;
   /** بعد الحفظ الناجح — الصفحة تفتح به شهر المرشّح الجديد. */
   onCreated?: (record: AwqafRecord) => void;
 }) {
@@ -65,9 +66,7 @@ export default function PopupAwqafForm({
   const selected = list.find((s) => s.id === studentId) ?? null;
 
   const valid =
-    studentId !== null &&
-    juzList.length > 0 &&
-    /^\d{4}-\d{2}$/.test(examMonth);
+    studentId !== null && juzList.length > 0 && /^\d{4}-\d{2}$/.test(examMonth);
 
   const submit = async () => {
     if (!valid || create.isPending) return;
@@ -103,7 +102,7 @@ export default function PopupAwqafForm({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4"
       onClick={onClose}
     >
       <div
@@ -267,7 +266,7 @@ export default function PopupAwqafForm({
               ? t("awqaf.juzSummary", {
                   count: juzList.length,
                   list: juzList.join(t("awqaf.listSeparator")),
-                  points: juzList.length * AWQAF_POINTS_PER_JUZ,
+                  points: juzList.length * pointsPerJuz,
                 })
               : t("awqaf.juzNoneSelected")}
           </p>

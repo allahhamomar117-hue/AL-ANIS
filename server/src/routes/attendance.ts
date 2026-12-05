@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
-import { config } from "../config.js";
 import { db, tx, type SqlParam } from "../db/index.js";
 import { nowExpr } from "../db/sqlfn.js";
 import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { attendanceStatus, idParam, isoDate, pagination, today } from "../lib/schemas.js";
 import { addPoints, revertPointsFor } from "../services/points.js";
+import { getMosqueSettings } from "../services/mosqueSettings.js";
 import { countedSession } from "../services/attendanceSql.js";
 import { applyScope, assertHalaqaAccess, mosqueIdFor } from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
@@ -228,6 +228,7 @@ attendanceRouter.post(
       throw ApiError.badRequest(`الطالب ${stranger.id} لا ينتمي إلى هذه الحلقة`);
     }
 
+    const pointSettings = await getMosqueSettings(mosqueIdFor(req.user!));
     const sessionId = await tx(async () => {
       await db().run(
         `INSERT INTO attendance_sessions (mosque_id, halaqa_id, date, teacher_status, notes, recorded_by)
@@ -261,7 +262,7 @@ attendanceRouter.post(
         if (student.status === "present" || student.status === "late") {
           await addPoints({
             studentId: student.id,
-            delta: config.pointRules.attendancePresent,
+            delta: pointSettings.attendancePresent,
             reason: `حضور ${body.date}`,
             kind: "attendance",
             referenceId: id,
@@ -317,6 +318,7 @@ attendanceRouter.patch(
     );
     if (!student) throw ApiError.notFound("الطالب غير موجود في هذه الحلقة");
 
+    const pointSettings = await getMosqueSettings(mosqueIdFor(req.user!));
     await tx(async () => {
       const previous = await db().get<{ status: string }>(
         "SELECT status FROM attendance_entries WHERE session_id = ? AND student_id = ? AND mosque_id = ?",
@@ -333,16 +335,35 @@ attendanceRouter.patch(
       const isPresent = ["present", "late"].includes(status);
 
       if (wasPresent !== isPresent) {
-        await addPoints({
-          studentId,
-          delta: isPresent
-            ? config.pointRules.attendancePresent
-            : -config.pointRules.attendancePresent,
-          reason: `تعديل حضور ${session.date}`,
-          kind: "attendance",
-          referenceId: sessionId,
-          createdBy: req.user!.id,
-        });
+        const previousTransactions = await db().all<{ id: number; delta: number }>(
+          `SELECT id, delta FROM point_transactions
+           WHERE kind = 'attendance' AND reference_id = ? AND student_id = ? AND mosque_id = ?`,
+          [sessionId, studentId, mosqueIdFor(req.user!)],
+        );
+        const previousDelta = previousTransactions.reduce((total, row) => total + Number(row.delta), 0);
+        if (previousDelta !== 0) {
+          await db().run("UPDATE students SET points = points - ? WHERE id = ? AND mosque_id = ?", [
+            previousDelta,
+            studentId,
+            mosqueIdFor(req.user!),
+          ]);
+        }
+        for (const transaction of previousTransactions) {
+          await db().run("DELETE FROM point_transactions WHERE id = ? AND mosque_id = ?", [
+            transaction.id,
+            mosqueIdFor(req.user!),
+          ]);
+        }
+        if (isPresent) {
+          await addPoints({
+            studentId,
+            delta: pointSettings.attendancePresent,
+            reason: `تعديل حضور ${session.date}`,
+            kind: "attendance",
+            referenceId: sessionId,
+            createdBy: req.user!.id,
+          });
+        }
       }
     });
 

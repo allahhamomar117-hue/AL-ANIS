@@ -16,6 +16,19 @@ export interface MosqueSummary extends PublicMosque {
   userCount: number;
 }
 
+export interface MosqueSettings {
+  attendancePresent: number;
+  recitationExcellent: number;
+  recitationGood: number;
+  recitationNeeds: number;
+  recitationMin: number;
+  fajrPerPrayer: number;
+  awqafPerJuz: number;
+  assignmentDone: number;
+  studentBoardEnabled: boolean;
+  studentBoardPausedMessage: string;
+}
+
 /**
  * أقسام المعهد — مفاتيح ثابتة، الترجمة في locales تحت departments.
  *
@@ -314,6 +327,23 @@ export interface FajrLeaderboardRow {
   rank: number;
 }
 
+export interface FajrLeaderboardData {
+  paused: false;
+  mosque: PublicMosque;
+  data: FajrLeaderboardRow[];
+  meta: {
+    date: string;
+    totalFajr: number;
+    fajrTodayCount: number;
+    totalStudentsCount: number;
+  };
+}
+
+export interface FajrLeaderboardPaused {
+  paused: true;
+  message: string;
+}
+
 export interface DashboardStats {
   date: string;
   /*
@@ -399,12 +429,6 @@ export interface StaffUser {
 export const AWQAF_STATUSES = ["nominated", "passed", "failed"] as const;
 export type AwqafStatus = (typeof AWQAF_STATUSES)[number];
 
-/**
- * نقاط نجاح الجزء الواحد — للمعاينة في نافذة الترشيح فقط. القيمة الفعلية
- * يحسبها الخادم (POINTS_AWQAF_PASSED) ويعيدها في AwqafRecord.points.
- */
-export const AWQAF_POINTS_PER_JUZ = 100;
-
 export interface AwqafRecord {
   id: number;
   studentId: number;
@@ -422,7 +446,9 @@ export interface AwqafRecord {
   juzList: number[];
   /** عدد الأجزاء (0 في السجلّات القديمة جداً بلا جزء). */
   juzCount: number;
-  /** نقاط النجاح لهذا السجلّ: 100 × عدد الأجزاء. */
+  /** النقاط الممنوحة لكل جزء في الجامع وقت عرض السجل. */
+  pointsPerJuz: number;
+  /** نقاط النجاح لهذا السجلّ. */
   points: number;
   createdBy: string;
   createdAt: string;

@@ -4,7 +4,6 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { awqafApi, halaqatApi, statisticsApi, studentsApi, usersApi } from "./index";
-import type { TeacherScope } from "./index";
 import { qk } from "./queryKeys";
 import type {
   AwqafStatus,
@@ -415,12 +414,11 @@ export function useDeleteAwqafRecord() {
 export function useStatistics(
   department?: Department | null,
   period: RecitationPeriod = "monthly",
-  enabled = true,
-  scope?: TeacherScope
+  enabled = true
 ) {
   return useQuery({
-    queryKey: qk.statistics.dashboard(department, period, scope),
-    queryFn: () => statisticsApi.dashboard(department, period, scope),
+    queryKey: qk.statistics.dashboard(department, period),
+    queryFn: () => statisticsApi.dashboard(department, period),
     select: (res) => res.data,
     enabled,
   });

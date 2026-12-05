@@ -3,7 +3,7 @@
  *
  * الأستاذ يكتب عنوان مقرَّر اليوم لحلقته ("حفظ صفحة 12"، "مراجعة جزء
  * عمّ")، ويؤشّر بجانب كل طالب أنجزه، ثم يحفظ الورقة دفعةً واحدة. كل
- * إنجاز يمنح نقاطاً ثابتة (config.pointRules.assignmentDone)، وسحبُه في
+ * إنجاز يمنح نقاطاً محددة في إعداد الجامع، وسحبُه في
  * تعديل لاحق يستردّها.
  *
  * ── بنيته من الحضور ─────────────────────────────────────────────────
@@ -33,7 +33,6 @@
  */
 import { Router } from "express";
 import { z } from "zod";
-import { config } from "../config.js";
 import { db, tx, type SqlParam } from "../db/index.js";
 import { nowExpr } from "../db/sqlfn.js";
 import { ApiError, asyncHandler, parse } from "../lib/http.js";
@@ -41,6 +40,7 @@ import { idParam, isoDate, pagination, today } from "../lib/schemas.js";
 import { addPoints, revertPointsFor } from "../services/points.js";
 import { applyScope, assertHalaqaAccess, assertIntensiveHalaqa, mosqueIdFor } from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
+import { getMosqueSettings } from "../services/mosqueSettings.js";
 import type { AuthUser } from "../middleware/auth.js";
 
 export const assignmentsRouter = Router();
@@ -201,6 +201,7 @@ assignmentsRouter.get(
       `${SELECT_ASSIGNMENT} WHERE a.halaqa_id = ? AND a.date = ? AND a.mosque_id = ?`,
       [halaqaId, date, mosqueIdFor(req.user!)]
     );
+    const pointSettings = await getMosqueSettings(mosqueIdFor(req.user!));
 
     res.json({
       data: {
@@ -210,7 +211,7 @@ assignmentsRouter.get(
         title: assignment?.title ?? "",
         recorded: Boolean(assignment),
         /** نقاط الإنجاز الواحد — تعرضها الواجهة بدل أن تُثبّت 25 في نصّها. */
-        pointsPerCompletion: config.pointRules.assignmentDone,
+        pointsPerCompletion: pointSettings.assignmentDone,
         students: await studentsOf(halaqaId, assignment?.id ?? null, mosqueIdFor(req.user!)),
       },
     });
@@ -257,6 +258,7 @@ assignmentsRouter.post(
     if (stranger) {
       throw ApiError.badRequest(`الطالب ${stranger} لا ينتمي إلى هذه الحلقة`);
     }
+    const pointSettings = await getMosqueSettings(mosqueIdFor(req.user!));
 
     // التكرار في الحِمل لا يعني إنجازين: القائمة مجموعةٌ لا سلسلة
     const wanted = new Set(body.students);
@@ -305,7 +307,7 @@ assignmentsRouter.post(
 
         await addPoints({
           studentId,
-          delta: config.pointRules.assignmentDone,
+          delta: pointSettings.assignmentDone,
           reason: `إنجاز مقرَّر «${body.title}» - ${body.date}`,
           kind: "assignment",
           // مرجع الحركة صفّ الإنجاز لا المقرَّر — راجع رأس الملف

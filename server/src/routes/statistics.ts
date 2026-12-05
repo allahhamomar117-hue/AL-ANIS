@@ -35,15 +35,13 @@ import {
   applyScope,
   applyStudentScope,
   viewAsDepartment,
-  withTeacherMosqueScope,
 } from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
 
 export const statisticsRouter = Router();
 
 /*
- * المدير (ومدير النظام) والمدرّس. المدرّس يرى أرقام حلقته افتراضياً، أو
- * جامعه كله بـ ?scope=mosque — والقيد كله عبر applyScope أدناه.
+ * المدير (ومدير النظام) والمدرّس. الأستاذ محصور بحلقاته المسندة إليه.
  */
 statisticsRouter.use(requireRole("ADMIN", "TEACHER"));
 
@@ -60,8 +58,6 @@ const scopeQuery = z.object({
    * فالنداءات القديمة تبقى صحيحة بلا تعديل.
    */
   period: z.enum(["monthly", "daily"]).default("monthly"),
-  /** للمدرّس: "mosque" = جميع طلاب الجامع بدل حلقته. */
-  scope: z.enum(["own", "mosque"]).optional(),
 });
 
 /**
@@ -157,8 +153,8 @@ statisticsRouter.get(
        * الفلتر يُطوى في المستخدم قبل بناء أي قيد، فتَرِثه التجميعات الستّ
        * كلّها دون أن يُذكر القسم في استعلام واحد منها.
        */
-      const { department, period, scope } = parse(scopeQuery, req.query);
-      const user = withTeacherMosqueScope(viewAsDepartment(req.user!, department), scope);
+      const { department, period } = parse(scopeQuery, req.query);
+      const user = viewAsDepartment(req.user!, department);
 
       /*
        * قيود النطاق تُبنى مرّة وتُعاد على كل تجميعة من نفس الجدول: بناؤها

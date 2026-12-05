@@ -20,12 +20,28 @@
  */
 import serverless from "serverless-http";
 import { createApp } from "../../server/dist/app.js";
-import { initDb } from "../../server/dist/db/driver.js";
+import { initDb, db } from "../../server/dist/db/driver.js";
 
 /** البادئة التي تصل بها الطلبات بعد إعادة الكتابة في netlify.toml. */
 const FUNCTION_PREFIX = "/.netlify/functions/api";
 
-type ServerlessHandler = (event: any, context: any) => Promise<any>;
+interface FunctionEvent {
+  path?: string;
+  [key: string]: unknown;
+}
+
+interface FunctionContext {
+  callbackWaitsForEmptyEventLoop?: boolean;
+}
+
+interface FunctionResponse {
+  statusCode: number;
+  headers?: Record<string, string>;
+  body?: string;
+  isBase64Encoded?: boolean;
+}
+
+type ServerlessHandler = (event: FunctionEvent, context: FunctionContext) => Promise<FunctionResponse>;
 
 let ready: Promise<ServerlessHandler> | null = null;
 
@@ -38,6 +54,36 @@ async function boot(): Promise<ServerlessHandler> {
   }
 
   await initDb();
+  const mosqueSettingsColumns = [
+    "points_attendance INTEGER NOT NULL DEFAULT 10",
+    "points_recitation_excellent INTEGER NOT NULL DEFAULT 30",
+    "points_recitation_good INTEGER NOT NULL DEFAULT 25",
+    "points_recitation_needs INTEGER NOT NULL DEFAULT 20",
+    "points_recitation_min INTEGER NOT NULL DEFAULT 1",
+    "points_fajr_prayer INTEGER NOT NULL DEFAULT 20",
+    "points_awqaf_juz INTEGER NOT NULL DEFAULT 100",
+    "points_assignment INTEGER NOT NULL DEFAULT 25",
+    "student_board_enabled BOOLEAN NOT NULL DEFAULT TRUE",
+    "student_board_paused_message TEXT DEFAULT 'جاري تحديث لوحة الأوائل وتدقيق النقاط... ترقّبوا النتائج قريباً بإذن الله ✨'",
+  ];
+  for (const column of mosqueSettingsColumns) {
+    await db().exec(`ALTER TABLE mosques ADD COLUMN IF NOT EXISTS ${column}`);
+  }
+  await db().exec("ALTER TABLE awqaf_records ADD COLUMN IF NOT EXISTS juz_list TEXT");
+  await db().run(
+    "UPDATE awqaf_records SET juz_list = CAST(juz AS TEXT) WHERE juz_list IS NULL AND juz IS NOT NULL",
+  );
+
+  const awqafColumns = await db().all<{ column_name: string }>(
+    `SELECT column_name FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'awqaf_records'
+       AND column_name = 'juz_list'`,
+  );
+  if (awqafColumns.length === 0) {
+    throw new Error(
+      "ترقية الأوقاف لم تُضف awqaf_records.juz_list؛ نفّذ ALTER TABLE awqaf_records ADD COLUMN IF NOT EXISTS juz_list TEXT ثم أعد تشغيل الدالة.",
+    );
+  }
 
   return serverless(createApp(), {
     /**
@@ -60,7 +106,7 @@ function toAppPath(rawPath: string | undefined): string {
   return p.startsWith("/api") ? p : `/api${p === "/" ? "" : p}`;
 }
 
-export const handler = async (event: any, context: any) => {
+export const handler = async (event: FunctionEvent, context: FunctionContext) => {
   // لا ننتظر تفريغ حلقة الأحداث: مجمّع pg يُبقيها مشغولة فتتجمّد الاستجابة.
   if (context) context.callbackWaitsForEmptyEventLoop = false;
 
@@ -74,7 +120,9 @@ export const handler = async (event: any, context: any) => {
     return {
       statusCode: 500,
       headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({ error: (error as Error).message }),
+      body: JSON.stringify({
+        error: error instanceof Error ? error.message : String(error),
+      }),
     };
   }
 };

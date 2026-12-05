@@ -364,6 +364,13 @@ const Reports: React.FC = () => {
         />
       );
     }
+    if (fajrLeaderboard.data.paused) {
+      return (
+        <p className="mx-auto my-auto max-w-xl px-6 text-center text-lg font-bold leading-8 text-amber-700 dark:text-amber-200">
+          {fajrLeaderboard.data.message}
+        </p>
+      );
+    }
     const students = fajrLeaderboard.data.data;
     if (students.length === 0)
       return <EmptyState message={t("fajr.emptyBoard")} icon="🌅" />;

@@ -10,7 +10,6 @@ import {
 } from "../../lib/api";
 import { qk } from "../../lib/api/queryKeys";
 import { useAuth } from "../../context/authContext";
-import TeacherScopeToggle from "../../shared/TeacherScopeToggle";
 import Avatar from "../../shared/Avatar";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/QueryState";
 
@@ -25,15 +24,14 @@ export default function FajrAttendancePage() {
   const [date, setDate] = useState(localToday);
   const [halaqaId, setHalaqaId] = useState("");
   const [search, setSearch] = useState("");
-  const { isTeacher, halaqaName, halaqat: ownHalaqat } = useAuth();
+  const { isTeacher } = useAuth();
 
   /*
-   * الأستاذ: حلقته افتراضياً، أو جميع طلاب الجامع باختياره. يُجلب النطاق
-   * كاملاً وتُرشَّح الحلقة محلياً — فقائمة الحلقات تُشتقّ من الطلاب أنفسهم،
-   * لأن /halaqat يعيد للأستاذ حلقاته وحدها.
+   * الأستاذ يرى جميع طلاب الجامع افتراضياً، ويُرشَّح الحلقة محلياً؛
+   * قائمة الحلقات تُشتقّ من الطلاب لأن /halaqat يعيد حلقاته المسندة فقط.
    * المدير والمشرف: كما كان، الترشيح بالحلقة على الخادم.
    */
-  const [teacherScope, setTeacherScope] = useState<TeacherScope>("own");
+  const teacherScope: TeacherScope = "mosque";
   const serverHalaqaId = !isTeacher && halaqaId ? Number(halaqaId) : undefined;
   const attendanceKey = isTeacher
     ? qk.fajr.attendanceScoped(date, teacherScope)
@@ -100,7 +98,9 @@ export default function FajrAttendancePage() {
     : (halaqat.data ?? []);
   const students =
     isTeacher && halaqaId
-      ? fetchedStudents.filter((student) => student.halaqaId === Number(halaqaId))
+      ? fetchedStudents.filter(
+          (student) => student.halaqaId === Number(halaqaId),
+        )
       : fetchedStudents;
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const visibleStudents = students.filter(
@@ -153,19 +153,6 @@ export default function FajrAttendancePage() {
             </select>
           </div>
         </header>
-
-        {isTeacher && (
-          <div className="mb-5">
-            <TeacherScopeToggle
-              value={teacherScope}
-              onChange={(scope) => {
-                setTeacherScope(scope);
-                setHalaqaId("");
-              }}
-              halaqaName={ownHalaqat.length <= 1 ? halaqaName : null}
-            />
-          </div>
-        )}
 
         <section
           className="mb-5 border-b border-slate-200 pb-5 dark:border-white/10"

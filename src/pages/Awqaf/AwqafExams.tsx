@@ -253,6 +253,7 @@ export default function AwqafExams() {
 
       {adding && (
         <PopupAwqafForm
+          pointsPerJuz={records.data?.meta.pointsPerJuz ?? 100}
           onClose={() => setAdding(false)}
           onCreated={(record) => openMonth(record.examMonth)}
         />
@@ -498,7 +499,9 @@ function RecordsTable({
                           ? "text-emerald-700 dark:text-emerald-400"
                           : "text-gray-500 dark:text-gray-400"
                       }`}
-                      title={t("awqaf.pointsHint")}
+                      title={t("awqaf.pointsHint", {
+                        points: record.pointsPerJuz,
+                      })}
                     >
                       {t("awqaf.pointsValue", { points: record.points })}
                     </span>

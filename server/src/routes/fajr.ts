@@ -11,8 +11,9 @@ import {
   mosqueIdFor,
   withTeacherMosqueScope,
 } from "../services/scope.js";
-import { addPoints, FAJR_POINTS_PER_PRAYER, revertPointsFor } from "../services/points.js";
+import { addPoints, revertPointsFor } from "../services/points.js";
 import { findPublicMosque } from "../services/publicMosque.js";
+import { getMosqueSettings } from "../services/mosqueSettings.js";
 
 export const fajrRouter = Router();
 export const fajrLeaderboardRouter = Router();
@@ -77,12 +78,12 @@ fajrRouter.get(
       z.object({
         date: isoDate.default(() => today()),
         halaqaId: z.coerce.number().int().positive().optional(),
-        /** "mosque": الأستاذ يطلب جميع طلاب الجامع بدل حلقته. */
+        /** للأستاذ: جميع طلاب الجامع افتراضياً؛ "own" يضيّق النطاق اختيارياً. */
         scope: z.enum(["own", "mosque"]).optional(),
       }),
       req.query,
     );
-    const user = withTeacherMosqueScope(req.user!, query.scope);
+    const user = withTeacherMosqueScope(req.user!, query.scope ?? "mosque");
     const where = ["s.is_active = TRUE", "s.status = 'active'", "s.mosque_id = ?"];
     const params: SqlParam[] = [query.date, mosqueIdFor(user)];
     if (query.halaqaId) {
@@ -125,9 +126,13 @@ fajrRouter.post(
       }),
       req.body,
     );
-    // التسجيل يتبع نطاق العرض نفسه: من اختار الجامع يسجّل لطلابه
-    await assertStudentAccess(withTeacherMosqueScope(req.user!, body.scope), body.studentId);
+    // التسجيل يتبع نطاق العرض نفسه؛ الجامع هو الافتراضي للأستاذ في رجال الفجر.
+    await assertStudentAccess(
+      withTeacherMosqueScope(req.user!, body.scope ?? "mosque"),
+      body.studentId,
+    );
     const mosqueId = mosqueIdFor(req.user!);
+    const pointSettings = await getMosqueSettings(mosqueId);
 
     if (body.prayed) {
       await tx(async () => {
@@ -150,7 +155,7 @@ fajrRouter.post(
         if (!bonus) {
           await addPoints({
             studentId: body.studentId,
-            delta: FAJR_POINTS_PER_PRAYER,
+            delta: pointSettings.fajrPerPrayer,
             reason: `حضور صلاة الفجر ${body.date}`,
             kind: "fajr",
             referenceId: attendance.id,
@@ -190,6 +195,22 @@ fajrLeaderboardRouter.get(
     );
     const mosque = await findPublicMosque({ slug: query.slug, mosqueId: query.mosqueId });
     if (!mosque) throw ApiError.notFound("الجامع غير موجود أو غير مفعّل");
+    const boardSettings = await db().get<{
+      enabled: boolean | number;
+      message: string | null;
+    }>(
+      `SELECT student_board_enabled AS enabled,
+              student_board_paused_message AS message
+       FROM mosques WHERE id = ?`,
+      [mosque.id],
+    );
+    if (!boardSettings || !Boolean(boardSettings.enabled)) {
+      res.json({
+        paused: true,
+        message: boardSettings?.message?.trim() || "جاري تحديث لوحة الأوائل وتدقيق النقاط... ترقّبوا النتائج قريباً بإذن الله ✨",
+      });
+      return;
+    }
     const [students, fajrDates] = await Promise.all([
       db().all<FajrAggregateRow>(
         `SELECT s.id, s.name, s.avatar_url AS "avatarUrl",
@@ -271,6 +292,7 @@ fajrLeaderboardRouter.get(
       .map((student, index) => ({ ...student, rank: index + 1 }));
 
     res.json({
+      paused: false,
       mosque,
       data,
       meta: {

@@ -22,8 +22,6 @@ export type PointKind =
   /** مكافأة صلاة الفجر — reference_id هو معرّف سجل fajr_attendance. */
   | "fajr";
 
-export const FAJR_POINTS_PER_PRAYER = 20;
-
 export interface PointEntry {
   studentId: number;
   delta: number;
@@ -152,10 +150,13 @@ export function recitationPoints(input: {
   pageNumber: number;
   toPage?: number | null;
   surahNumber?: number | null;
-}): number {
-  const perPage = config.pointRules.recitation[input.rating];
+}, rules: {
+  recitation: Record<Rating, number>;
+  recitationMin: number;
+} = config.pointRules): number {
+  const perPage = rules.recitation[input.rating];
   const total = Math.round(perPage * recitationPages(input));
-  return Math.max(config.pointRules.recitationMin, total);
+  return Math.max(rules.recitationMin, total);
 }
 
 /* ==================== الحدود اليومية للنقاط اليدوية ==================== */

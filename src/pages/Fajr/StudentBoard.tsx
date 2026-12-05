@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Award, BookOpen, Check, Flame, Medal, Trophy } from "lucide-react";
+import {
+  Award,
+  BookOpen,
+  Check,
+  Flame,
+  Medal,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { ApiError, fajrApi, type FajrLeaderboardRow } from "../../lib/api";
@@ -47,6 +55,9 @@ export default function StudentBoard() {
         onRetry={() => void leaderboard.refetch()}
       />
     );
+  }
+  if (leaderboard.data.paused) {
+    return <PausedBoard lang={lang} message={leaderboard.data.message} />;
   }
 
   const source = leaderboard.data.data;
@@ -194,6 +205,39 @@ export default function StudentBoard() {
   );
 }
 
+function PausedBoard({ lang, message }: { lang: string; message: string }) {
+  const { t } = useTranslation();
+  return (
+    <main
+      dir={lang === "ar" ? "rtl" : "ltr"}
+      className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#07100f] px-5 text-white"
+    >
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_20%,rgba(245,158,11,0.2),transparent_55%),linear-gradient(180deg,#0b1715_0%,#07100f_65%,#101317_100%)]" />
+      <section
+        className="relative w-full max-w-xl py-12 text-center"
+        role="status"
+      >
+        <div className="mx-auto mb-7 grid size-20 place-items-center rounded-full border border-amber-200/30 bg-amber-300/10 text-amber-200 shadow-[0_0_70px_-20px_rgba(251,191,36,0.65)]">
+          <Sparkles className="size-9" aria-hidden />
+        </div>
+        <p className="mb-3 text-sm font-bold tracking-wide text-amber-200/80">
+          {t("publicBoard.pausedEyebrow")}
+        </p>
+        <h1 className="text-3xl font-black text-amber-50 sm:text-4xl">
+          {t("publicBoard.pausedTitle")}
+        </h1>
+        <p className="mx-auto mt-5 max-w-lg whitespace-pre-wrap text-base leading-8 text-white/75 sm:text-lg">
+          {message}
+        </p>
+        <div className="mx-auto mt-8 h-px w-24 bg-linear-to-r from-transparent via-amber-300/70 to-transparent" />
+        <p className="mt-5 text-sm font-semibold text-white/45">
+          {t("publicBoard.pausedFooter")}
+        </p>
+      </section>
+    </main>
+  );
+}
+
 function PublicUnavailable({
   lang,
   onRetry,
@@ -208,7 +252,9 @@ function PublicUnavailable({
       className="grid min-h-dvh place-items-center bg-[#07100f] px-5 text-white"
     >
       <section className="max-w-md text-center" role="alert">
-        <h1 className="text-xl font-black">{t("publicBoard.unavailableTitle")}</h1>
+        <h1 className="text-xl font-black">
+          {t("publicBoard.unavailableTitle")}
+        </h1>
         <p className="mt-2 text-sm leading-6 text-white/65">
           {t("publicBoard.unavailableBody")}
         </p>

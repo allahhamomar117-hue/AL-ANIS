@@ -4,15 +4,39 @@ import { useTranslation } from "react-i18next";
 import { FaImage, FaUndo, FaSave } from "react-icons/fa";
 import logo from "../../assets/logo.png";
 import { useAuth } from "../../context/authContext";
-import { mosquesApi } from "../../lib/api";
+import { mosquesApi, type MosqueSettings } from "../../lib/api";
 import { assetUrl } from "../../lib/api/client";
 import { resizeMosqueLogo } from "../../lib/image/resizeMosqueLogo";
 import { useToast } from "../../shared/toast/toastContext";
 
+const POINT_FIELDS: {
+  key: keyof Pick<
+    MosqueSettings,
+    | "attendancePresent"
+    | "recitationExcellent"
+    | "recitationGood"
+    | "recitationNeeds"
+    | "recitationMin"
+    | "fajrPerPrayer"
+    | "awqafPerJuz"
+    | "assignmentDone"
+  >;
+  label: string;
+}[] = [
+  { key: "attendancePresent", label: "attendancePresent" },
+  { key: "recitationExcellent", label: "recitationExcellent" },
+  { key: "recitationGood", label: "recitationGood" },
+  { key: "recitationNeeds", label: "recitationNeeds" },
+  { key: "recitationMin", label: "recitationMin" },
+  { key: "fajrPerPrayer", label: "fajrPerPrayer" },
+  { key: "awqafPerJuz", label: "awqafPerJuz" },
+  { key: "assignmentDone", label: "assignmentDone" },
+];
+
 export default function MosqueSettingsPage() {
   const { t } = useTranslation();
   const { lang = "ar" } = useParams();
-  const { user, updateMosque } = useAuth();
+  const { user, updateMosque, isSuperAdmin } = useAuth();
   const { notify } = useToast();
   const mosque = user?.mosque;
   const [name, setName] = useState(mosque?.name ?? "");
@@ -21,11 +45,90 @@ export default function MosqueSettingsPage() {
   );
   const [saving, setSaving] = useState(false);
   const [processingImage, setProcessingImage] = useState(false);
+  const [settings, setSettings] = useState<MosqueSettings | null>(null);
+  const [savingPoints, setSavingPoints] = useState(false);
+  const [savingBoard, setSavingBoard] = useState(false);
 
   useEffect(() => {
     setName(mosque?.name ?? "");
     setLogoUrl(mosque?.logoUrl ?? null);
   }, [mosque]);
+
+  useEffect(() => {
+    if (!isSuperAdmin || !mosque) {
+      setSettings(null);
+      return;
+    }
+    let active = true;
+    void mosquesApi
+      .settings(mosque.id)
+      .then(({ data }) => {
+        if (active) setSettings(data);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          notify(
+            error instanceof Error
+              ? error.message
+              : t("mosqueSettings.points.loadError"),
+            "error",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [isSuperAdmin, mosque, notify, t]);
+
+  const savePointSettings = async () => {
+    if (!mosque || !settings) return;
+    setSavingPoints(true);
+    try {
+      const { data } = await mosquesApi.updateSettings(mosque.id, {
+        attendancePresent: settings.attendancePresent,
+        recitationExcellent: settings.recitationExcellent,
+        recitationGood: settings.recitationGood,
+        recitationNeeds: settings.recitationNeeds,
+        recitationMin: settings.recitationMin,
+        fajrPerPrayer: settings.fajrPerPrayer,
+        awqafPerJuz: settings.awqafPerJuz,
+        assignmentDone: settings.assignmentDone,
+      });
+      setSettings(data);
+      notify(t("mosqueSettings.points.saved"));
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : t("mosqueSettings.points.saveError"),
+        "error",
+      );
+    } finally {
+      setSavingPoints(false);
+    }
+  };
+
+  const saveBoardSettings = async () => {
+    if (!mosque || !settings) return;
+    setSavingBoard(true);
+    try {
+      const { data } = await mosquesApi.updateSettings(mosque.id, {
+        studentBoardEnabled: settings.studentBoardEnabled,
+        studentBoardPausedMessage: settings.studentBoardPausedMessage,
+      });
+      setSettings(data);
+      notify(t("mosqueSettings.board.saved"));
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : t("mosqueSettings.board.saveError"),
+        "error",
+      );
+    } finally {
+      setSavingBoard(false);
+    }
+  };
 
   const chooseLogo = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -157,6 +260,145 @@ export default function MosqueSettingsPage() {
             </button>
           </footer>
         </form>
+
+        {isSuperAdmin && (
+          <>
+            <section className="space-y-5 border-t border-gray-200 pt-7 dark:border-gray-700">
+              <header>
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+                  {t("mosqueSettings.points.title")}
+                </h2>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                  {t("mosqueSettings.points.subtitle")}
+                </p>
+              </header>
+              {settings ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {POINT_FIELDS.map(({ key, label }) => (
+                      <label key={key} className="block space-y-2">
+                        <span className="text-sm font-bold text-gray-800 dark:text-gray-100">
+                          {t(`mosqueSettings.points.fields.${label}`)}
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={1_000_000}
+                          step={1}
+                          value={settings[key]}
+                          onChange={(event) =>
+                            setSettings((current) =>
+                              current
+                                ? {
+                                    ...current,
+                                    [key]: Number(event.target.value),
+                                  }
+                                : current,
+                            )
+                          }
+                          className="w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-gray-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:border-gray-600 dark:bg-dark dark:text-white"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <div className="flex justify-end border-t border-gray-200 pt-4 dark:border-gray-700">
+                    <button
+                      type="button"
+                      onClick={() => void savePointSettings()}
+                      disabled={savingPoints}
+                      className="flex items-center gap-2 rounded-md bg-emerald-700 px-5 py-2.5 font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+                    >
+                      <FaSave />
+                      {savingPoints
+                        ? t("mosqueSettings.points.saving")
+                        : t("mosqueSettings.points.save")}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {t("state.loading")}
+                </p>
+              )}
+            </section>
+
+            <section className="space-y-5 border-t border-gray-200 pt-7 dark:border-gray-700">
+              <header>
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+                  {t("mosqueSettings.board.title")}
+                </h2>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                  {t("mosqueSettings.board.subtitle")}
+                </p>
+              </header>
+              {settings ? (
+                <>
+                  <button
+                    type="button"
+                    aria-pressed={settings.studentBoardEnabled}
+                    onClick={() =>
+                      setSettings({
+                        ...settings,
+                        studentBoardEnabled: !settings.studentBoardEnabled,
+                      })
+                    }
+                    className={`flex min-h-12 w-full items-center justify-between gap-4 rounded-md border px-4 py-3 text-start font-bold transition ${
+                      settings.studentBoardEnabled
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200"
+                        : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+                    }`}
+                  >
+                    <span>{t("mosqueSettings.board.status")}</span>
+                    <span>
+                      {t(
+                        settings.studentBoardEnabled
+                          ? "mosqueSettings.board.enabled"
+                          : "mosqueSettings.board.paused",
+                      )}
+                    </span>
+                  </button>
+                  <label className="block space-y-2">
+                    <span className="text-sm font-bold text-gray-800 dark:text-gray-100">
+                      {t("mosqueSettings.board.messageLabel")}
+                    </span>
+                    <textarea
+                      value={settings.studentBoardPausedMessage}
+                      onChange={(event) =>
+                        setSettings({
+                          ...settings,
+                          studentBoardPausedMessage: event.target.value,
+                        })
+                      }
+                      maxLength={500}
+                      rows={3}
+                      className="w-full resize-y rounded-md border border-gray-300 bg-white px-3 py-2.5 text-gray-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:border-gray-600 dark:bg-dark dark:text-white"
+                    />
+                  </label>
+                  <div className="flex justify-end border-t border-gray-200 pt-4 dark:border-gray-700">
+                    <button
+                      type="button"
+                      onClick={() => void saveBoardSettings()}
+                      disabled={
+                        savingBoard ||
+                        !settings.studentBoardPausedMessage.trim()
+                      }
+                      className="flex items-center gap-2 rounded-md bg-emerald-700 px-5 py-2.5 font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+                    >
+                      <FaSave />
+                      {savingBoard
+                        ? t("mosqueSettings.board.saving")
+                        : t("mosqueSettings.board.save")}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {t("state.loading")}
+                </p>
+              )}
+            </section>
+          </>
+        )}
       </div>
     </div>
   );

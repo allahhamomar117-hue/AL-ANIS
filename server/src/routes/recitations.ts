@@ -17,6 +17,7 @@ import { addPoints, recitationPoints, revertPointsFor } from "../services/points
 import { findDuplicateRecitation } from "../services/recitationDuplicate.js";
 import { applyScope, assertHalaqaAccess, assertStudentAccess, mosqueIdFor } from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
+import { getMosqueSettings } from "../services/mosqueSettings.js";
 
 export const recitationsRouter = Router();
 
@@ -246,6 +247,15 @@ recitationsRouter.post(
       : body.type === "more"
         ? body.toPage!
         : null;
+    const pointSettings = await getMosqueSettings(mosqueIdFor(req.user!));
+    const recitationRules = {
+      recitation: {
+        excellent: pointSettings.recitationExcellent,
+        good: pointSettings.recitationGood,
+        needs: pointSettings.recitationNeeds,
+      },
+      recitationMin: pointSettings.recitationMin,
+    };
 
     const id = await tx(async () => {
       // داخل المعاملة: الرمي هنا يُلغي الإدراج ومنح النقاط معاً
@@ -292,7 +302,7 @@ recitationsRouter.post(
           pageNumber,
           toPage,
           surahNumber: body.surahNumber,
-        }),
+        }, recitationRules),
         reason: surah ? `تسميع سورة ${surah.name}` : `تسميع صفحة ${pageNumber}`,
         kind: "recitation",
         referenceId: recitationId,
@@ -333,6 +343,15 @@ recitationsRouter.patch(
       }),
       req.body
     );
+    const pointSettings = await getMosqueSettings(mosqueIdFor(req.user!));
+    const recitationRules = {
+      recitation: {
+        excellent: pointSettings.recitationExcellent,
+        good: pointSettings.recitationGood,
+        needs: pointSettings.recitationNeeds,
+      },
+      recitationMin: pointSettings.recitationMin,
+    };
 
     // القيم بعد التعديل — تُحسب قبل الكتابة ليفحصها منع التكرار
     // سجل مرتبط بسورة يبقى نوعه 'surah' مهما أُرسل
@@ -400,7 +419,7 @@ recitationsRouter.patch(
             pageNumber: next!.page_number,
             toPage: next!.to_page,
             surahNumber: next!.surah_number,
-          }),
+          }, recitationRules),
           reason: "تعديل التسميع",
           kind: "recitation",
           referenceId: id,
