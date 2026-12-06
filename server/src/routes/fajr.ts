@@ -14,6 +14,7 @@ import {
 import { addPoints, revertPointsFor } from "../services/points.js";
 import { findPublicMosque } from "../services/publicMosque.js";
 import { getMosqueSettings } from "../services/mosqueSettings.js";
+import { recitationPagesExpr } from "../services/recitationSql.js";
 
 export const fajrRouter = Router();
 export const fajrLeaderboardRouter = Router();
@@ -205,7 +206,7 @@ fajrLeaderboardRouter.get(
        FROM mosques WHERE id = ?`,
       [mosque.id],
     );
-    if (!boardSettings || !Boolean(boardSettings.enabled)) {
+    if (!boardSettings || !boardSettings.enabled) {
       res.json({
         paused: true,
         message: boardSettings?.message?.trim() || "جاري تحديث لوحة الأوائل وتدقيق النقاط... ترقّبوا النتائج قريباً بإذن الله ✨",
@@ -231,9 +232,9 @@ fajrLeaderboardRouter.get(
          ) f ON f.student_id = s.id
          LEFT JOIN (
            SELECT student_id,
-                  SUM(CASE WHEN to_page IS NOT NULL THEN to_page - page_number + 1 ELSE 1 END) AS pages,
+                  ROUND(CAST(COALESCE(SUM(${recitationPagesExpr()}), 0) AS numeric), 2) AS pages,
                   COUNT(*) AS count
-           FROM recitations WHERE mosque_id = ? GROUP BY student_id
+           FROM recitations r WHERE r.mosque_id = ? GROUP BY student_id
          ) r ON r.student_id = s.id
          LEFT JOIN (
            SELECT student_id, COUNT(*) AS count
