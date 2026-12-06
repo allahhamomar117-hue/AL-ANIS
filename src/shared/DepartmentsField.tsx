@@ -19,8 +19,8 @@ import DepartmentBadge from "./DepartmentBadge";
  * المدير العام  : يختار ما شاء، والفراغ يعني «المعهد كلّه» — أي أنه
  *                 ينشئ مديراً عاماً آخر، ولذلك يُقال له ذلك صراحةً بدل
  *                 أن يظنّ الحقل ناقصاً.
- * مدير القسم    : لا يختار — تُعرض أقسامه رقاقاتٍ ثابتة وتُسنَد تلقائياً
- *                 (departmentsToSend تُعيد له undefined فيملؤها الخادم).
+ * مدير القسم    : افتراضياً لا يختار — تُعرض أقسامه رقاقاتٍ ثابتة؛ ويمكن
+ *                 لنافذة إدارة الكادر إتاحة الاختيار لمدير الجامع.
  *
  * وأي انحراف بين هذا الملف و resolveDepartments على الخادم يظهر
  * للمستخدم رسالةَ 403 بعد أن ملأ النموذج — وهو أسوأ من منعٍ واضح قبله.
@@ -33,22 +33,34 @@ export default function DepartmentsField({
   emptyHint,
   /** تلميح يُعرض لمدير القسم تحت الرقاقات. */
   lockedHint,
+  editableForAdmin = false,
+  selectionRequired = false,
+  requiredHint,
 }: {
   value: Department[];
   onChange: (value: Department[]) => void;
   label: string;
   emptyHint: string;
   lockedHint: string;
+  editableForAdmin?: boolean;
+  selectionRequired?: boolean;
+  requiredHint?: string;
 }) {
   const { t } = useTranslation();
   // الأقسام من السياق لا من user.departments خاماً: المدرّس له أقسام
   // أيضاً، لكن نطاقه حلقاته لا أقسامه
   const { departments: scope, isSuperAdmin } = useAuth();
+  const availableDepartments = isSuperAdmin
+    ? DEPARTMENTS
+    : scope.length > 0
+      ? scope
+      : DEPARTMENTS;
 
-  const labelClass = "mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-300";
+  const labelClass =
+    "mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-300";
 
   // مدير القسم: الأقسام محسومة، فلا خيارات تُعرض
-  if (!isSuperAdmin) {
+  if (!isSuperAdmin && !editableForAdmin) {
     return (
       <div>
         <label className={labelClass}>{label}</label>
@@ -67,7 +79,7 @@ export default function DepartmentsField({
     onChange(
       value.includes(dept)
         ? value.filter((d) => d !== dept)
-        : DEPARTMENTS.filter((d) => d === dept || value.includes(d))
+        : availableDepartments.filter((d) => d === dept || value.includes(d)),
     );
 
   return (
@@ -75,7 +87,7 @@ export default function DepartmentsField({
       <label className={labelClass}>{label}</label>
 
       <div className="flex flex-col gap-1 rounded-xl border border-gray-300 p-2 dark:border-gray-600">
-        {DEPARTMENTS.map((dept) => {
+        {availableDepartments.map((dept) => {
           const checked = value.includes(dept);
           return (
             <label
@@ -101,9 +113,15 @@ export default function DepartmentsField({
         الفراغ معنىً لا نقص: حسابٌ بلا أقسام نطاقه المعهد كلّه. وسكوتُ
         الحقل عنه يجعل المدير العام يظنّ أنه نسي الاختيار، فيُقال صراحةً.
       */}
-      {value.length === 0 && (
-        <p className="mt-1 text-xs font-bold text-amber-600 dark:text-amber-400">{emptyHint}</p>
-      )}
+      {value.length === 0 && selectionRequired ? (
+        <p className="mt-1 text-xs font-bold text-amber-600 dark:text-amber-400">
+          {requiredHint}
+        </p>
+      ) : value.length === 0 && isSuperAdmin ? (
+        <p className="mt-1 text-xs font-bold text-amber-600 dark:text-amber-400">
+          {emptyHint}
+        </p>
+      ) : null}
     </div>
   );
 }

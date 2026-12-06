@@ -151,7 +151,7 @@ mosquesRouter.get(
     if (!Number.isSafeInteger(id) || id < 1) throw ApiError.badRequest("معرّف الجامع غير صالح");
     if (
       req.user!.role !== "SUPER_ADMIN" &&
-      (req.user!.role !== "ADMIN" || req.user!.mosqueId !== id)
+      req.user!.mosqueId !== id
     ) {
       throw ApiError.forbidden("لا يمكنك عرض إعدادات هذا الجامع");
     }
@@ -182,16 +182,11 @@ mosquesRouter.patch(
         assignmentDone: z.number().int().min(0).max(1_000_000).optional(),
         studentBoardEnabled: z.boolean().optional(),
         studentBoardPausedMessage: z.string().trim().min(1).max(500).optional(),
+        quickAddReasons: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
+        quickDeductReasons: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
       }).refine((value) => Object.keys(value).length > 0, "أرسل إعداداً واحداً على الأقل"),
       req.body,
     );
-    if (
-      !isSuperAdmin &&
-      (body.studentBoardEnabled !== undefined ||
-        body.studentBoardPausedMessage !== undefined)
-    ) {
-      throw ApiError.forbidden("إدارة رابط صفحة الطلاب متاحة للمدير العام فقط");
-    }
     const columns: Record<keyof typeof body, string> = {
       attendancePresent: "points_attendance",
       recitationExcellent: "points_recitation_excellent",
@@ -203,13 +198,15 @@ mosquesRouter.patch(
       assignmentDone: "points_assignment",
       studentBoardEnabled: "student_board_enabled",
       studentBoardPausedMessage: "student_board_paused_message",
+      quickAddReasons: "quick_add_reasons",
+      quickDeductReasons: "quick_deduct_reasons",
     };
     const fields: string[] = [];
     const values: (string | number | boolean)[] = [];
     for (const [key, value] of Object.entries(body)) {
       if (value === undefined) continue;
       fields.push(`${columns[key as keyof typeof body]} = ?`);
-      values.push(value);
+      values.push(Array.isArray(value) ? JSON.stringify(value) ?? "[]" : value);
     }
     values.push(id);
     const result = await db().run(`UPDATE mosques SET ${fields.join(", ")} WHERE id = ?`, values);

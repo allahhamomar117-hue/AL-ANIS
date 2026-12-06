@@ -524,6 +524,7 @@
     "tvTop": "Fajr champions",
     "recitationPages": "{{count}} recited pages",
     "assignments": "{{count}} assignments",
+    "awqafExams": "{{count}} Awqaf exams",
     "todayCard": {
       "label": "Fajr prayer today",
       "text": "Prayed Fajr today: {{prayed}} of {{total}} students",
@@ -639,6 +640,19 @@
       "saving": "Saving settings…",
       "saved": "Student page settings saved",
       "saveError": "Could not save student page settings"
+    },
+    "quickReasons": {
+      "title": "Quick point reason presets",
+      "addTitle": "Add reasons (+ Add)",
+      "deductTitle": "Deduction reasons (- Deduct)",
+      "addPlaceholder": "Enter an addition reason",
+      "deductPlaceholder": "Enter a deduction reason",
+      "add": "Add",
+      "remove": "Remove reason",
+      "save": "Save reasons",
+      "saving": "Saving reasons…",
+      "saved": "Quick point reasons saved",
+      "saveError": "Could not save quick point reasons"
     }
   },
   "mosquesPage": {
@@ -745,7 +759,8 @@
     "deleting": "Deleting…",
     "deleted": "{{name}} account permanently deleted",
     "departments": "Departments",
-    "allDepartmentsHint": "No selection = the whole institute — this account becomes a super admin"
+    "allDepartmentsHint": "No selection = the whole institute — this account becomes a super admin",
+    "departmentSelectionRequired": "Choose at least one department for this account"
   },
   "halaqatAdmin": {
     "department": "Department",

@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS mosques (
   points_assignment INTEGER NOT NULL DEFAULT 25,
   student_board_enabled INTEGER NOT NULL DEFAULT 1,
   student_board_paused_message TEXT DEFAULT 'جاري تحديث لوحة الأوائل وتدقيق النقاط... ترقّبوا النتائج قريباً بإذن الله ✨',
+  quick_add_reasons TEXT,
+  quick_deduct_reasons TEXT,
   created_at TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 INSERT OR IGNORE INTO mosques (id, name, slug, is_active)

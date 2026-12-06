@@ -40,6 +40,7 @@ interface FajrAggregateRow {
   recitationPages: number;
   recitationCount: number;
   assignmentCount: number;
+  awqaf_count: number;
   attendedDays: number;
   totalDays: number;
 }
@@ -219,6 +220,7 @@ fajrLeaderboardRouter.get(
                 COALESCE(r.pages, 0) AS "recitationPages",
                 COALESCE(r.count, 0) AS "recitationCount",
                 COALESCE(a.count, 0) AS "assignmentCount",
+                COALESCE(w.count, 0) AS awqaf_count,
                 COALESCE(att.attended, 0) AS "attendedDays",
                 COALESCE(att.total, 0) AS "totalDays"
          FROM students s
@@ -238,6 +240,12 @@ fajrLeaderboardRouter.get(
            FROM student_assignments WHERE mosque_id = ? GROUP BY student_id
          ) a ON a.student_id = s.id
          LEFT JOIN (
+           SELECT student_id, COUNT(*) AS count
+           FROM awqaf_records
+           WHERE mosque_id = ? AND status IN ('passed', 'failed')
+           GROUP BY student_id
+         ) w ON w.student_id = s.id
+         LEFT JOIN (
            SELECT e.student_id,
                   COUNT(DISTINCT CASE WHEN e.status IN ('present', 'late') THEN s.date END) AS attended,
                   COUNT(DISTINCT s.date) AS total
@@ -247,7 +255,7 @@ fajrLeaderboardRouter.get(
            GROUP BY e.student_id
          ) att ON att.student_id = s.id
          WHERE s.is_active = TRUE AND s.status = 'active' AND s.mosque_id = ?`,
-        [mosque.id, mosque.id, mosque.id, mosque.id, mosque.id, mosque.id],
+        [mosque.id, mosque.id, mosque.id, mosque.id, mosque.id, mosque.id, mosque.id],
       ),
       db().all<FajrDateRow>(
         `SELECT student_id AS "studentId", CAST(date AS TEXT) AS date
@@ -276,6 +284,7 @@ fajrLeaderboardRouter.get(
           recitationPages: Number(student.recitationPages),
           recitationCount: Number(student.recitationCount),
           assignmentCount: Number(student.assignmentCount),
+          awqaf_count: Number(student.awqaf_count),
           attendedDays,
           totalDays,
           attendance: totalDays ? Math.round((attendedDays / totalDays) * 100) : 0,

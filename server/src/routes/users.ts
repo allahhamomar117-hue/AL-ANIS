@@ -127,8 +127,8 @@ async function assertUserInScope(actor: AuthUser, id: number): Promise<void> {
 /**
  * القسم الذي سيُكتب للحساب، بعد التحقق من أنه داخل نطاق المُنفِّذ.
  *
- * `fallback` هو القسم الحالي في التعديل، وقسمُ المُنفِّذ في الإنشاء —
- * فالحساب الذي ينشئه مدير قسمٍ ينضمّ إلى قسمه تلقائياً بلا حقل يُملأ.
+ * `fallback` هو القسم الحالي في التعديل. إنشاء ADMIN يتطلب قائمة صريحة؛
+ * أما الأدوار الأخرى فتظل خاضعة للنطاق الافتراضي للمُنفِّذ.
  */
 /**
  * يرمي 403 إذا حاول غيرُ المدير العام أن يصنع مديراً.
@@ -161,8 +161,7 @@ function assertMayGrantAdmin(
  * الأقسام التي ستُكتب للحساب، بعد التحقق من أن كلاً منها داخل نطاق المُنفِّذ.
  *
  * `fallback` أقسامُ الحساب الحالية في التعديل، وأقسامُ المُنفِّذ في
- * الإنشاء — فالحساب الذي ينشئه مدير قسمٍ ينضمّ إلى أقسامه تلقائياً بلا
- * حقل يُملأ، كما كان قبل الترقية 017.
+ * الإنشاء عند السماح بذلك. إنشاء حساب بواسطة ADMIN يتطلب اختياراً صريحاً.
  */
 function resolveDepartments(
   actor: AuthUser,
@@ -330,6 +329,9 @@ usersRouter.post(
     await assertUsernameFree(body.username);
     assertMayGrantAdmin(req.user!, body.role, null);
 
+    if (req.user!.role === "ADMIN" && !body.departments?.length) {
+      throw ApiError.badRequest("اختر قسماً واحداً على الأقل للحساب");
+    }
     const departments = resolveDepartments(
       req.user!,
       body.departments,
@@ -465,6 +467,9 @@ usersRouter.patch(
 
     await assertUserInScope(req.user!, id);
 
+    if (req.user!.role === "ADMIN" && body.departments !== undefined && body.departments.length === 0) {
+      throw ApiError.badRequest("اختر قسماً واحداً على الأقل للحساب");
+    }
     const nextDepartments = resolveDepartments(
       req.user!,
       body.departments,

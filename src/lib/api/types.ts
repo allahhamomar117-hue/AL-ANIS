@@ -27,6 +27,8 @@ export interface MosqueSettings {
   assignmentDone: number;
   studentBoardEnabled: boolean;
   studentBoardPausedMessage: string;
+  quickAddReasons: string[];
+  quickDeductReasons: string[];
 }
 
 /**
@@ -321,6 +323,7 @@ export interface FajrLeaderboardRow {
   recitationPages: number;
   recitationCount: number;
   assignmentCount: number;
+  awqaf_count: number;
   attendance: number;
   attendedDays: number;
   totalDays: number;

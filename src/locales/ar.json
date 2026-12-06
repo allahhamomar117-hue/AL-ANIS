@@ -524,6 +524,7 @@
     "tvTop": "أبطال الفجر",
     "recitationPages": "{{count}} صفحة تسميع",
     "assignments": "{{count}} مقرر منجز",
+    "awqafExams": "{{count}} سبر أوقاف",
     "todayCard": {
       "label": "صلاة الفجر اليوم",
       "text": "صلى الفجر اليوم: {{prayed}} من {{total}} طالباً",
@@ -639,6 +640,19 @@
       "saving": "جارٍ حفظ الإعداد…",
       "saved": "تم حفظ إعدادات رابط الطلاب",
       "saveError": "تعذّر حفظ إعدادات رابط الطلاب"
+    },
+    "quickReasons": {
+      "title": "الجمل الثابتة للنقاط السريعة",
+      "addTitle": "جمل الإضافة (+ إضافة)",
+      "deductTitle": "جمل الحسم (- خصم)",
+      "addPlaceholder": "اكتب جملة للإضافة",
+      "deductPlaceholder": "اكتب جملة للحسم",
+      "add": "إضافة",
+      "remove": "حذف الجملة",
+      "save": "حفظ الجمل",
+      "saving": "جارٍ حفظ الجمل…",
+      "saved": "تم حفظ جمل النقاط السريعة",
+      "saveError": "تعذّر حفظ جمل النقاط السريعة"
     }
   },
   "mosquesPage": {
@@ -745,7 +759,8 @@
     "deleting": "جارٍ الحذف…",
     "deleted": "تم حذف حساب {{name}} نهائياً",
     "departments": "الأقسام",
-    "allDepartmentsHint": "بلا اختيار = المعهد كلّه — الحساب يصير مديراً عاماً"
+    "allDepartmentsHint": "بلا اختيار = المعهد كلّه — الحساب يصير مديراً عاماً",
+    "departmentSelectionRequired": "اختر قسماً واحداً على الأقل لهذا الحساب"
   },
   "halaqatAdmin": {
     "department": "القسم",

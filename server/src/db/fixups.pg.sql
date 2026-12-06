@@ -115,6 +115,8 @@ ALTER TABLE mosques ADD COLUMN IF NOT EXISTS points_awqaf_juz INTEGER NOT NULL D
 ALTER TABLE mosques ADD COLUMN IF NOT EXISTS points_assignment INTEGER NOT NULL DEFAULT 25;
 ALTER TABLE mosques ADD COLUMN IF NOT EXISTS student_board_enabled BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE mosques ADD COLUMN IF NOT EXISTS student_board_paused_message TEXT DEFAULT 'جاري تحديث لوحة الأوائل وتدقيق النقاط... ترقّبوا النتائج قريباً بإذن الله ✨';
+ALTER TABLE mosques ADD COLUMN IF NOT EXISTS quick_add_reasons TEXT;
+ALTER TABLE mosques ADD COLUMN IF NOT EXISTS quick_deduct_reasons TEXT;
 
 -- @fixup عزل جداول القبائل الموجودة
 DO $$

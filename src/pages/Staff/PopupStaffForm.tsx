@@ -19,7 +19,12 @@ import {
   useUpdateUser,
   useUserHalaqat,
 } from "../../lib/api/hooks";
-import type { Department, Role, StaffUser } from "../../lib/api/types";
+import {
+  DEPARTMENTS,
+  type Department,
+  type Role,
+  type StaffUser,
+} from "../../lib/api/types";
 import { useAuth } from "../../context/authContext";
 import { departmentsToSend } from "../../lib/department";
 import DepartmentsField from "../../shared/DepartmentsField";
@@ -50,6 +55,12 @@ export default function PopupStaffForm({
   const { t } = useTranslation();
   const { notify } = useToast();
   const { user, isSuperAdmin } = useAuth();
+  const canChooseDepartments = isSuperAdmin || user?.role === "ADMIN";
+  const availableDepartments = isSuperAdmin
+    ? DEPARTMENTS
+    : user?.departments.length
+      ? user.departments
+      : DEPARTMENTS;
 
   const isEdit = Boolean(editing);
   const [name, setName] = useState(editing?.name ?? "");
@@ -61,14 +72,17 @@ export default function PopupStaffForm({
   /**
    * الأقسام. تُهيّأ من الحساب المُعدَّل، وفارغةً عند الإنشاء.
    *
-   * مدير القسم لا يقرأها ولا يكتبها — departmentsToSend تُعيد له
-   * undefined فيملأها الخادم. الحالة موجودة على أي حال كي لا ينقسم
-   * المسار إلى فرعين.
+   * مدير الجامع ومدير النظام يختارانها؛ الحسابات ذات النطاق المقيد
+   * تستخدم أقسامها المسندة تلقائياً ولا ترسل قيمة من النموذج.
    */
-  const [departments, setDepartments] = useState<Department[]>(
-    editing?.departments ?? []
+  const [departments, setDepartments] = useState<Department[]>(() =>
+    (editing?.departments ?? []).filter((dept) =>
+      availableDepartments.includes(dept),
+    ),
   );
-  const [isActive, setIsActive] = useState(editing ? editing.isActive === 1 : true);
+  const [isActive, setIsActive] = useState(
+    editing ? editing.isActive === 1 : true,
+  );
   /** null = لم يلمس المستخدم الرقاقات بعد، فالمعروض هو الإسناد الحالي. */
   const [picked, setPicked] = useState<number[] | null>(null);
   /** نافذة تأكيد الحذف النهائي — خطوة ثانية مقصودة، فالعملية لا رجعة فيها. */
@@ -86,7 +100,7 @@ export default function PopupStaffForm({
   // كاملة بدل قائمة فارغة تمحو ما سبق
   const assignedIds = useMemo(
     () => (assigned.data ?? []).map((h) => h.id),
-    [assigned.data]
+    [assigned.data],
   );
   const halaqaIds = picked ?? assignedIds;
 
@@ -100,7 +114,10 @@ export default function PopupStaffForm({
     setUserPassword.isPending ||
     deleteUser.isPending;
   const error =
-    createUser.error ?? updateUser.error ?? setUserPassword.error ?? deleteUser.error;
+    createUser.error ??
+    updateUser.error ??
+    setUserPassword.error ??
+    deleteUser.error;
 
   // المشرف يرى كل الحلقات بحكم دوره، فالإسناد يخصّ الأستاذ وحده
   const needsHalaqat = role === "TEACHER";
@@ -116,7 +133,11 @@ export default function PopupStaffForm({
     ? password === "" || (password.length >= MIN_RESET && confirm === password)
     : password.length >= MIN_CREATE;
 
-  const valid = name.trim().length >= 2 && username.trim().length >= 3 && passwordOk;
+  const valid =
+    name.trim().length >= 2 &&
+    username.trim().length >= 3 &&
+    passwordOk &&
+    (user?.role !== "ADMIN" || departments.length > 0);
 
   const toggleHalaqa = (id: number) => {
     setPicked((prev) => {
@@ -136,7 +157,7 @@ export default function PopupStaffForm({
          * صريح لَسَرَتْ في JSON.stringify كغياب — وهو ما نريده — لكن
          * الطيّ المشروط يجعل النية ظاهرة في الكود لا مستنتَجة منه.
          */
-        const depts = departmentsToSend(departments, isSuperAdmin);
+        const depts = departmentsToSend(departments, canChooseDepartments);
 
         await updateUser.mutateAsync({
           id: editing.id,
@@ -156,7 +177,7 @@ export default function PopupStaffForm({
         }
         notify(t("staff.updated"));
       } else {
-        const depts = departmentsToSend(departments, isSuperAdmin);
+        const depts = departmentsToSend(departments, canChooseDepartments);
 
         await createUser.mutateAsync({
           name: name.trim(),
@@ -200,7 +221,13 @@ export default function PopupStaffForm({
       >
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-lg font-bold text-emerald-700 dark:text-emerald-400">
-            {role === "TEACHER" ? <FaUserPlus /> : role === "VIEWER" ? <FaTv /> : <FaUserTie />}
+            {role === "TEACHER" ? (
+              <FaUserPlus />
+            ) : role === "VIEWER" ? (
+              <FaTv />
+            ) : (
+              <FaUserTie />
+            )}
             {isEdit ? t("staff.editTitle") : t("staff.addTitle")}
           </h2>
           <button
@@ -235,7 +262,9 @@ export default function PopupStaffForm({
             ))}
           </div>
           {role === "VIEWER" && (
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("staff.viewerHint")}</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {t("staff.viewerHint")}
+            </p>
           )}
         </div>
 
@@ -244,7 +273,11 @@ export default function PopupStaffForm({
           <label className="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-300">
             {t("staff.name")}
           </label>
-          <input value={name} onChange={(e) => setName(e.target.value)} className={fieldClass} />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={fieldClass}
+          />
         </div>
 
         {/* اسم المستخدم */}
@@ -273,6 +306,9 @@ export default function PopupStaffForm({
           label={t("staff.departments")}
           emptyHint={t("staff.allDepartmentsHint")}
           lockedHint={t("staff.departmentLocked")}
+          editableForAdmin={user?.role === "ADMIN"}
+          selectionRequired={user?.role === "ADMIN"}
+          requiredHint={t("staff.departmentSelectionRequired")}
         />
 
         {/* كلمة المرور — مطلوبة عند الإنشاء، اختيارية عند التعديل */}
@@ -292,7 +328,9 @@ export default function PopupStaffForm({
             <button
               type="button"
               onClick={() => setVisible((v) => !v)}
-              aria-label={t(visible ? "staff.hidePassword" : "staff.showPassword")}
+              aria-label={t(
+                visible ? "staff.hidePassword" : "staff.showPassword",
+              )}
               className="absolute inset-y-0 end-3 flex items-center text-gray-400 transition hover:text-gray-600 dark:hover:text-gray-200"
             >
               {visible ? <FaEyeSlash /> : <FaEye />}
@@ -300,7 +338,9 @@ export default function PopupStaffForm({
           </div>
           {tooShort && (
             <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">
-              {isEdit ? t("staff.passwordMinEight") : t("staff.passwordTooShort")}
+              {isEdit
+                ? t("staff.passwordMinEight")
+                : t("staff.passwordTooShort")}
             </p>
           )}
         </div>
@@ -356,7 +396,9 @@ export default function PopupStaffForm({
               <p className="mt-1 text-xs text-gray-400">{t("state.loading")}</p>
             )}
             {isEdit && (
-              <p className="mt-1 text-xs text-gray-400">{t("staff.halaqatSyncHint")}</p>
+              <p className="mt-1 text-xs text-gray-400">
+                {t("staff.halaqatSyncHint")}
+              </p>
             )}
           </div>
         )}
@@ -455,13 +497,15 @@ export default function PopupStaffForm({
                 className="flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2 font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
               >
                 <FaTrash />
-                {deleteUser.isPending ? t("staff.deleting") : t("staff.deleteAccount")}
+                {deleteUser.isPending
+                  ? t("staff.deleting")
+                  : t("staff.deleteAccount")}
               </button>
             </div>
           </div>
         </div>
       )}
     </div>,
-    document.body
+    document.body,
   );
 }

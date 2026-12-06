@@ -361,6 +361,7 @@ export function createDemoFajrLeaderboard(
         recitationPages: Math.max(0, 72 - student.id),
         recitationCount: Math.max(0, 32 - student.id % 12),
         assignmentCount: Math.max(0, 8 - student.id % 5),
+        awqaf_count: Math.max(0, 4 - student.id % 5),
         attendance: Math.max(68, 98 - student.id % 25),
         attendedDays: Math.max(14, 25 - student.id % 9),
         totalDays: 26,

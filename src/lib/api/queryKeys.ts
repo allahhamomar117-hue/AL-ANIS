@@ -65,4 +65,7 @@ export const qk = {
     list: (params?: unknown) => ["users", "list", params ?? null] as const,
     halaqat: (id: number) => ["users", id, "halaqat"] as const,
   },
+  mosques: {
+    settings: (id: number) => ["mosques", id, "settings"] as const,
+  },
 };

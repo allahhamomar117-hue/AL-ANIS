@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Award,
-  BookOpen,
+  BadgeCheck,
   Check,
   Flame,
   Medal,
@@ -75,7 +75,7 @@ export default function StudentBoard() {
       if (tab === "recitation")
         return (
           second.recitationPages - first.recitationPages ||
-          second.assignmentCount - first.assignmentCount
+          second.awqaf_count - first.awqaf_count
         );
       return (
         second.attendance - first.attendance ||
@@ -443,7 +443,7 @@ function Metric({
       : tab === "points"
         ? t("fajr.pointsValue")
         : tab === "recitation"
-          ? t("fajr.assignments", { count: student.assignmentCount })
+          ? t("fajr.awqafExams", { count: student.awqaf_count })
           : t("fajr.attendanceShort");
   return (
     <p
@@ -458,7 +458,7 @@ function Metric({
         {tab === "fajr" ? (
           <Flame className="inline size-4 text-orange-300" />
         ) : tab === "recitation" ? (
-          <BookOpen className="inline size-4" />
+          <BadgeCheck className="inline size-4" />
         ) : tab === "points" ? (
           <Trophy className="inline size-4" />
         ) : (

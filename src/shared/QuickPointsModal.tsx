@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useQuery } from "@tanstack/react-query";
 import { FaMinus, FaPlus, FaStar } from "react-icons/fa";
 import { useAuth } from "../context/authContext";
-import { useAddPoints, useDeductPoints, useHalaqat, useStudents } from "../lib/api/hooks";
-import { reasonPresets, type PointsOperation } from "../lib/pointsReasons";
+import { mosquesApi } from "../lib/api";
+import {
+  useAddPoints,
+  useDeductPoints,
+  useHalaqat,
+  useStudents,
+} from "../lib/api/hooks";
+import { qk } from "../lib/api/queryKeys";
+import type { PointsOperation } from "../lib/pointsReasons";
 
 type Operation = PointsOperation;
 
@@ -41,17 +49,21 @@ export default function QuickPointsModal({
   defaultStudentId?: number;
 }) {
   const { t } = useTranslation();
-  const { isTeacher, role } = useAuth();
+  const { isTeacher, role, user } = useAuth();
   /** الكتابة اليدوية للمدير وحده؛ المشرف كالأستاذ مقصور على الأزرار. */
   const canTypeAmount = role === "ADMIN";
 
   const [operation, setOperation] = useState<Operation>("add");
   const [halaqaId, setHalaqaId] = useState<number | "">(defaultHalaqaId ?? "");
-  const [studentId, setStudentId] = useState<number | "">(defaultStudentId ?? "");
+  const [studentId, setStudentId] = useState<number | "">(
+    defaultStudentId ?? "",
+  );
   const [amount, setAmount] = useState<number | "">("");
   const [reason, setReason] = useState("");
   /** رسالة النجاح ونبرتها — النبرة تُلتقط لحظة الحفظ لا وقت العرض. */
-  const [done, setDone] = useState<{ text: string; tone: Operation } | null>(null);
+  const [done, setDone] = useState<{ text: string; tone: Operation } | null>(
+    null,
+  );
 
   // المدرّس لا يختار حلقة: الخادم يقصر /students على حلقاته أصلاً
   // (‏applyScope في services/scope.ts)، فترك المرشّح فارغاً يعطيه طلاب
@@ -61,6 +73,11 @@ export default function QuickPointsModal({
   const students = useStudents({
     halaqaId: isTeacher || halaqaId === "" ? undefined : halaqaId,
     limit: 200,
+  });
+  const settings = useQuery({
+    queryKey: qk.mosques.settings(user?.mosqueId ?? 0),
+    queryFn: () => mosquesApi.settings(user!.mosqueId),
+    enabled: Boolean(user?.mosqueId),
   });
 
   const addPoints = useAddPoints();
@@ -79,13 +96,29 @@ export default function QuickPointsModal({
    */
   const amountLocked = !canTypeAmount;
   const presets = AMOUNT_PRESETS[operation];
-  const reasons = reasonPresets(t, operation);
+  const reasons =
+    operation === "add"
+      ? (settings.data?.data.quickAddReasons ?? [
+          "مكافأة بالدرس",
+          "مكافأة بالدرس الجماعي",
+          "حسن الخلق",
+          "حضور مبكر",
+        ])
+      : (settings.data?.data.quickDeductReasons ?? [
+          "خروج من الدرس",
+          "مشاغبة",
+          "كثرة الكلام",
+          "إساءة إلى أستاذ",
+          "إساءة إلى مشرف",
+        ]);
 
   const positive = typeof amount === "number" && amount > 0;
   const allowedAmount =
     positive && (!amountLocked || presets.includes(amount as number));
   const tooMuch =
-    operation === "deduct" && positive && selected ? amount > selected.points : false;
+    operation === "deduct" && positive && selected
+      ? amount > selected.points
+      : false;
   const valid = studentId !== "" && allowedAmount && !tooMuch;
 
   /**
@@ -123,7 +156,7 @@ export default function QuickPointsModal({
    */
   const switchOperation = (next: Operation) => {
     setOperation(next);
-    if (reasonPresets(t, operation).includes(reason)) setReason("");
+    if (reasons.includes(reason)) setReason("");
     // مقدار كُتب يدوياً لا يجوز أن يتسلّل إلى عمليةٍ مقيَّدة بالأزرار
     if (typeof amount === "number" && !AMOUNT_PRESETS[next].includes(amount)) {
       setAmount(canTypeAmount ? amount : "");
@@ -145,7 +178,8 @@ export default function QuickPointsModal({
       tone: operation,
       text: t("quickPoints.done", {
         name: selected.name,
-        delta: result.data.delta > 0 ? `+${result.data.delta}` : result.data.delta,
+        delta:
+          result.data.delta > 0 ? `+${result.data.delta}` : result.data.delta,
         balance: result.data.balance,
       }),
     });
@@ -214,7 +248,9 @@ export default function QuickPointsModal({
                 <select
                   value={halaqaId}
                   onChange={(e) => {
-                    setHalaqaId(e.target.value === "" ? "" : Number(e.target.value));
+                    setHalaqaId(
+                      e.target.value === "" ? "" : Number(e.target.value),
+                    );
                     setStudentId("");
                   }}
                   className={fieldClass}
@@ -238,12 +274,16 @@ export default function QuickPointsModal({
           </label>
           <select
             value={studentId}
-            onChange={(e) => setStudentId(e.target.value === "" ? "" : Number(e.target.value))}
+            onChange={(e) =>
+              setStudentId(e.target.value === "" ? "" : Number(e.target.value))
+            }
             className={fieldClass}
             disabled={students.isPending}
           >
             <option value="">
-              {students.isPending ? t("state.loading") : t("quickPoints.selectStudent")}
+              {students.isPending
+                ? t("state.loading")
+                : t("quickPoints.selectStudent")}
             </option>
             {list.map((s) => (
               <option key={s.id} value={s.id}>
@@ -253,7 +293,9 @@ export default function QuickPointsModal({
           </select>
 
           {!students.isPending && list.length === 0 && (
-            <p className="mt-1 text-xs text-gray-400">{t("quickPoints.noStudents")}</p>
+            <p className="mt-1 text-xs text-gray-400">
+              {t("quickPoints.noStudents")}
+            </p>
           )}
         </div>
 
@@ -269,7 +311,9 @@ export default function QuickPointsModal({
               type="number"
               min={1}
               value={amount}
-              onChange={(e) => setAmount(e.target.value === "" ? "" : Number(e.target.value))}
+              onChange={(e) =>
+                setAmount(e.target.value === "" ? "" : Number(e.target.value))
+              }
               className={fieldClass}
             />
           )}
@@ -312,7 +356,9 @@ export default function QuickPointsModal({
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
               {selected.points} {operation === "add" ? "+" : "−"} {amount} ={" "}
               <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                {operation === "add" ? selected.points + amount : selected.points - amount}
+                {operation === "add"
+                  ? selected.points + amount
+                  : selected.points - amount}
               </span>
             </p>
           )}
@@ -344,7 +390,7 @@ export default function QuickPointsModal({
                     : "bg-gray-100 text-gray-700 hover:bg-emerald-100 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-emerald-900/40"
                 }`}
               >
-                + {preset}
+                {operation === "add" ? "+" : "−"} {preset}
               </button>
             ))}
           </div>
@@ -393,6 +439,6 @@ export default function QuickPointsModal({
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

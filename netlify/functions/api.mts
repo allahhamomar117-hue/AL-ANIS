@@ -65,6 +65,8 @@ async function boot(): Promise<ServerlessHandler> {
     "points_assignment INTEGER NOT NULL DEFAULT 25",
     "student_board_enabled BOOLEAN NOT NULL DEFAULT TRUE",
     "student_board_paused_message TEXT DEFAULT 'جاري تحديث لوحة الأوائل وتدقيق النقاط... ترقّبوا النتائج قريباً بإذن الله ✨'",
+    "quick_add_reasons TEXT",
+    "quick_deduct_reasons TEXT",
   ];
   for (const column of mosqueSettingsColumns) {
     await db().exec(`ALTER TABLE mosques ADD COLUMN IF NOT EXISTS ${column}`);
