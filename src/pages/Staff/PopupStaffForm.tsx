@@ -105,16 +105,25 @@ export default function PopupStaffForm({
   );
   const halaqaIds = picked ?? assignedIds;
   const outsideAdminScope = (department: Department | null) =>
-    user?.role === "ADMIN" && user.adminScope === "SECTION" &&
+    user?.role === "ADMIN" &&
+    user.adminScope === "SECTION" &&
     (department === null || !user.departments.includes(department));
-  const assignableHalaqat = halaqat.filter((halaqa) => !outsideAdminScope(halaqa.department));
+  const assignableHalaqat = halaqat.filter(
+    (halaqa) => !outsideAdminScope(halaqa.department),
+  );
   const circleOptions = [
-    ...assignableHalaqat.map(({ id, name, department }) => ({ id, name, department })),
+    ...assignableHalaqat.map(({ id, name, department }) => ({
+      id,
+      name,
+      department,
+    })),
     ...(assigned.data ?? [])
       .filter((halaqa) => outsideAdminScope(halaqa.department))
       .map(({ id, name, department }) => ({ id, name, department })),
   ];
-  const hasOutsideAssignedCircle = (assigned.data ?? []).some((halaqa) => outsideAdminScope(halaqa.department));
+  const hasOutsideAssignedCircle = (assigned.data ?? []).some((halaqa) =>
+    outsideAdminScope(halaqa.department),
+  );
 
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
@@ -145,8 +154,10 @@ export default function PopupStaffForm({
   const passwordOk = isEdit
     ? password === "" || (password.length >= MIN_RESET && confirm === password)
     : password.length >= MIN_CREATE;
-  const teachingChangePending = isEdit &&
-    (role === "TEACHER" || (isDualRole && (teachingEnabled !== null || picked !== null))) &&
+  const teachingChangePending =
+    isEdit &&
+    (role === "TEACHER" ||
+      (isDualRole && (teachingEnabled !== null || picked !== null))) &&
     !assigned.isSuccess;
 
   const valid =
@@ -180,14 +191,23 @@ export default function PopupStaffForm({
           id: editing.id,
           name: name.trim(),
           role,
-          ...(depts !== undefined ? { sectionIds: role === "ADMIN" && adminScope === "MOSQUE" ? [...DEPARTMENTS] : depts } : {}),
+          ...(depts !== undefined
+            ? {
+                sectionIds:
+                  role === "ADMIN" && adminScope === "MOSQUE"
+                    ? [...DEPARTMENTS]
+                    : depts,
+              }
+            : {}),
           ...(role === "ADMIN" ? { adminScope } : {}),
           ...(canToggleActive ? { is_active: isActive } : {}),
           // الإرسال استبدال كامل، والقائمة محمّلة بالإسناد الحالي فلا يضيع منها شيء.
           // لا تُرسل قبل وصول الإسناد كي لا يُمحى بقائمة فارغة.
           ...(assigned.isSuccess && role === "TEACHER"
             ? { teachingCircleIds: halaqaIds }
-            : assigned.isSuccess && isDualRole && (teachingEnabled !== null || picked !== null)
+            : assigned.isSuccess &&
+                isDualRole &&
+                (teachingEnabled !== null || picked !== null)
               ? { teachingCircleIds: showTeaching ? halaqaIds : [] }
               : {}),
         });
@@ -204,7 +224,14 @@ export default function PopupStaffForm({
           name: name.trim(),
           password,
           role,
-          ...(depts !== undefined ? { sectionIds: role === "ADMIN" && adminScope === "MOSQUE" ? [...DEPARTMENTS] : depts } : {}),
+          ...(depts !== undefined
+            ? {
+                sectionIds:
+                  role === "ADMIN" && adminScope === "MOSQUE"
+                    ? [...DEPARTMENTS]
+                    : depts,
+              }
+            : {}),
           ...(role === "ADMIN" ? { adminScope } : {}),
           teachingCircleIds: needsHalaqat ? halaqaIds : [],
         });
@@ -266,7 +293,9 @@ export default function PopupStaffForm({
           <label className="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-300">
             {t("staff.role")}
           </label>
-          <div className={`grid gap-2 rounded-xl bg-gray-100 p-1 dark:bg-dark-light ${canCreateManagers ? "grid-cols-4" : "grid-cols-3"}`}>
+          <div
+            className={`grid gap-2 rounded-xl bg-gray-100 p-1 dark:bg-dark-light ${canCreateManagers ? "grid-cols-4" : "grid-cols-3"}`}
+          >
             {(canCreateManagers
               ? (["ADMIN", "TEACHER", "SUPERVISOR", "VIEWER"] as const)
               : (["TEACHER", "SUPERVISOR", "VIEWER"] as const)
@@ -319,7 +348,10 @@ export default function PopupStaffForm({
                 checked={adminScope === "SECTION"}
                 onChange={() => {
                   setAdminScope("SECTION");
-                  if (editing?.role === "ADMIN" && editing.adminScope === "MOSQUE") {
+                  if (
+                    editing?.role === "ADMIN" &&
+                    editing.adminScope === "MOSQUE"
+                  ) {
                     setDepartments([]);
                   }
                 }}
@@ -363,7 +395,10 @@ export default function PopupStaffForm({
             emptyHint={t("staff.allDepartmentsHint")}
             lockedHint={t("staff.departmentLocked")}
             editableForAdmin={canChooseDepartments}
-            selectionRequired={user?.role === "ADMIN" || (role === "ADMIN" && adminScope === "SECTION")}
+            selectionRequired={
+              user?.role === "ADMIN" ||
+              (role === "ADMIN" && adminScope === "SECTION")
+            }
             requiredHint={t("staff.departmentSelectionRequired")}
           />
         )}
@@ -452,24 +487,28 @@ export default function PopupStaffForm({
             ) : (
               <div className="flex flex-wrap gap-2">
                 {circleOptions.map((h) => {
-                  const locked = outsideAdminScope(h.department) && assignedIds.includes(h.id);
+                  const locked =
+                    outsideAdminScope(h.department) &&
+                    assignedIds.includes(h.id);
                   return (
-                  <button
-                    key={h.id}
-                    type="button"
-                    onClick={() => toggleHalaqa(h.id)}
-                    disabled={locked}
-                    title={locked ? t("staff.outsideTeachingLocked") : undefined}
-                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-70 ${
-                      halaqaIds.includes(h.id)
-                        ? "bg-emerald-500 text-white shadow"
-                        : "bg-gray-100 text-gray-700 hover:bg-emerald-100 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-emerald-900/40"
-                    }`}
-                  >
-                    {h.department
-                      ? `${h.name} - ${t(`departments.${h.department}`)}`
-                      : `${h.name} - ${t("staff.unassignedDepartment")}`}
-                  </button>
+                    <button
+                      key={h.id}
+                      type="button"
+                      onClick={() => toggleHalaqa(h.id)}
+                      disabled={locked}
+                      title={
+                        locked ? t("staff.outsideTeachingLocked") : undefined
+                      }
+                      className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-70 ${
+                        halaqaIds.includes(h.id)
+                          ? "bg-emerald-500 text-white shadow"
+                          : "bg-gray-100 text-gray-700 hover:bg-emerald-100 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-emerald-900/40"
+                      }`}
+                    >
+                      {h.department
+                        ? `${h.name} - ${t(`departments.${h.department}`)}`
+                        : `${h.name} - ${t("staff.unassignedDepartment")}`}
+                    </button>
                   );
                 })}
               </div>

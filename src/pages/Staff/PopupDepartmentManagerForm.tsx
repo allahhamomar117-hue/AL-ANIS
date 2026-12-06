@@ -27,7 +27,11 @@ import { useToast } from "../../shared/toast/toastContext";
  * ومدير القسم لا تُعرض له القائمة أصلاً: departmentToSend تُعيد له
  * undefined فيملأ الخادم قسمَه، وهو القسم الوحيد الذي يملك إسناده.
  */
-export default function PopupDepartmentManagerForm({ onClose }: { onClose: () => void }) {
+export default function PopupDepartmentManagerForm({
+  onClose,
+}: {
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const { notify } = useToast();
   const { user, isSuperAdmin } = useAuth();
@@ -44,7 +48,7 @@ export default function PopupDepartmentManagerForm({ onClose }: { onClose: () =>
    */
   const candidates = useMemo(
     () => (staff.data ?? []).filter((member) => member.id !== user?.id),
-    [staff.data, user?.id]
+    [staff.data, user?.id],
   );
 
   const selected = candidates.find((member) => member.id === userId);
@@ -200,11 +204,13 @@ export default function PopupDepartmentManagerForm({ onClose }: { onClose: () =>
             disabled={!valid}
             className="rounded-xl bg-amber-600 px-5 py-2 font-bold text-white transition hover:bg-amber-700 disabled:opacity-50"
           >
-            {updateUser.isPending ? t("state.saving") : t("staff.assignManager")}
+            {updateUser.isPending
+              ? t("state.saving")
+              : t("staff.assignManager")}
           </button>
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

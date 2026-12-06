@@ -76,12 +76,17 @@ export default function DepartmentsField({
 
   /** الترتيب من DEPARTMENTS لا من ترتيب النقر، فلا تقفز الرقاقات. */
   const toggle = (dept: Department) =>
-    onChange(DEPARTMENTS.filter((candidate) =>
-      availableDepartments.includes(candidate)
-        ? candidate === dept || (candidate !== dept && value.includes(candidate))
-        : value.includes(candidate),
-    ));
-  const outsideScope = value.filter((dept) => !availableDepartments.includes(dept));
+    onChange(
+      DEPARTMENTS.filter((candidate) =>
+        availableDepartments.includes(candidate)
+          ? candidate === dept ||
+            (candidate !== dept && value.includes(candidate))
+          : value.includes(candidate),
+      ),
+    );
+  const outsideScope = value.filter(
+    (dept) => !availableDepartments.includes(dept),
+  );
 
   return (
     <div>

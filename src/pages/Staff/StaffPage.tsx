@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FaEdit, FaTv, FaUserPlus, FaUserShield, FaUserTie } from "react-icons/fa";
+import {
+  FaEdit,
+  FaTv,
+  FaUserPlus,
+  FaUserShield,
+  FaUserTie,
+} from "react-icons/fa";
 import { useStaff } from "../../lib/api/hooks";
 import type { Role, StaffUser } from "../../lib/api/types";
 import { useAuth } from "../../context/authContext";
@@ -22,7 +28,9 @@ export default function StaffPage() {
   const { lang = "ar" } = useParams();
   const { isSuperAdmin, user } = useAuth();
 
-  const [form, setForm] = useState<{ role: Role; editing?: StaffUser } | null>(null);
+  const [form, setForm] = useState<{ role: Role; editing?: StaffUser } | null>(
+    null,
+  );
   /*
    * حالةٌ مستقلّة عن form لا وضعٌ ثالث داخله: نافذة تعيين مدير الدورة
    * لا تُنشئ حساباً ولا تحمل role ولا editing، فحشرها في الكائن نفسه
@@ -115,7 +123,10 @@ export default function StaffPage() {
         {staff.isPending ? (
           <LoadingState />
         ) : staff.isError ? (
-          <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
+          <ErrorState
+            error={staff.error}
+            onRetry={() => void staff.refetch()}
+          />
         ) : list.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-gray-300 py-16 text-center text-gray-400 dark:border-gray-600">
             {t("staff.empty")}
@@ -139,7 +150,11 @@ export default function StaffPage() {
                     </span>
                     {member.role === "ADMIN" && (
                       <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
-                        {t(member.adminScope === "MOSQUE" ? "staff.mosqueAdminBadge" : "staff.sectionAdminBadge")}
+                        {t(
+                          member.adminScope === "MOSQUE"
+                            ? "staff.mosqueAdminBadge"
+                            : "staff.sectionAdminBadge",
+                        )}
                       </span>
                     )}
                     {member.halaqatCount > 0 && (
@@ -147,7 +162,9 @@ export default function StaffPage() {
                         title={member.halaqatNames ?? undefined}
                         className="max-w-full truncate rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200"
                       >
-                        {t("staff.teachingBadge", { names: member.halaqatNames ?? "" })}
+                        {t("staff.teachingBadge", {
+                          names: member.halaqatNames ?? "",
+                        })}
                       </span>
                     )}
                     {/*
@@ -180,7 +197,9 @@ export default function StaffPage() {
                 <div className="flex shrink-0 gap-2">
                   {/* نافذة واحدة: البيانات والحلقات وكلمة المرور */}
                   <button
-                    onClick={() => setForm({ role: member.role, editing: member })}
+                    onClick={() =>
+                      setForm({ role: member.role, editing: member })
+                    }
                     className="flex items-center gap-2 rounded-xl bg-gray-100 px-3 py-2 text-sm font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-gray-700"
                   >
                     <FaEdit />
@@ -202,7 +221,9 @@ export default function StaffPage() {
       )}
 
       {assigningManager && (
-        <PopupDepartmentManagerForm onClose={() => setAssigningManager(false)} />
+        <PopupDepartmentManagerForm
+          onClose={() => setAssigningManager(false)}
+        />
       )}
     </div>
   );

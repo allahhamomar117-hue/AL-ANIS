@@ -4,9 +4,16 @@ import { db, type SqlParam } from "../db/index.js";
 import { dateOf } from "../db/sqlfn.js";
 import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { department, idParam, isoDate, today } from "../lib/schemas.js";
-import { denySupervisor } from "../middleware/auth.js";
+import { requireRole } from "../middleware/auth.js";
 import { countedSession } from "../services/attendanceSql.js";
-import { assertHalaqaAccess, assertStudentAccess, halaqaFilter, mosqueIdFor } from "../services/scope.js";
+import {
+  assertManagementHalaqaAccess,
+  assertManagementStudentAccess,
+  assertHalaqaAccess,
+  halaqaFilter,
+  managementHalaqaFilter,
+  mosqueIdFor,
+} from "../services/scope.js";
 import { surahByNumber } from "../lib/surahs.js";
 import { recitationPagesExpr } from "../services/recitationSql.js";
 import { visibleStudent } from "../services/studentSql.js";
@@ -48,7 +55,7 @@ function rangeClause(q: z.infer<typeof rangeSchema>, dateColumn: string, halaqaC
  */
 reportsRouter.get(
   "/leaderboard",
-  denySupervisor,
+  requireRole("ADMIN", "SUPERVISOR", "TEACHER", "VIEWER"),
   asyncHandler(async (req, res) => {
     const q = parse(
       rangeSchema.extend({
@@ -163,7 +170,7 @@ reportsRouter.get(
     }
 
     // المدرّس: لوحة الصدارة تقتصر على طلاب حلقاته
-    const scope = await halaqaFilter(req.user!, "s.halaqa_id");
+    const scope = await managementHalaqaFilter(req.user!, "s.halaqa_id");
     if (scope) {
       sql += ` AND ${scope.sql}`;
       params.push(...scope.params);
@@ -209,7 +216,7 @@ reportsRouter.get(
   asyncHandler(async (req, res) => {
     const { date } = parse(z.object({ date: isoDate.default(() => today()) }), req.query);
 
-    // كل أرقام اللوحة محصورة بنطاق المستخدم: المشرف يرى الكل، والمدرّس حلقاته
+    // لوحة اليوم تستخدم النطاق التشغيلي: أقسام المشرف وحلقاته التدريسية، وللمدرّس حلقاته
     const scopeOn = async (column: string) => {
       const filter = await halaqaFilter(req.user!, column);
       return {
@@ -472,7 +479,7 @@ reportsRouter.get(
   "/halaqat/:id",
   asyncHandler(async (req, res) => {
     const id = parse(idParam, req.params.id);
-    await assertHalaqaAccess(req.user!, id);
+    await assertManagementHalaqaAccess(req.user!, id);
 
     const q = parse(rangeSchema, { ...req.query, halaqaId: id });
 
@@ -533,7 +540,7 @@ reportsRouter.get(
   "/students/:id",
   asyncHandler(async (req, res) => {
     const id = parse(idParam, req.params.id);
-    await assertStudentAccess(req.user!, id);
+    await assertManagementStudentAccess(req.user!, id);
 
     const q = parse(rangeSchema.omit({ halaqaId: true }), req.query);
 

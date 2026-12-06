@@ -2,8 +2,8 @@
  * لوحة الإحصاءات الشاملة — أرقام المركز كلّه عبر كامل عمره، لا يوم واحد.
  *
  * تختلف عن /api/reports/dashboard: تلك بطاقات يومٍ واحد، وهذه تجميعات
- * تاريخية. الوصول محصور بالمدير (requireStudentManager = ADMIN) على مستوى
- * الراوتر لا على كل مسار، حتى لا يُنسى مع أي مسار يُضاف لاحقاً.
+ * تاريخية. الوصول على مستوى الراوتر للمدير والمشرف والمدرّس. تقارير
+ * المدير والمشرف تستخدم أقسام الإدارة فقط، والمدرّس حلقاته المسندة.
  *
  * ── قيد النطاق ───────────────────────────────────────────────────────
  * كان الملف بلا قيد نطاق داخل الاستعلامات، بحجّة أن المدير يرى كل
@@ -11,9 +11,8 @@
  * بقيت التجميعات مطلقة لقرأ من صفحة واحدة أرقامَ المعهد كلّه — وهي أشدّ
  * كشفاً من قائمة، لأنها تفصح عن حجم الأقسام الأخرى ونشاطها دفعةً واحدة.
  *
- * فكل تجميعة هنا مقيَّدة الآن بـ applyScope (أو applyStudentScope حيث لا
- * halaqa_id). والقيد يعيد `null` للمدير العام فيبقى استعلامه كما كان
- * حرفياً — لا كلفة عليه ولا تغيّر في أرقامه.
+ * فكل تجميعة هنا مقيَّدة الآن بنطاق الإدارة (أو الطلاب حيث لا halaqa_id)
+ * بلا دمج حلقات التدريس الإضافية لمدير القسم أو المشرف.
  *
  * القيد مكتوب بلغة النطاق العامّة لا بلغة الأقسام: لو فُتحت الصفحة يوماً
  * للمدرّس (راجع denySupervisor في middleware/auth) لقُيّدت أرقامه بحلقاته
@@ -32,8 +31,8 @@ import { requireRole } from "../middleware/auth.js";
 import { recitationPagesExpr } from "../services/recitationSql.js";
 import { countedSession } from "../services/attendanceSql.js";
 import {
-  applyScope,
-  applyStudentScope,
+  applyManagementScope,
+  applyManagementStudentScope,
   viewAsDepartment,
 } from "../services/scope.js";
 import { visibleStudent } from "../services/studentSql.js";
@@ -41,9 +40,10 @@ import { visibleStudent } from "../services/studentSql.js";
 export const statisticsRouter = Router();
 
 /*
- * المدير (ومدير النظام) والمدرّس. الأستاذ محصور بحلقاته المسندة إليه.
+ * المدير والمشرف ومدير النظام والمدرّس. نطاق التقارير إداري للإداريين
+ * وإشرافي للمشرف، والأستاذ محصور بحلقاته المسندة إليه.
  */
-statisticsRouter.use(requireRole("ADMIN", "TEACHER"));
+statisticsRouter.use(requireRole("ADMIN", "SUPERVISOR", "TEACHER"));
 
 /**
  * فلتر القسم الاختياري — لا أثر له إلا للمدير العام (راجع viewAsDepartment).
@@ -162,7 +162,7 @@ statisticsRouter.get(
        */
       const recitWhere: string[] = [];
       const recitParams: SqlParam[] = [];
-      await applyScope(user, "r.halaqa_id", recitWhere, recitParams);
+      await applyManagementScope(user, "r.halaqa_id", recitWhere, recitParams);
 
       /*
        * الجلسة الفارغة ليست يوم دوام (راجع services/attendanceSql.ts).
@@ -172,20 +172,20 @@ statisticsRouter.get(
        */
       const sessionWhere: string[] = [countedSession("s")];
       const sessionParams: SqlParam[] = [];
-      await applyScope(user, "s.halaqa_id", sessionWhere, sessionParams);
+      await applyManagementScope(user, "s.halaqa_id", sessionWhere, sessionParams);
 
       // الأوقاف لا halaqa_id فيها — الانتماء يمرّ بالطالب
       const awqafWhere: string[] = [];
       const awqafParams: SqlParam[] = [];
-      await applyStudentScope(user, "a.student_id", awqafWhere, awqafParams);
+      await applyManagementStudentScope(user, "a.student_id", awqafWhere, awqafParams);
 
       const studentWhere: string[] = [visibleStudent("")];
       const studentParams: SqlParam[] = [];
-      await applyScope(user, "halaqa_id", studentWhere, studentParams);
+      await applyManagementScope(user, "halaqa_id", studentWhere, studentParams);
 
       const halaqaWhere: string[] = ["is_active = TRUE"];
       const halaqaParams: SqlParam[] = [];
-      await applyScope(user, "id", halaqaWhere, halaqaParams);
+      await applyManagementScope(user, "id", halaqaWhere, halaqaParams);
       /*
        * الصفحات تُحسب بنفس تعبير لوحة الصدارة (recitationPagesExpr): السورة
        * بوزنها من جزء عمّ ونصف الصفحة 0.5. لو جُمعت هنا بـ COUNT(*) لظهر

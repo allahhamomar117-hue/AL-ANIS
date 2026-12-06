@@ -23,7 +23,9 @@
  *   صلاحية النظام الكاملة مستقلة في دور SUPER_ADMIN.
  *
  * ── نقطة الطيّ ───────────────────────────────────────────────────────
- * قيد القسم مطويّ داخل accessibleHalaqaIds. كل ما يستهلكها —
+ * قيد الرؤية التشغيلية مطويّ داخل accessibleHalaqaIds. التقارير
+ * الإدارية تستعمل managementHalaqaIds/managementStudentFilter عمداً
+ * كي لا تضمّ حلقات التدريس الإضافية. كل ما يستهلك accessibleHalaqaIds —
  * halaqaFilter و applyScope و assertHalaqaAccess و assertStudentAccess —
  * يصير مقسوماً تلقائياً. فلا يُضاف شرط department يدوياً في المسارات:
  * شرطٌ منسيّ في مسار واحد ثغرةُ تسريب، والطيّ يمنع نسيانه أصلاً.
@@ -174,6 +176,113 @@ export async function accessibleHalaqaIds(user: AuthUser): Promise<number[] | nu
   }
 
   return ownHalaqaIds(user);
+}
+
+/** حلقات التقارير الإدارية: أقسام الإدارة فقط، بلا حلقات التدريس الإضافية. */
+export async function managementHalaqaIds(user: AuthUser): Promise<number[] | null> {
+  if (user.role !== "ADMIN" && user.role !== "SUPERVISOR") {
+    return accessibleHalaqaIds(user);
+  }
+
+  const scope = departmentScope(user);
+  if (scope === null) {
+    const rows = await db().all<{ id: number }>(
+      "SELECT id FROM halaqat WHERE mosque_id = ?",
+      [mosqueIdFor(user)],
+    );
+    return rows.map((row) => row.id);
+  }
+  if (scope.length === 0) return [];
+
+  const rows = await db().all<{ id: number }>(
+    `SELECT id FROM halaqat
+     WHERE mosque_id = ? AND department IN (${scope.map(() => "?").join(", ")})`,
+    [mosqueIdFor(user), ...scope],
+  );
+  return rows.map((row) => row.id);
+}
+
+/** شرط SQL لنطاق الإدارة/الإشراف، مع إبقاء سلوك المعلم المنفرد كما هو. */
+export async function managementHalaqaFilter(
+  user: AuthUser,
+  column: string,
+): Promise<{ sql: string; params: number[] } | null> {
+  const ids = await managementHalaqaIds(user);
+  if (ids === null) return null;
+  if (ids.length === 0) return { sql: "1 = 0", params: [] };
+  return {
+    sql: `${column} IN (${ids.map(() => "?").join(", ")})`,
+    params: ids,
+  };
+}
+
+/** شرط SQL لنطاق الإدارة/الإشراف على الجداول التي لا تحمل halaqa_id. */
+export async function managementStudentFilter(
+  user: AuthUser,
+  column: string,
+): Promise<{ sql: string; params: number[] } | null> {
+  const ids = await managementHalaqaIds(user);
+  if (ids === null) return null;
+  if (ids.length === 0) return { sql: "1 = 0", params: [] };
+  return {
+    sql: `${column} IN (SELECT id FROM students
+                        WHERE halaqa_id IN (${ids.map(() => "?").join(", ")}))`,
+    params: ids,
+  };
+}
+
+/** نظير applyScope لنطاق الإدارة/الإشراف. */
+export async function applyManagementScope(
+  user: AuthUser,
+  column: string,
+  where: string[],
+  params: unknown[],
+): Promise<void> {
+  const filter = await managementHalaqaFilter(user, column);
+  if (!filter) return;
+  where.push(filter.sql);
+  params.push(...filter.params);
+}
+
+/** نظير applyStudentScope لنطاق الإدارة/الإشراف. */
+export async function applyManagementStudentScope(
+  user: AuthUser,
+  column: string,
+  where: string[],
+  params: unknown[],
+): Promise<void> {
+  const filter = await managementStudentFilter(user, column);
+  if (!filter) return;
+  where.push(filter.sql);
+  params.push(...filter.params);
+}
+
+/** يرفض تقرير الحلقة إن كانت الحلقة خارج نطاق الإدارة/الإشراف. */
+export async function assertManagementHalaqaAccess(
+  user: AuthUser,
+  halaqaId: number,
+): Promise<void> {
+  const ids = await managementHalaqaIds(user);
+  if (ids !== null && !ids.includes(halaqaId)) {
+    throw ApiError.forbidden("هذه الحلقة خارج نطاق الإدارة أو الإشراف");
+  }
+}
+
+/** يرفض تقرير الطالب إن كان طالبُه خارج نطاق الإدارة/الإشراف. */
+export async function assertManagementStudentAccess(
+  user: AuthUser,
+  studentId: number,
+): Promise<void> {
+  const student = await db().get<{ halaqaId: number | null }>(
+    `SELECT halaqa_id AS "halaqaId" FROM students
+     WHERE id = ? AND mosque_id = ?`,
+    [studentId, mosqueIdFor(user)],
+  );
+  if (!student) throw ApiError.notFound("الطالب غير موجود");
+  if (student.halaqaId === null) {
+    throw ApiError.forbidden("هذا الطالب غير مسند إلى حلقة ضمن نطاقك");
+  }
+  await assertManagementHalaqaAccess(user, student.halaqaId);
 }
 
 /**

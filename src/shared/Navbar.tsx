@@ -131,7 +131,8 @@ function StaffNavbar() {
     isTeacher,
     isAllMosques,
   } = useAuth();
-  const canManageMosqueSettings = isSuperAdmin || (me?.role === "ADMIN" && me.adminScope === "MOSQUE");
+  const canManageMosqueSettings =
+    isSuperAdmin || (me?.role === "ADMIN" && me.adminScope === "MOSQUE");
   const teacherHalaqat = useQuery({
     queryKey: ["navbar", "tribe-award-halaqat"],
     queryFn: () => halaqatApi.list({ mine: true }),
