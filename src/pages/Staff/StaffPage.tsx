@@ -148,10 +148,6 @@ export default function StaffPage() {
                       ))}
                   </div>
 
-                  <p className="mt-1 truncate text-xs text-gray-500 dark:text-gray-400" dir="ltr">
-                    {member.username ?? "—"}
-                  </p>
-
                   {member.role === "TEACHER" && (
                     <p className="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">
                       {member.halaqatNames ?? t("staff.noAssignedHalaqat")}

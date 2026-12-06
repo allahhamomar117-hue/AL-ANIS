@@ -54,6 +54,17 @@ async function boot(): Promise<ServerlessHandler> {
   }
 
   await initDb();
+  await db().run(
+    `UPDATE users
+     SET name = CASE
+           WHEN username IS NOT NULL AND TRIM(username) <> '' THEN TRIM(username)
+           ELSE name
+         END,
+         username = CASE
+           WHEN username IS NOT NULL AND TRIM(username) <> '' THEN TRIM(username)
+           ELSE name
+         END`,
+  );
   const mosqueSettingsColumns = [
     "points_attendance INTEGER NOT NULL DEFAULT 10",
     "points_recitation_excellent INTEGER NOT NULL DEFAULT 30",
@@ -93,7 +104,7 @@ async function boot(): Promise<ServerlessHandler> {
      * فتصل تالفة. القائمة تشمل ما قد يمرّ فعلاً من الدالة.
      */
     binary: ["image/*", "application/octet-stream"],
-  }) as ServerlessHandler;
+  }) as unknown as ServerlessHandler;
 }
 
 /**

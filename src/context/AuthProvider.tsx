@@ -86,10 +86,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const login = useCallback(
-    async (username: string, password: string) => {
+    async (name: string, password: string) => {
       // الترتيب مهم: نحصل على الرمز أولاً. تفريغ الذاكرة قبل ذلك يُطلق
       // إعادة جلب لـ /auth/me بلا رمز، فيفشل 401 ويُفسد الجلسة الجديدة.
-      const { user } = await authApi.login(username, password);
+      const { user } = await authApi.login(name, password);
       setSelectedMosqueId(null);
       setSelectedMosqueState(null);
       setMosqueOverride(null);

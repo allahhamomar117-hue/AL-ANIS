@@ -242,7 +242,7 @@ fajrLeaderboardRouter.get(
          LEFT JOIN (
            SELECT student_id, COUNT(*) AS count
            FROM awqaf_records
-           WHERE mosque_id = ? AND status IN ('passed', 'failed')
+           WHERE mosque_id = ? AND LOWER(status) = 'passed'
            GROUP BY student_id
          ) w ON w.student_id = s.id
          LEFT JOIN (

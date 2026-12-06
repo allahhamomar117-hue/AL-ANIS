@@ -38,7 +38,7 @@ export interface AuthContextValue {
   isLoading: boolean;
   /** خطأ الجلسة — 401 يعني لا جلسة صالحة. */
   error: unknown;
-  login: (username: string, password: string) => Promise<AuthUser>;
+  login: (name: string, password: string) => Promise<AuthUser>;
   logout: () => void;
   refresh: () => void;
   /** يبدّل نطاق السوبر أدمن ("all" = جميع الجوامع) ويحفظ الاختيار. */

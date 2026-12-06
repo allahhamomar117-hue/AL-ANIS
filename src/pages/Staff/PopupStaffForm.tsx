@@ -64,7 +64,6 @@ export default function PopupStaffForm({
 
   const isEdit = Boolean(editing);
   const [name, setName] = useState(editing?.name ?? "");
-  const [username, setUsername] = useState(editing?.username ?? "");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [visible, setVisible] = useState(false);
@@ -134,8 +133,7 @@ export default function PopupStaffForm({
     : password.length >= MIN_CREATE;
 
   const valid =
-    name.trim().length >= 2 &&
-    username.trim().length >= 3 &&
+    name.trim().length >= 3 &&
     passwordOk &&
     (user?.role !== "ADMIN" || departments.length > 0);
 
@@ -162,7 +160,6 @@ export default function PopupStaffForm({
         await updateUser.mutateAsync({
           id: editing.id,
           name: name.trim(),
-          username: username.trim(),
           role,
           ...(depts !== undefined ? { departments: depts } : {}),
           ...(canToggleActive ? { is_active: isActive } : {}),
@@ -181,7 +178,6 @@ export default function PopupStaffForm({
 
         await createUser.mutateAsync({
           name: name.trim(),
-          username: username.trim(),
           password,
           role,
           ...(depts !== undefined ? { departments: depts } : {}),
@@ -276,19 +272,6 @@ export default function PopupStaffForm({
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className={fieldClass}
-          />
-        </div>
-
-        {/* اسم المستخدم */}
-        <div>
-          <label className="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-300">
-            {t("staff.username")}
-          </label>
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            autoComplete="off"
             className={fieldClass}
           />
         </div>

@@ -47,6 +47,7 @@ INSERT INTO users (id, name, username, password_hash, phone_number, country_code
  (5, 'أ. ياسين محمود',   'yaseen',  'scrypt$daa1795d79518fc314669013da42a493$f4a4e72100eeae2e2810be536b3ebbce44682c8e05a5e5b6887c52a5d1cbf1f06e13b81d003b377cf1494b71be6d7000f81befb5b375a110fb0895ef824a0a1d', '930111005', '963', 'TEACHER',    1, '2025-10-12 11:25:00'),
  (6, 'أ. بلال الخطيب',   'bilal',   'scrypt$7a4018c436e76bb215eb5ca46d06cf7c$62ec6e40a9df3726c855394f6459bc309f11b0ad6989895dc66b3024c4c8cf1e2b5f79ac040fe388d21b712ec17371cf43ed0ba24e577fa19c5433e018125ee6', '930111006', '963', 'TEACHER',    0, '2025-09-18 14:05:00');
 
+UPDATE users SET name = TRIM(username), username = TRIM(username);
 
 -- ── الحلقات ──────────────────────────────────────────────────────────
 -- ثلاث مراحل، وحلقة معطّلة (أُغلقت) ليظهر فلتر «الحلقات الفعّالة».

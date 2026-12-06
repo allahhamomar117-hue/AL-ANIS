@@ -56,8 +56,6 @@ export type PointKind = "manual" | "attendance" | "recitation" | "adjustment" | 
 export interface AuthUser {
   id: number;
   name: string;
-  username: string | null;
-  /** اختياري: حسابات الكادر تُنشأ باسم مستخدم وكلمة مرور. */
   phone_number: string | null;
   country_code: string;
   role: Role;
@@ -140,6 +138,10 @@ export interface Student {
   /** جامع الطالب — يُعرض اسمه في وضع «جميع الجوامع» للسوبر أدمن. */
   mosqueId?: number;
   mosqueName?: string;
+}
+
+export interface StudentProfile extends Student {
+  passed_awqaf_count: number;
 }
 
 export interface HalaqaStudent {
@@ -412,7 +414,6 @@ export interface DailyReport {
 export interface StaffUser {
   id: number;
   name: string;
-  username: string | null;
   role: Role;
   /**
    * أقسام الحساب (علاقة متعدّد إلى متعدّد منذ الترقية 017).

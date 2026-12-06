@@ -30,6 +30,21 @@
 --   قبله وشاركها مصيرها. وما قبل أوّل علامة لا يُنفَّذ إطلاقاً.
 -- =====================================================================
 
+-- @fixup توحيد اسم الحساب مع الاسم القديم
+
+DO $$
+BEGIN
+  UPDATE users
+     SET name = CASE
+           WHEN username IS NOT NULL AND TRIM(username) <> '' THEN TRIM(username)
+           ELSE name
+         END,
+         username = CASE
+           WHEN username IS NOT NULL AND TRIM(username) <> '' THEN TRIM(username)
+           ELSE name
+         END;
+END $$;
+
 -- @fixup أعمدة التاريخ: text → date
 
 -- ── أعمدة التاريخ: text → date ───────────────────────────────────────

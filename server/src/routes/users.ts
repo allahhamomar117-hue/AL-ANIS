@@ -49,7 +49,7 @@ usersRouter.use(requireUserManager);
  * (‏GROUP_CONCAT مقابل string_agg) واللهجة لا تُعرف إلا بعد فتح الاتصال.
  */
 const selectUser = (): string => `
-  SELECT u.id, u.name, u.username, u.role,
+  SELECT u.id, u.name, u.role,
          (SELECT ${groupConcat("ud.department", ",")} FROM user_departments ud
             WHERE ud.user_id = u.id AND ud.mosque_id = u.mosque_id) AS "departmentsRaw",
          u.is_active AS "isActive",
@@ -246,12 +246,13 @@ async function activeAdminCount(mosqueId: number): Promise<number> {
   return row?.n ?? 0;
 }
 
-/** يرمي 409 إذا كان اسم المستخدم محجوزاً (الفهرس فريد، لكن الرسالة أوضح من هنا). */
-async function assertUsernameFree(username: string, exceptId?: number): Promise<void> {
-  const row = await db().get<{ id: number }>("SELECT id FROM users WHERE username = ?", [
-    username,
-  ]);
-  if (row && row.id !== exceptId) throw ApiError.conflict("اسم المستخدم محجوز");
+/** الاسم هو معرّف الدخول؛ يُفحص عمودا الاسم والاسم القديم أثناء التوافق. */
+async function assertNameFree(name: string, exceptId?: number): Promise<void> {
+  const row = await db().get<{ id: number }>(
+    "SELECT id FROM users WHERE TRIM(name) = ? OR TRIM(username) = ? LIMIT 1",
+    [name, name]
+  );
+  if (row && row.id !== exceptId) throw ApiError.conflict("الاسم مستخدم مسبقاً");
 }
 
 /** GET /api/users?role=TEACHER&includeInactive=1 — دليل الكادر. */
@@ -309,15 +310,14 @@ usersRouter.get(
 
 /**
  * POST /api/users — إنشاء حساب أستاذ أو مشرف.
- * اسم المستخدم وكلمة المرور مطلوبان: الحساب المُنشأ من هنا يُستعمل للدخول فوراً.
+ * الاسم وكلمة المرور مطلوبان: الاسم نفسه هو معرّف الدخول.
  */
 usersRouter.post(
   "/",
   asyncHandler(async (req, res) => {
     const body = parse(
       z.object({
-        name: z.string().trim().min(2),
-        username: z.string().trim().min(3),
+        name: z.string().trim().min(3).max(80),
         password: z.string().min(4),
         role: userRole.default("TEACHER"),
         departments: departmentsInput.optional(),
@@ -326,7 +326,7 @@ usersRouter.post(
       req.body
     );
 
-    await assertUsernameFree(body.username);
+    await assertNameFree(body.name);
     assertMayGrantAdmin(req.user!, body.role, null);
 
     if (req.user!.role === "ADMIN" && !body.departments?.length) {
@@ -349,7 +349,7 @@ usersRouter.post(
         // القاعدتين فلا يتضارب مع القيد الفريد (country_code, phone_number).
         `INSERT INTO users (mosque_id, name, username, password_hash, role)
          VALUES (?, ?, ?, ?, ?)`,
-        [mosqueIdFor(req.user!), body.name, body.username, hashPassword(body.password), body.role]
+        [mosqueIdFor(req.user!), body.name, body.name, hashPassword(body.password), body.role]
       );
 
       await syncUserDepartments(Number(info.lastInsertRowid), mosqueIdFor(req.user!), departments);
@@ -433,7 +433,7 @@ usersRouter.put(
 );
 
 /**
- * PATCH /api/users/:id — تعديل حساب: الاسم، اسم الدخول، كلمة المرور،
+ * PATCH /api/users/:id — تعديل حساب: الاسم، كلمة المرور،
  * الدور، التفعيل، والحلقات المسندة.
  */
 usersRouter.patch(
@@ -442,8 +442,7 @@ usersRouter.patch(
     const id = parse(idParam, req.params.id);
     const body = parse(
       z.object({
-        name: z.string().trim().min(2).optional(),
-        username: z.string().trim().min(3).optional(),
+        name: z.string().trim().min(3).max(80).optional(),
         password: z.string().min(4).optional(),
         role: userRole.optional(),
         departments: departmentsInput.optional(),
@@ -457,7 +456,6 @@ usersRouter.patch(
       id: number;
       mosque_id: number;
       name: string;
-      username: string | null;
       password_hash: string | null;
       phone_number: string | null;
       role: string;
@@ -476,7 +474,8 @@ usersRouter.patch(
       await loadDepartments(id)
     );
 
-    if (body.username) await assertUsernameFree(body.username, id);
+    const nextName = body.name ?? current.name;
+    if (body.name !== undefined) await assertNameFree(nextName, id);
 
     const nextRole = body.role ?? current.role;
     assertMayGrantAdmin(req.user!, nextRole, current.role);
@@ -508,8 +507,8 @@ usersRouter.patch(
                 role = ?, is_active = ?
           WHERE id = ? AND mosque_id = ?`,
         [
-          body.name ?? current.name,
-          body.username ?? current.username,
+          nextName,
+          nextName,
           body.password ? hashPassword(body.password) : current.password_hash,
           nextRole,
           nextActive,

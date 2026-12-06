@@ -112,7 +112,7 @@ export default function SettingsPage() {
                   className="truncate text-sm text-gray-500 dark:text-gray-400"
                   dir="ltr"
                 >
-                  {me.username}
+                  {me.name}
                 </p>
                 {isSuperAdmin ? (
                   <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 ring-1 ring-amber-300 dark:bg-amber-900/40 dark:text-amber-200 dark:ring-amber-700">

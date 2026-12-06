@@ -123,10 +123,10 @@ export const DEMO_FAJR_ATTENDANCE: DemoFajrAttendance[] = DEMO_STUDENTS.flatMap(
 });
 
 export const DEMO_STAFF: StaffUser[] = [
-  { id: 1, name: "المدير العام", username: "demo_admin", role: "ADMIN", departments: [], isActive: 1, createdAt: new Date().toISOString(), hasPassword: 1, halaqatCount: 0, halaqatNames: null },
-  { id: 2, name: "المشرف التربوي", username: "demo_supervisor", role: "SUPERVISOR", departments: [], isActive: 1, createdAt: new Date().toISOString(), hasPassword: 1, halaqatCount: 0, halaqatNames: null },
-  { id: 3, name: "الأستاذ أحمد", username: "demo_teacher", role: "TEACHER", departments: [], isActive: 1, createdAt: new Date().toISOString(), hasPassword: 1, halaqatCount: 3, halaqatNames: "حلقة النور، حلقة الهمة، حلقة البيان" },
-  { id: 4, name: "الأستاذ يوسف", username: "yusuf", role: "TEACHER", departments: [], isActive: 1, createdAt: new Date().toISOString(), hasPassword: 1, halaqatCount: 3, halaqatNames: "حلقة الإتقان، حلقة الفجر، حلقة الرواد" },
+  { id: 1, name: "demo_admin", role: "ADMIN", departments: [], isActive: 1, createdAt: new Date().toISOString(), hasPassword: 1, halaqatCount: 0, halaqatNames: null },
+  { id: 2, name: "demo_supervisor", role: "SUPERVISOR", departments: [], isActive: 1, createdAt: new Date().toISOString(), hasPassword: 1, halaqatCount: 0, halaqatNames: null },
+  { id: 3, name: "demo_teacher", role: "TEACHER", departments: [], isActive: 1, createdAt: new Date().toISOString(), hasPassword: 1, halaqatCount: 3, halaqatNames: "حلقة النور، حلقة الهمة، حلقة البيان" },
+  { id: 4, name: "yusuf", role: "TEACHER", departments: [], isActive: 1, createdAt: new Date().toISOString(), hasPassword: 1, halaqatCount: 3, halaqatNames: "حلقة الإتقان، حلقة الفجر، حلقة الرواد" },
 ];
 
 export const DEMO_ATTENDANCE_SESSIONS: AttendanceSession[] = DEMO_HALAQAT.flatMap((halaqa) =>
@@ -293,7 +293,6 @@ export function toDemoUser(role: DemoRole): AuthUser {
   return {
     id: staff?.id ?? 1,
     name: staff?.name ?? "زائر تجريبي",
-    username: staff?.username ?? null,
     phone_number: null,
     country_code: "963",
     role,

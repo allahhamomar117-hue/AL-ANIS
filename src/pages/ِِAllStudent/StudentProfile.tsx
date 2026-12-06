@@ -1,6 +1,7 @@
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { MdPerson, MdSchool, MdStars, MdEventAvailable, MdContentCopy } from "react-icons/md";
+import { Award } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { useStudent, useStudentPoints } from "../../lib/api/hooks";
@@ -67,7 +68,7 @@ export default function StudentProfile() {
         </div>
 
         {/* ===== Stats ===== */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <StatCard icon={<MdStars />} label={t("studentProfile.points")} value={student.points} />
           {/* الحضور: الأيام أوضح من نسبة مجرّدة — كم يوماً حضر من كم يوم دوام */}
           <StatCard
@@ -90,6 +91,11 @@ export default function StudentProfile() {
             icon={<MdPerson />}
             label={t("studentProfile.birthDate")}
             value={student.birthDate || t("common.none")}
+          />
+          <StatCard
+            icon={<Award />}
+            label={t("studentProfile.passedAwqaf")}
+            value={student.passed_awqaf_count}
           />
         </div>
 

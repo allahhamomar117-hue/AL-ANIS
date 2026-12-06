@@ -35,6 +35,7 @@ import type {
   StaffUser,
   StatisticsDashboard,
   Student,
+  StudentProfile,
   StudentStatus,
   StudentStats,
 } from "./types";
@@ -45,10 +46,10 @@ export { api, ApiError, getToken, setToken } from "./client";
 /* ==================== الدخول ==================== */
 
 export const authApi = {
-  /** تسجيل الدخول باسم المستخدم وكلمة المرور. */
-  login: async (username: string, password: string) => {
+  /** تسجيل الدخول بالاسم وكلمة المرور. */
+  login: async (name: string, password: string) => {
     const result = await api.post<{ token: string; user: AuthUser }>("/auth/login", {
-      username,
+      name,
       password,
     });
     setToken(result.token);
@@ -89,7 +90,6 @@ export const mosquesApi = {
     slug: string;
     logoUrl?: string | null;
     adminName: string;
-    adminUsername: string;
     adminPassword: string;
   }) => api.post<{ data: PublicMosque }>("/mosques", body),
   update: (id: number, body: Partial<Pick<PublicMosque, "name" | "slug" | "logoUrl" | "isActive">>) =>
@@ -157,7 +157,7 @@ export const studentsApi = {
     offset?: number;
   }) => api.get<Paged<Student>>("/students", params),
 
-  get: (id: number) => api.get<{ data: Student; stats: StudentStats }>(`/students/${id}`),
+  get: (id: number) => api.get<{ data: StudentProfile; stats: StudentStats }>(`/students/${id}`),
 
   create: (body: {
     name: string;
@@ -395,7 +395,6 @@ export const usersApi = {
    */
   create: (body: {
     name: string;
-    username: string;
     password: string;
     role?: Role;
     departments?: Department[];
@@ -406,7 +405,6 @@ export const usersApi = {
     id: number,
     body: Partial<{
       name: string;
-      username: string;
       password: string;
       role: Role;
       departments: Department[];

@@ -26,23 +26,40 @@ function normalizeUsername(value: string): string {
   return value.replace(/[\s\u00a0\u200e\u200f\u2066-\u2069]+/g, " ").trim().toLowerCase();
 }
 
-/** يبحث عن المستخدم بالمطابقة التامة أولاً، ثم بالمقارنة الموحَّدة. */
-async function findUserByUsername(username: string) {
-  type Row = { id: number; username: string | null; password_hash: string | null };
+/** يبحث بالاسم الأساسي أولاً، ثم يدعم عمود username القديم أثناء الترحيل. */
+async function findUserByName(name: string) {
+  type Row = {
+    id: number;
+    name: string;
+    username: string | null;
+    password_hash: string | null;
+  };
 
-  const exact = await db().get<Row>(
-    "SELECT id, username, password_hash FROM users WHERE username = ? AND is_active = TRUE",
-    [username.trim()]
+  const byName = await db().get<Row>(
+    `SELECT id, name, username, password_hash FROM users
+     WHERE TRIM(name) = TRIM(?) AND is_active = TRUE ORDER BY id LIMIT 1`,
+    [name]
   );
-  if (exact) return exact;
+  if (byName) return byName;
+
+  const byLegacyUsername = await db().get<Row>(
+    `SELECT id, name, username, password_hash FROM users
+     WHERE TRIM(username) = TRIM(?) AND is_active = TRUE ORDER BY id LIMIT 1`,
+    [name]
+  );
+  if (byLegacyUsername) return byLegacyUsername;
 
   // الجدول صغير (حسابات كادر)، فالمسح هنا أرخص من دوال SQL نصية معقّدة
-  const target = normalizeUsername(username);
+  const target = normalizeUsername(name);
   const rows = await db().all<Row>(
-    "SELECT id, username, password_hash FROM users WHERE is_active = TRUE"
+    "SELECT id, name, username, password_hash FROM users WHERE is_active = TRUE"
   );
 
-  return rows.find((row) => row.username && normalizeUsername(row.username) === target);
+  return rows.find(
+    (row) =>
+      normalizeUsername(row.name) === target ||
+      (row.username !== null && normalizeUsername(row.username) === target)
+  );
 }
 
 /** يبني كائن المستخدم المُعاد للواجهة: الدور والحلقة المرتبطة به. */
@@ -50,13 +67,12 @@ async function publicUser(id: number) {
   const user = await db().get<{
     id: number;
     name: string;
-    username: string | null;
     phone_number: string | null;
     country_code: string;
     role: Role;
     mosque_id: number | null;
   }>(
-    `SELECT u.id, u.name, u.username, u.phone_number, u.country_code, u.role, u.mosque_id
+    `SELECT u.id, u.name, u.phone_number, u.country_code, u.role, u.mosque_id
      FROM users u WHERE u.id = ?`,
     [id]
   );
@@ -119,14 +135,14 @@ async function publicUser(id: number) {
 
 /**
  * POST /api/auth/login
- * تسجيل الدخول باسم المستخدم وكلمة المرور.
+ * تسجيل الدخول بالاسم وكلمة المرور.
  */
 authRouter.post(
   "/login",
   asyncHandler(async (req, res) => {
     const body = parse(
       z.object({
-        username: z.string().trim().min(1, "اسم المستخدم مطلوب"),
+        name: z.string().trim().min(1, "الاسم مطلوب"),
         password: z.string().min(1, "كلمة المرور مطلوبة"),
         fcm_token: z.string().optional(),
       }),
@@ -134,25 +150,25 @@ authRouter.post(
     );
 
     try {
-      const row = await findUserByUsername(body.username);
+      const row = await findUserByName(body.name);
 
       if (!row) {
         // نسجّل السبب الحقيقي في الطرفية، ونُعيد للمستخدم رسالة عامة
-        console.warn(`[auth/login] لا يوجد مستخدم فعّال باسم "${body.username}"`);
-        throw ApiError.unauthorized("اسم المستخدم أو كلمة المرور غير صحيحة");
+        console.warn(`[auth/login] لا يوجد مستخدم فعّال باسم "${body.name}"`);
+        throw ApiError.unauthorized("الاسم أو كلمة المرور غير صحيحة");
       }
 
       if (!row.password_hash) {
         console.warn(
-          `[auth/login] المستخدم "${body.username}" (id=${row.id}) بلا كلمة مرور — ` +
+          `[auth/login] المستخدم "${body.name}" (id=${row.id}) بلا كلمة مرور — ` +
             "شغّل npm run db:seed أو عيّن كلمة مرور له"
         );
         throw ApiError.unauthorized("هذا الحساب بلا كلمة مرور. راجع المشرف.");
       }
 
       if (!verifyPassword(body.password, row.password_hash)) {
-        console.warn(`[auth/login] كلمة مرور خاطئة للمستخدم "${body.username}"`);
-        throw ApiError.unauthorized("اسم المستخدم أو كلمة المرور غير صحيحة");
+        console.warn(`[auth/login] كلمة مرور خاطئة للمستخدم "${body.name}"`);
+        throw ApiError.unauthorized("الاسم أو كلمة المرور غير صحيحة");
       }
 
       if (body.fcm_token) {
@@ -166,7 +182,7 @@ authRouter.post(
       if (!user.mosque.isActive && user.role !== "SUPER_ADMIN") {
         throw ApiError.forbidden("هذا الجامع غير مفعّل حالياً. يرجى التواصل مع إدارة النظام.");
       }
-      console.log(`[auth/login] دخول ناجح: "${user.username ?? user.name}" (${user.role})`);
+      console.log(`[auth/login] دخول ناجح: "${user.name}" (${user.role})`);
 
       res.json({ token: signToken({ id: row.id, mosqueId: user.mosqueId }), user });
     } catch (error) {
@@ -175,7 +191,7 @@ authRouter.post(
 
       const message = error instanceof Error ? error.message : String(error);
       console.error("[auth/login] فشل غير متوقع:", {
-        username: body.username,
+        name: body.name,
         error: message,
         code: (error as { code?: string }).code,
       });

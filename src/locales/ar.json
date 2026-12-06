@@ -362,6 +362,7 @@
     "attendance": "نسبة الحضور",
     "halaqa": "الحلقة",
     "birthDate": "المواليد",
+    "passedAwqaf": "سبور الأوقاف الناجحة",
     "tabs": {
       "info": "البيانات",
       "recitation": "التسميع",
@@ -461,12 +462,12 @@
     "title": "تسجيل الدخول",
     "otpTitle": "لقد تم إرسال رمز التحقق إلى الرقم",
     "home": "العودة إلى الصفحة الرئيسية",
-    "username": "اسم المستخدم",
-    "usernamePlaceholder": "أدخل اسم المستخدم",
+    "name": "الاسم",
+    "namePlaceholder": "أدخل الاسم",
     "password": "كلمة المرور",
     "submit": "دخول",
     "failed": "تعذّر تسجيل الدخول",
-    "missingFields": "أدخل اسم المستخدم وكلمة المرور",
+    "missingFields": "أدخل الاسم وكلمة المرور",
     "switchLanguage": "التبديل إلى الإنجليزية"
   },
   "demo": {
@@ -524,7 +525,7 @@
     "tvTop": "أبطال الفجر",
     "recitationPages": "{{count}} صفحة تسميع",
     "assignments": "{{count}} مقرر منجز",
-    "awqafExams": "{{count}} سبر أوقاف",
+    "awqafExams": "{{count}} سبر ناجح",
     "todayCard": {
       "label": "صلاة الفجر اليوم",
       "text": "صلى الفجر اليوم: {{prayed}} من {{total}} طالباً",
@@ -581,7 +582,7 @@
       "title": "إعدادات الحساب",
       "logout": "تسجيل الخروج",
       "logoutConfirmTitle": "تأكيد تسجيل الخروج",
-      "logoutConfirmMessage": "هل أنت متأكد من تسجيل الخروج؟ ستحتاج إلى إدخال اسم المستخدم وكلمة المرور مرّة أخرى."
+      "logoutConfirmMessage": "هل أنت متأكد من تسجيل الخروج؟ ستحتاج إلى إدخال الاسم وكلمة المرور مرّة أخرى."
     },
     "preferences": {
       "title": "التفضيلات",
@@ -681,7 +682,6 @@
     "processing": "جارٍ تجهيز الصورة…",
     "adminDetails": "بيانات مدير الجامع الأول",
     "adminName": "اسم المدير",
-    "adminUsername": "اسم المستخدم",
     "adminPassword": "كلمة المرور (8 أحرف على الأقل)",
     "create": "إنشاء الجامع",
     "creating": "جارٍ الإنشاء…",
@@ -731,7 +731,6 @@
     "editTitle": "تعديل الحساب",
     "role": "الدور",
     "name": "الاسم",
-    "username": "اسم المستخدم",
     "password": "كلمة المرور",
     "halaqat": "الحلقات المخصّصة",
     "noHalaqat": "لا توجد حلقات بعد",

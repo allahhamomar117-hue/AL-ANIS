@@ -8,12 +8,12 @@ import { addPoints } from "../services/points.js";
 import { hashPassword } from "../lib/password.js";
 
 const teachers = [
-  // اسم الدخول وكلمة المرور لكل حساب — بيانات تجريبية للتطوير المحلي
-  { name: "أيهم شعرية", username: "أيهم شعرية", password: "123", phone: "930000001", role: "TEACHER" },
-  { name: "أ. عمر خالد", username: "عمر خالد", password: "123", phone: "930000002", role: "TEACHER" },
-  { name: "أ. ياسين محمود", username: "ياسين محمود", password: "123", phone: "930000003", role: "TEACHER" },
-  { name: "أ. محمد أحمد", username: "محمد أحمد", password: "123", phone: "930000004", role: "TEACHER" },
-  { name: "عمار شهوري", username: "عمار شهوري", password: "123", phone: "930000000", role: "ADMIN" },
+  // الاسم المخزّن هو أيضاً معرّف الدخول.
+  { name: "أيهم شعرية", password: "123", phone: "930000001", role: "TEACHER" },
+  { name: "عمر خالد", password: "123", phone: "930000002", role: "TEACHER" },
+  { name: "ياسين محمود", password: "123", phone: "930000003", role: "TEACHER" },
+  { name: "محمد أحمد", password: "123", phone: "930000004", role: "TEACHER" },
+  { name: "عمار شهوري", password: "123", phone: "930000000", role: "ADMIN" },
 ];
 
 /** teacher = فهرس الأستاذ في مصفوفة teachers أعلاه. */
@@ -70,7 +70,7 @@ async function main(): Promise<void> {
       const info = await db().run(
         `INSERT INTO users (name, username, password_hash, phone_number, country_code, role)
          VALUES (?, ?, ?, ?, '963', ?)`,
-        [t.name, t.username, hashPassword(t.password), t.phone, t.role]
+        [t.name, t.name, hashPassword(t.password), t.phone, t.role]
       );
       userIds.push(info.lastInsertRowid);
     }

@@ -23,7 +23,6 @@ const emptyForm = {
   name: "",
   slug: "",
   adminName: "",
-  adminUsername: "",
   adminPassword: "",
 };
 
@@ -376,22 +375,6 @@ export default function MosquesPage() {
                   }
                   required
                   maxLength={160}
-                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-600 dark:bg-dark-light"
-                />
-              </label>
-              <label className="space-y-1.5">
-                <span className="text-sm font-bold">
-                  {t("mosquesPage.adminUsername")}
-                </span>
-                <input
-                  value={form.adminUsername}
-                  onChange={(event) =>
-                    setForm({ ...form, adminUsername: event.target.value })
-                  }
-                  required
-                  minLength={3}
-                  maxLength={80}
-                  dir="ltr"
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-600 dark:bg-dark-light"
                 />
               </label>

@@ -9,7 +9,7 @@ import { ApiError } from "../../lib/api";
 import { activateDemoMode } from "../../demo/demoStore";
 import logo from "../../assets/logo.png";
 
-/** تسجيل الدخول باسم المستخدم وكلمة المرور. */
+/** تسجيل الدخول بالاسم وكلمة المرور. */
 export default function LoginPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -17,7 +17,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const queryClient = useQueryClient();
 
-  const [username, setUsername] = useState("");
+  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -29,7 +29,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!username.trim() || !password) {
+    if (!name.trim() || !password) {
       setError(t("login.missingFields"));
       return;
     }
@@ -38,7 +38,7 @@ export default function LoginPage() {
     setError("");
 
     try {
-      await login(username.trim(), password);
+      await login(name.trim(), password);
       navigate(from && from !== "/login" ? from : "/ar", { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("login.failed"));
@@ -93,19 +93,19 @@ export default function LoginPage() {
           </h1>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* اسم المستخدم */}
+            {/* الاسم */}
             <div>
               <label className="mb-1 block text-sm font-semibold text-gray-700">
-                {t("login.username")}
+                {t("login.name")}
               </label>
               <div className="relative">
                 <FaUser className="absolute top-1/2 -translate-y-1/2 start-4 text-gray-400" />
                 <input
                   type="text"
                   autoComplete="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder={t("login.usernamePlaceholder")}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t("login.namePlaceholder")}
                   className={fieldClass}
                 />
               </div>

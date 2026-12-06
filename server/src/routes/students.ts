@@ -201,11 +201,17 @@ studentsRouter.get(
           [id, mosqueIdFor(req.user!)]
     );
 
+    const passedAwqaf = await db().get<{ count: number }>(
+      `SELECT COUNT(*) AS count FROM awqaf_records
+       WHERE student_id = ? AND mosque_id = ? AND LOWER(status) = 'passed'`,
+      [id, mosqueIdFor(req.user!)]
+    );
+
     const sessions = attendance?.total ?? 0;
     const attended = attendance?.attended ?? 0;
 
     res.json({
-      data: student,
+      data: { ...student, passed_awqaf_count: Number(passedAwqaf?.count ?? 0) },
       stats: {
         attendance: {
           sessions,

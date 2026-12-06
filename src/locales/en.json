@@ -362,6 +362,7 @@
     "attendance": "Attendance",
     "halaqa": "Halaqa",
     "birthDate": "Birth Date",
+    "passedAwqaf": "Passed Awqaf",
     "tabs": {
       "info": "Info",
       "recitation": "Recitation",
@@ -461,12 +462,12 @@
     "title": "Sign in",
     "otpTitle": "A verification code was sent to",
     "home": "Back to home",
-    "username": "Username",
-    "usernamePlaceholder": "Enter your username",
+    "name": "Name",
+    "namePlaceholder": "Enter your name",
     "password": "Password",
     "submit": "Sign in",
     "failed": "Sign-in failed",
-    "missingFields": "Enter username and password",
+    "missingFields": "Enter name and password",
     "switchLanguage": "Switch to Arabic"
   },
   "demo": {
@@ -524,7 +525,7 @@
     "tvTop": "Fajr champions",
     "recitationPages": "{{count}} recited pages",
     "assignments": "{{count}} assignments",
-    "awqafExams": "{{count}} Awqaf exams",
+    "awqafExams": "{{count}} Passed Awqaf",
     "todayCard": {
       "label": "Fajr prayer today",
       "text": "Prayed Fajr today: {{prayed}} of {{total}} students",
@@ -581,7 +582,7 @@
       "title": "Account settings",
       "logout": "Sign out",
       "logoutConfirmTitle": "Confirm sign out",
-      "logoutConfirmMessage": "Are you sure you want to sign out? You will need to enter your username and password again."
+      "logoutConfirmMessage": "Are you sure you want to sign out? You will need to enter your name and password again."
     },
     "preferences": {
       "title": "Preferences",
@@ -681,7 +682,6 @@
     "processing": "Processing…",
     "adminDetails": "First mosque administrator",
     "adminName": "Administrator name",
-    "adminUsername": "Username",
     "adminPassword": "Password (at least 8 characters)",
     "create": "Create mosque",
     "creating": "Creating…",
@@ -731,7 +731,6 @@
     "editTitle": "Edit account",
     "role": "Role",
     "name": "Name",
-    "username": "Username",
     "password": "Password",
     "halaqat": "Assigned halaqat",
     "noHalaqat": "No halaqat yet",

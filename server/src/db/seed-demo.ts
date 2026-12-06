@@ -92,11 +92,10 @@ const TEACHER_NAMES = [
 ];
 
 const staff = [
-  { name: "المدير التجريبي", username: "demo_admin", phone: "900000001", role: "ADMIN" },
-  { name: "المشرف التجريبي", username: "demo_supervisor", phone: "900000002", role: "SUPERVISOR" },
-  ...TEACHER_NAMES.map((name, i) => ({
-    name,
-    username: i === 0 ? "demo_teacher" : `demo_teacher${i + 1}`,
+  { name: "demo_admin", phone: "900000001", role: "ADMIN" },
+  { name: "demo_supervisor", phone: "900000002", role: "SUPERVISOR" },
+  ...TEACHER_NAMES.map((_, i) => ({
+    name: i === 0 ? "demo_teacher" : `demo_teacher${i + 1}`,
     phone: `9000000${String(i + 3).padStart(2, "0")}`,
     role: "TEACHER" as const,
   })),
@@ -255,7 +254,7 @@ export async function seedDemo(): Promise<void> {
       const info = await db().run(
         `INSERT INTO users (name, username, password_hash, phone_number, country_code, role, created_at)
          VALUES (?, ?, ?, ?, '963', ?, ?)`,
-        [s.name, s.username, hashPassword(DEMO_PASSWORD), s.phone, s.role, createdAt]
+        [s.name, s.name, hashPassword(DEMO_PASSWORD), s.phone, s.role, createdAt]
       );
       userIds.push(info.lastInsertRowid);
     }
@@ -551,7 +550,7 @@ export async function seedDemo(): Promise<void> {
     TEACHER: "أستاذ",
   };
   for (const s of staff) {
-    console.log(`    ${roleLabel[s.role]} | ${s.username.padEnd(16)} | ${DEMO_PASSWORD}  (${s.name})`);
+    console.log(`    ${roleLabel[s.role]} | ${s.name.padEnd(16)} | ${DEMO_PASSWORD}`);
   }
   console.log("  ─────────────────────────────────────────");
 }

@@ -16,7 +16,7 @@ const logoSchema = z.union([
   z.string().startsWith("data:image/"),
 ]);
 
-function normalizedUsername(value: string): string {
+function normalizedName(value: string): string {
   return value.replace(/[\s\u00a0\u200e\u200f\u2066-\u2069]+/g, " ").trim().toLowerCase();
 }
 
@@ -66,8 +66,7 @@ mosquesRouter.post(
         name: z.string().trim().min(1).max(160),
         slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
         logoUrl: logoSchema.nullable().optional(),
-        adminName: z.string().trim().min(1).max(160),
-        adminUsername: z.string().trim().min(3).max(80),
+        adminName: z.string().trim().min(3).max(80),
         adminPassword: z.string().min(8).max(200),
       }),
       req.body
@@ -77,9 +76,18 @@ mosquesRouter.post(
       if (await tx.get("SELECT id FROM mosques WHERE slug = ?", [body.slug])) {
         throw ApiError.conflict("معرّف الجامع مستخدم مسبقاً");
       }
-      const users = await tx.all<{ username: string | null }>("SELECT username FROM users WHERE username IS NOT NULL");
-      if (users.some((user) => normalizedUsername(user.username!) === normalizedUsername(body.adminUsername))) {
-        throw ApiError.conflict("اسم المستخدم مستخدم مسبقاً");
+      const users = await tx.all<{ name: string; username: string | null }>(
+        "SELECT name, username FROM users"
+      );
+      const adminName = normalizedName(body.adminName);
+      if (
+        users.some(
+          (user) =>
+            normalizedName(user.name) === adminName ||
+            (user.username !== null && normalizedName(user.username) === adminName)
+        )
+      ) {
+        throw ApiError.conflict("الاسم مستخدم مسبقاً");
       }
 
       const inserted = await tx.run(
@@ -88,7 +96,7 @@ mosquesRouter.post(
       );
       await tx.run(
         "INSERT INTO users (mosque_id, name, username, password_hash, role) VALUES (?, ?, ?, ?, 'ADMIN')",
-        [inserted.lastInsertRowid, body.adminName, body.adminUsername, hashPassword(body.adminPassword)]
+        [inserted.lastInsertRowid, body.adminName, body.adminName, hashPassword(body.adminPassword)]
       );
       return tx.get(
         `SELECT id, name, slug, logo_url AS "logoUrl", is_active AS "isActive"
