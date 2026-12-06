@@ -518,7 +518,7 @@ export async function handleDemoApiRequest(
     updateDemoData((data) => {
       const id = nextId(data.staff.map((staff) => staff.id));
       const role = bodyRecord.role === "TEACHER" || bodyRecord.role === "SUPERVISOR" ? bodyRecord.role : "ADMIN";
-      created = { id, name: stringOf(bodyRecord.name, "موظف جديد"), role, departments: [], isActive: 1, createdAt: new Date().toISOString(), hasPassword: 1, halaqatCount: 0, halaqatNames: null };
+      created = { id, name: stringOf(bodyRecord.name, "موظف جديد"), role, adminScope: bodyRecord.adminScope === "MOSQUE" ? "MOSQUE" : "SECTION", departments: [], isActive: 1, createdAt: new Date().toISOString(), hasPassword: 1, halaqatCount: 0, halaqatNames: null };
       data.staff.push(created as (typeof data.staff)[number]);
     });
     return { data: created };

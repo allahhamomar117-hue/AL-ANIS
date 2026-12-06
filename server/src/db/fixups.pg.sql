@@ -593,6 +593,7 @@ ON CONFLICT (id) DO NOTHING;
 SELECT setval(pg_get_serial_sequence('mosques', 'id'), GREATEST(COALESCE((SELECT MAX(id) FROM mosques), 1), 1), TRUE);
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_scope TEXT NOT NULL DEFAULT 'MOSQUE';
 ALTER TABLE user_departments ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
 ALTER TABLE halaqat ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
 ALTER TABLE teacher_halaqat ADD COLUMN IF NOT EXISTS mosque_id INTEGER NOT NULL DEFAULT 1 REFERENCES mosques (id);
@@ -644,3 +645,24 @@ END $$;
 ALTER TABLE awqaf_records ADD COLUMN IF NOT EXISTS juz_list TEXT;
 UPDATE awqaf_records SET juz_list = CAST(juz AS TEXT)
 WHERE juz_list IS NULL AND juz IS NOT NULL;
+
+-- @fixup نطاق المديرين القديم
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'users_admin_scope_check'
+  ) THEN
+    ALTER TABLE users ADD CONSTRAINT users_admin_scope_check
+      CHECK (admin_scope IN ('MOSQUE', 'SECTION'));
+  END IF;
+END $$;
+
+UPDATE users
+SET admin_scope = 'SECTION'
+WHERE role = 'ADMIN'
+  AND (
+    SELECT COUNT(*) FROM user_departments ud WHERE ud.user_id = users.id
+  ) > 0
+  AND (
+    SELECT COUNT(*) FROM user_departments ud WHERE ud.user_id = users.id
+  ) < 3;

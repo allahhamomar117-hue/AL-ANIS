@@ -4,11 +4,10 @@ import { db, tx, type SqlParam } from "../db/index.js";
 import { groupConcat } from "../db/sqlfn.js";
 import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { department, departmentsInput, idParam, userRole } from "../lib/schemas.js";
-import type { AuthUser, Department } from "../middleware/auth.js";
+import { DEPARTMENTS, type AdminScope, type AuthUser, type Department } from "../middleware/auth.js";
 import { loadDepartments, requireUserManager } from "../middleware/auth.js";
 import {
   assertDepartmentAccess,
-  assertHalaqaAccess,
   canAccessDepartment,
   departmentScope,
   mosqueIdFor,
@@ -49,7 +48,7 @@ usersRouter.use(requireUserManager);
  * (‏GROUP_CONCAT مقابل string_agg) واللهجة لا تُعرف إلا بعد فتح الاتصال.
  */
 const selectUser = (): string => `
-  SELECT u.id, u.name, u.role,
+  SELECT u.id, u.name, u.role, u.admin_scope AS "adminScope",
          (SELECT ${groupConcat("ud.department", ",")} FROM user_departments ud
             WHERE ud.user_id = u.id AND ud.mosque_id = u.mosque_id) AS "departmentsRaw",
          u.is_active AS "isActive",
@@ -103,13 +102,21 @@ const byId = async (id: number, mosqueId: number) => {
  * PATCH ولا DELETE — المعرّف يصل من المسار لا من قائمة مفلترة.
  */
 async function assertUserInScope(actor: AuthUser, id: number): Promise<void> {
-  const exists = await db().get<{ id: number; mosque_id: number }>(
-    "SELECT id, mosque_id FROM users WHERE id = ? AND mosque_id = ?",
+  const exists = await db().get<{
+    id: number;
+    mosque_id: number;
+    role: string;
+    admin_scope: AdminScope;
+  }>(
+    "SELECT id, mosque_id, role, admin_scope FROM users WHERE id = ? AND mosque_id = ?",
     [id, mosqueIdFor(actor)]
   );
   if (!exists) throw ApiError.notFound("المستخدم غير موجود");
   if (actor.role === "SUPER_ADMIN") return;
   if (departmentScope(actor) === null) return;
+  if (exists.role === "ADMIN" && exists.admin_scope === "MOSQUE") {
+    throw ApiError.forbidden("حساب المدير العام خارج نطاق صلاحياتك");
+  }
 
   /*
    * التقاطع لا التطابق: الهدف قد يخدم قسمين والمُنفِّذ واحداً منهما، وهو
@@ -125,36 +132,80 @@ async function assertUserInScope(actor: AuthUser, id: number): Promise<void> {
 }
 
 /**
- * القسم الذي سيُكتب للحساب، بعد التحقق من أنه داخل نطاق المُنفِّذ.
- *
- * `fallback` هو القسم الحالي في التعديل. إنشاء ADMIN يتطلب قائمة صريحة؛
- * أما الأدوار الأخرى فتظل خاضعة للنطاق الافتراضي للمُنفِّذ.
- */
-/**
- * يرمي 403 إذا حاول غيرُ المدير العام أن يصنع مديراً.
- *
- * resolveDepartment وحدها لا تكفي هنا: هي تمنع مديرَ قسمٍ من إسناد قسمٍ
- * خارج نطاقه — أي تمنع صناعة مدير عام — لكنها تُجيز له ترقية أحد كادره
- * إلى مدير على قسمه هو. وذاك حسابٌ يساويه في الصلاحية على نفس النطاق،
- * يستطيع بدوره ترقية غيره، ويستطيع حذفَ من رقّاه. تعيين المديرين قرارٌ
- * مركزي، فيبقى بيد المدير العام وحده.
- *
- * الفحص على الترقية لا على القيمة: مدير القسم يعدّل بيانات مديرٍ قائم في
- * قسمه (اسمه، كلمة مروره، تفعيله) وترسل الواجهة role = ADMIN كما هي —
- * فلو رُفض كلُّ ADMIN لَرُدَّ تعديلٌ لا يغيّر صلاحيةً أصلاً.
+ * يمنع منح دور المدير أو نطاق إداري أوسع من نطاق المُنفِّذ.
+ * مدير الجامع يستطيع إنشاء مدير عام أو مدير قسم؛ مدير القسم يستطيع
+ * إنشاء مدير قسم ضمن أقسامه فقط، ولا يستطيع إنشاء مدير عام.
+ * الفحص على الترقية لا على القيمة، كي يبقى تعديل بيانات مديرٍ قائم ممكناً.
  */
 function assertMayGrantAdmin(
   actor: AuthUser,
   nextRole: string,
-  currentRole: string | null
+  currentRole: string | null,
+  nextAdminScope: AdminScope,
 ): void {
   if (nextRole === "SUPER_ADMIN" && actor.role !== "SUPER_ADMIN") {
     throw ApiError.forbidden("ترقية مدير النظام متاحة لمدير النظام وحده");
   }
-  if (nextRole !== "ADMIN" || currentRole === "ADMIN") return;
-  if (actor.role === "SUPER_ADMIN" || departmentScope(actor) === null) return;
+  if (nextRole !== "ADMIN" || actor.role === "SUPER_ADMIN") return;
+  if (actor.role !== "ADMIN") throw ApiError.forbidden("إدارة حسابات المديرين تتطلب صلاحية مدير");
+  if (actor.adminScope === "SECTION" && nextAdminScope === "MOSQUE") {
+    throw ApiError.forbidden("لا يمكنك إنشاء أو ترقية مدير عام للجامع");
+  }
+  if (currentRole !== "ADMIN" && actor.adminScope === "SECTION" && nextAdminScope !== "SECTION") {
+    throw ApiError.forbidden("يمكنك إنشاء مدير قسم ضمن نطاقك فقط");
+  }
+}
 
-  throw ApiError.forbidden("تعيين المديرين للمدير العام وحده");
+function resolveAdminScope(
+  actor: AuthUser,
+  nextRole: string,
+  requested: AdminScope | undefined,
+  requestedDepartments: Department[] | undefined,
+  current: AdminScope | undefined,
+): AdminScope {
+  if (nextRole !== "ADMIN") return "MOSQUE";
+  const inferred = requestedDepartments?.length ? "SECTION" : "MOSQUE";
+  const scope = requested ?? current ?? inferred;
+  if (actor.role === "ADMIN" && actor.adminScope === "SECTION" && scope === "MOSQUE") {
+    throw ApiError.forbidden("لا يمكنك إنشاء أو ترقية مدير عام للجامع");
+  }
+  return scope;
+}
+
+async function assertTeachingCircleAssignments(
+  actor: AuthUser,
+  userId: number | undefined,
+  requestedIds: number[],
+): Promise<void> {
+  const existing = userId === undefined
+    ? []
+    : await db().all<{ id: number; department: Department | null }>(
+        `SELECT id, department FROM halaqat
+         WHERE teacher_id = ? AND mosque_id = ?
+         UNION
+         SELECT h.id, h.department FROM halaqat h
+         JOIN teacher_halaqat th ON th.halaqa_id = h.id
+         WHERE th.user_id = ? AND th.mosque_id = ? AND h.mosque_id = ?`,
+        [userId, mosqueIdFor(actor), userId, mosqueIdFor(actor), mosqueIdFor(actor)],
+      );
+  const existingById = new Map(existing.map((halaqa) => [halaqa.id, halaqa]));
+  const requested = new Set(requestedIds);
+
+  for (const halaqa of existing) {
+    if (!requested.has(halaqa.id) && !canAccessDepartment(actor, halaqa.department)) {
+      throw ApiError.forbidden("لا يمكنك تغيير إسناد حلقة خارج أقسام صلاحياتك");
+    }
+  }
+
+  for (const halaqaId of requested) {
+    if (existingById.has(halaqaId)) continue;
+    const halaqa = await db().get<{ department: Department | null }>(
+      "SELECT department FROM halaqat WHERE id = ? AND mosque_id = ?",
+      [halaqaId, mosqueIdFor(actor)],
+    );
+    if (!halaqa) throw ApiError.notFound("الحلقة غير موجودة");
+    assertDepartmentAccess(actor, halaqa.department);
+  }
 }
 
 /**
@@ -180,7 +231,19 @@ function resolveDepartments(
     throw ApiError.forbidden("لا يمكنك منح حسابٍ نطاق المعهد كاملاً");
   }
 
-  for (const dept of requested) assertDepartmentAccess(actor, dept);
+  const scope = departmentScope(actor);
+  if (scope !== null) {
+    for (const dept of fallback) {
+      if (!canAccessDepartment(actor, dept) && !requested.includes(dept)) {
+        throw ApiError.forbidden("لا يمكنك إزالة حساب من قسم خارج نطاق صلاحياتك");
+      }
+    }
+    for (const dept of requested) {
+      if (!fallback.includes(dept)) assertDepartmentAccess(actor, dept);
+    }
+  } else {
+    for (const dept of requested) assertDepartmentAccess(actor, dept);
+  }
   return requested;
 }
 
@@ -295,6 +358,7 @@ usersRouter.get(
                   WHERE ud.user_id = u.id
                     AND ud.department IN (${scope.map(() => "?").join(", ")}))`
       );
+      where.push("NOT (u.role = 'ADMIN' AND u.admin_scope = 'MOSQUE')");
       params.push(...scope);
     }
 
@@ -320,41 +384,48 @@ usersRouter.post(
         name: z.string().trim().min(3).max(80),
         password: z.string().min(4),
         role: userRole.default("TEACHER"),
+        adminScope: z.enum(["MOSQUE", "SECTION"]).optional(),
+        sectionIds: departmentsInput.optional(),
         departments: departmentsInput.optional(),
+        teachingCircleIds: z.array(z.number().int().positive()).optional(),
         halaqaIds: z.array(z.number().int().positive()).default([]),
       }),
       req.body
     );
 
     await assertNameFree(body.name);
-    assertMayGrantAdmin(req.user!, body.role, null);
+    const requestedDepartments = body.sectionIds ?? body.departments;
+    const teachingCircleIds = body.teachingCircleIds ?? body.halaqaIds;
+    const adminScope = resolveAdminScope(
+      req.user!, body.role, body.adminScope, requestedDepartments, undefined,
+    );
+    assertMayGrantAdmin(req.user!, body.role, null, adminScope);
 
-    if (req.user!.role === "ADMIN" && !body.departments?.length) {
+    if (body.role === "ADMIN" && adminScope === "SECTION" && !requestedDepartments?.length &&
+      !(departmentScope(req.user!)?.length)) {
       throw ApiError.badRequest("اختر قسماً واحداً على الأقل للحساب");
     }
-    const departments = resolveDepartments(
-      req.user!,
-      body.departments,
-      departmentScope(req.user!) ?? []
-    );
-
-    // الحلقات المسندة تُفحص واحدة واحدة: مدير القسم لا يسند حلقة قسم آخر
-    for (const halaqaId of body.halaqaIds ?? []) {
-      await assertHalaqaAccess(req.user!, halaqaId);
+    const departments = body.role === "ADMIN" && adminScope === "MOSQUE"
+      ? [...DEPARTMENTS]
+      : resolveDepartments(req.user!, requestedDepartments, departmentScope(req.user!) ?? []);
+    if (body.role === "ADMIN" && adminScope === "SECTION" && departments.length === 0) {
+      throw ApiError.badRequest("اختر قسماً واحداً على الأقل للحساب");
     }
+
+    await assertTeachingCircleAssignments(req.user!, undefined, teachingCircleIds);
 
     const created = await tx(async () => {
       const info = await db().run(
         // بلا هاتف: العمود يقبل NULL منذ ترقية 006، وكل NULL مميّز في
         // القاعدتين فلا يتضارب مع القيد الفريد (country_code, phone_number).
-        `INSERT INTO users (mosque_id, name, username, password_hash, role)
-         VALUES (?, ?, ?, ?, ?)`,
-        [mosqueIdFor(req.user!), body.name, body.name, hashPassword(body.password), body.role]
+        `INSERT INTO users (mosque_id, name, username, password_hash, role, admin_scope)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [mosqueIdFor(req.user!), body.name, body.name, hashPassword(body.password), body.role, adminScope]
       );
 
       await syncUserDepartments(Number(info.lastInsertRowid), mosqueIdFor(req.user!), departments);
 
-      for (const halaqaId of body.halaqaIds ?? []) {
+      for (const halaqaId of teachingCircleIds) {
         await db().run(
           `INSERT INTO teacher_halaqat (user_id, mosque_id, halaqa_id) VALUES (?, ?, ?)
            ON CONFLICT (user_id, halaqa_id) DO NOTHING`,
@@ -377,7 +448,7 @@ usersRouter.get(
     await assertUserInScope(req.user!, id);
 
     const data = await db().all(
-      `SELECT h.id, h.name, (h.teacher_id = ?) AS "isPrimary"
+      `SELECT h.id, h.name, h.department, (h.teacher_id = ?) AS "isPrimary"
        FROM halaqat h
        WHERE h.mosque_id = ? AND (h.teacher_id = ?
           OR EXISTS (SELECT 1 FROM teacher_halaqat th
@@ -410,9 +481,7 @@ usersRouter.put(
     if (!user) throw ApiError.notFound("المستخدم غير موجود");
 
     await assertUserInScope(req.user!, id);
-    for (const halaqaId of halaqaIds) {
-      await assertHalaqaAccess(req.user!, halaqaId);
-    }
+    await assertTeachingCircleAssignments(req.user!, id, halaqaIds);
 
     const target = await db().get<{ mosque_id: number }>(
       "SELECT mosque_id FROM users WHERE id = ? AND mosque_id = ?",
@@ -445,8 +514,11 @@ usersRouter.patch(
         name: z.string().trim().min(3).max(80).optional(),
         password: z.string().min(4).optional(),
         role: userRole.optional(),
+        adminScope: z.enum(["MOSQUE", "SECTION"]).optional(),
+        sectionIds: departmentsInput.optional(),
         departments: departmentsInput.optional(),
         is_active: z.boolean().optional(),
+        teachingCircleIds: z.array(z.number().int().positive()).optional(),
         halaqaIds: z.array(z.number().int().positive()).optional(),
       }),
       req.body
@@ -459,26 +531,28 @@ usersRouter.patch(
       password_hash: string | null;
       phone_number: string | null;
       role: string;
+      admin_scope: AdminScope;
       is_active: number;
     }>("SELECT * FROM users WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
     if (!current) throw ApiError.notFound("المستخدم غير موجود");
 
     await assertUserInScope(req.user!, id);
 
-    if (req.user!.role === "ADMIN" && body.departments !== undefined && body.departments.length === 0) {
-      throw ApiError.badRequest("اختر قسماً واحداً على الأقل للحساب");
-    }
-    const nextDepartments = resolveDepartments(
-      req.user!,
-      body.departments,
-      await loadDepartments(id)
-    );
-
     const nextName = body.name ?? current.name;
     if (body.name !== undefined) await assertNameFree(nextName, id);
 
     const nextRole = body.role ?? current.role;
-    assertMayGrantAdmin(req.user!, nextRole, current.role);
+    const requestedDepartments = body.sectionIds ?? body.departments;
+    const adminScope = resolveAdminScope(
+      req.user!, nextRole, body.adminScope, requestedDepartments, current.admin_scope,
+    );
+    assertMayGrantAdmin(req.user!, nextRole, current.role, adminScope);
+    const nextDepartments = nextRole === "ADMIN" && adminScope === "MOSQUE"
+      ? [...DEPARTMENTS]
+      : resolveDepartments(req.user!, requestedDepartments, await loadDepartments(id));
+    if (nextRole === "ADMIN" && adminScope === "SECTION" && nextDepartments.length === 0) {
+      throw ApiError.badRequest("اختر قسماً واحداً على الأقل للحساب");
+    }
     // منطقيّ صريح: عمود Postgres من نوع boolean لا يقبل 0/1
     const nextActive =
       body.is_active !== undefined ? body.is_active : Boolean(current.is_active);
@@ -494,23 +568,23 @@ usersRouter.patch(
       throw ApiError.badRequest("لا يمكنك تعديل دور حسابك أو تعطيله");
     }
 
-    if (body.halaqaIds) {
-      for (const halaqaId of body.halaqaIds) {
-        await assertHalaqaAccess(req.user!, halaqaId);
-      }
+    const teachingCircleIds = body.teachingCircleIds ?? body.halaqaIds;
+    if (teachingCircleIds) {
+      await assertTeachingCircleAssignments(req.user!, id, teachingCircleIds);
     }
 
     await tx(async () => {
       await db().run(
         `UPDATE users
             SET name = ?, username = ?, password_hash = ?,
-                role = ?, is_active = ?
+                role = ?, admin_scope = ?, is_active = ?
           WHERE id = ? AND mosque_id = ?`,
         [
           nextName,
           nextName,
           body.password ? hashPassword(body.password) : current.password_hash,
           nextRole,
+          adminScope,
           nextActive,
           id,
           mosqueIdFor(req.user!),
@@ -521,7 +595,7 @@ usersRouter.patch(
       await syncUserDepartments(id, current.mosque_id, nextDepartments);
 
       // القائمة المرسلة هي الحالة النهائية للنطاق، لا إضافة عليه
-      if (body.halaqaIds) await syncUserHalaqat(id, current.mosque_id, body.halaqaIds);
+      if (teachingCircleIds) await syncUserHalaqat(id, current.mosque_id, teachingCircleIds);
     });
 
     res.json({ data: await byId(id, mosqueIdFor(req.user!)) });

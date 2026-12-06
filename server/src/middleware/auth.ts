@@ -45,11 +45,13 @@ function viewerMayAccess(req: Request): boolean {
 
 export const DEPARTMENTS = ["PRIMARY", "MIDDLE_HIGH", "INTENSIVE"] as const;
 export type Department = (typeof DEPARTMENTS)[number];
+export type AdminScope = "MOSQUE" | "SECTION";
 
 export interface AuthUser {
   id: number;
   name: string;
   role: Role;
+  adminScope: AdminScope;
   mosqueId: number;
   scopeMosqueId?: number;
   /**
@@ -65,9 +67,9 @@ export interface AuthUser {
   /**
    * أقسام الإداري (الجدول الوسيط user_departments).
    *
-  * القائمة الفارغة = كل أقسام الجامع للحساب الإداري، وقسم فأكثر = تلك
-  * الأقسام وحدها. SUPER_ADMIN وحده يعبر حدود الجوامع. لا معنى لها
-  * للمدرّس — نطاقه حلقاته المسندة إليه.
+  * القائمة الفارغة = كل أقسام الجامع لمدير MOSQUE وحساب VIEWER؛ أما
+  * مدير SECTION والمشرف فنطاقهما أقسامهما المسندة، وتُضمّ إليها حلقات
+  * التدريس في accessibleHalaqaIds. SUPER_ADMIN وحده يعبر حدود الجوامع.
    *
    * مرتّبة دائماً بترتيب DEPARTMENTS: القائمة تُعرض للمستخدم وتدخل في
    * مقارنات، وترتيبٌ يتبع ما تصادف في القاعدة يجعل الشاشة تتبدّل بلا سبب.
@@ -107,10 +109,11 @@ export const requireAuth = asyncHandler(async (req: Request, _res: Response, nex
     id: number;
     name: string;
     role: Role;
+    admin_scope: string;
     mosque_id: number | null;
     mosque_is_active: boolean | number | null;
   }>(
-    `SELECT u.id, u.name, u.role, u.mosque_id, m.is_active AS mosque_is_active
+    `SELECT u.id, u.name, u.role, u.admin_scope, u.mosque_id, m.is_active AS mosque_is_active
      FROM users u LEFT JOIN mosques m ON m.id = u.mosque_id
      WHERE u.id = ? AND u.is_active = TRUE`,
     [Number(payload.sub)]
@@ -122,6 +125,7 @@ export const requireAuth = asyncHandler(async (req: Request, _res: Response, nex
     id: row.id,
     name: row.name,
     role: row.role,
+    adminScope: row.admin_scope === "SECTION" ? "SECTION" : "MOSQUE",
     mosqueId: row.mosque_id ?? 1,
     departments: await loadDepartments(row.id),
   };
@@ -132,6 +136,14 @@ export const requireAuth = asyncHandler(async (req: Request, _res: Response, nex
     console.warn(`[auth] دور غير معروف "${user.role}" للمستخدم ${user.id} — يُعامل كمدرّس`);
     user.role = "TEACHER";
   }
+  if (
+    user.role === "ADMIN" &&
+    row.admin_scope !== "MOSQUE" &&
+    row.admin_scope !== "SECTION"
+  ) {
+    return next(ApiError.forbidden("نوع إدارة الحساب غير صالح — راجع إدارة الكادر"));
+  }
+  user.adminScope = row.admin_scope === "SECTION" ? "SECTION" : "MOSQUE";
 
   /*
    * mosqueId الخارجي للسوبر أدمن وحده. لغيره يُتجاهل تماماً، فيبقى نطاقه

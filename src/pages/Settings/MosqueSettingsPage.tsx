@@ -39,7 +39,8 @@ export default function MosqueSettingsPage() {
   const { user, updateMosque, isSuperAdmin } = useAuth();
   const { notify } = useToast();
   const mosque = user?.mosque;
-  const canEditPoints = isSuperAdmin || user?.role === "ADMIN";
+  const canManageMosque = isSuperAdmin || (user?.role === "ADMIN" && user.adminScope === "MOSQUE");
+  const canEditPoints = canManageMosque;
   const [name, setName] = useState(mosque?.name ?? "");
   const [logoUrl, setLogoUrl] = useState<string | null>(
     mosque?.logoUrl ?? null,
@@ -205,6 +206,7 @@ export default function MosqueSettingsPage() {
   };
 
   if (!mosque) return null;
+  if (!canManageMosque) return null;
 
   return (
     <div

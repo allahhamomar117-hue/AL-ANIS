@@ -54,6 +54,16 @@ async function boot(): Promise<ServerlessHandler> {
   }
 
   await initDb();
+  await db().exec(
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_scope TEXT NOT NULL DEFAULT 'MOSQUE'",
+  );
+  await db().run(
+    `UPDATE users
+     SET admin_scope = 'SECTION'
+     WHERE role = 'ADMIN'
+       AND (SELECT COUNT(*) FROM user_departments ud WHERE ud.user_id = users.id) > 0
+       AND (SELECT COUNT(*) FROM user_departments ud WHERE ud.user_id = users.id) < 3`,
+  );
   await db().run(
     `UPDATE users
      SET name = CASE

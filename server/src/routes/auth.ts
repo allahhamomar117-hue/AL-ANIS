@@ -4,7 +4,7 @@ import { config } from "../config.js";
 import { db } from "../db/index.js";
 import { nowExpr, nowPlusMinutes } from "../db/sqlfn.js";
 import { ApiError, asyncHandler, parse } from "../lib/http.js";
-import { loadDepartments, requireAuth, signToken, type Role } from "../middleware/auth.js";
+import { loadDepartments, requireAuth, signToken, type AdminScope, type Role } from "../middleware/auth.js";
 import { verifyPassword } from "../lib/password.js";
 import { accessibleHalaqaIds, ownHalaqaIds } from "../services/scope.js";
 
@@ -70,14 +70,19 @@ async function publicUser(id: number) {
     phone_number: string | null;
     country_code: string;
     role: Role;
+    admin_scope: string;
     mosque_id: number | null;
   }>(
-    `SELECT u.id, u.name, u.phone_number, u.country_code, u.role, u.mosque_id
+    `SELECT u.id, u.name, u.phone_number, u.country_code, u.role, u.admin_scope, u.mosque_id
      FROM users u WHERE u.id = ?`,
     [id]
   );
 
   if (!user) throw ApiError.notFound("المستخدم غير موجود");
+  if (user.role === "ADMIN" && user.admin_scope !== "MOSQUE" && user.admin_scope !== "SECTION") {
+    throw ApiError.forbidden("نوع إدارة الحساب غير صالح — راجع إدارة الكادر");
+  }
+  const adminScope: AdminScope = user.admin_scope === "SECTION" ? "SECTION" : "MOSQUE";
 
   const mosqueId = user.mosque_id ?? 1;
   const mosqueRow = await db().get<{
@@ -101,7 +106,14 @@ async function publicUser(id: number) {
    * عليها تُفتح صفحاته افتراضياً. لو أُخذت من accessibleHalaqaIds لصارت
    * الحلقة الافتراضية أولَ حلقة في الجامع أبجدياً لا حلقتَه.
    */
-  const scopeUser = { id: user.id, name: user.name, role: user.role, mosqueId, departments };
+  const scopeUser = {
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    adminScope,
+    mosqueId,
+    departments,
+  };
   const halaqaIds =
     user.role === "TEACHER"
       ? await ownHalaqaIds(scopeUser)
@@ -126,6 +138,7 @@ async function publicUser(id: number) {
       isActive: Boolean(mosqueRow.is_active),
     },
     departments,
+    adminScope,
     /** الحلقة الافتراضية للمدرّس — عليها تُفتح الصفحات مباشرة. */
     halaqa_id: halaqat[0]?.id ?? null,
     halaqa_name: halaqat[0]?.name ?? null,

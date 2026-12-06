@@ -11,6 +11,7 @@ import type {
   AwqafStatus,
   AttendanceSheet,
   AttendanceStatus,
+  AdminScope,
   AuthUser,
   DailyReport,
   Department,
@@ -397,7 +398,10 @@ export const usersApi = {
     name: string;
     password: string;
     role?: Role;
+    adminScope?: AdminScope;
+    sectionIds?: Department[];
     departments?: Department[];
+    teachingCircleIds?: number[];
     halaqaIds?: number[];
   }) => api.post<{ data: StaffUser }>("/users", body),
 
@@ -407,8 +411,11 @@ export const usersApi = {
       name: string;
       password: string;
       role: Role;
+      adminScope: AdminScope;
+      sectionIds: Department[];
       departments: Department[];
       is_active: boolean;
+      teachingCircleIds: number[];
       halaqaIds: number[];
     }>
   ) => api.patch<{ data: StaffUser }>(`/users/${id}`, body),
@@ -431,7 +438,7 @@ export const usersApi = {
 
   /** الحلقات المسندة إلى مستخدم. */
   halaqat: (id: number) =>
-    api.get<{ data: { id: number; name: string; isPrimary: number }[] }>(`/users/${id}/halaqat`),
+    api.get<{ data: { id: number; name: string; department: Department | null; isPrimary: number }[] }>(`/users/${id}/halaqat`),
 
   /** استبدال كامل لقائمة الحلقات المسندة. */
   assignHalaqat: (id: number, halaqaIds: number[]) =>

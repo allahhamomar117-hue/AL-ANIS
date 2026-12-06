@@ -55,7 +55,7 @@ export default function PopupDepartmentManagerForm({ onClose }: { onClose: () =>
    * غالباً — فتُقال قبل الحفظ لا بعده.
    */
   const narrowsSuperAdmin =
-    selected?.role === "ADMIN" && selected.departments.length === 0;
+    selected?.role === "ADMIN" && selected.adminScope === "MOSQUE";
 
   const departmentChosen = isSuperAdmin ? department !== "" : true;
   const valid = userId !== "" && departmentChosen && !updateUser.isPending;

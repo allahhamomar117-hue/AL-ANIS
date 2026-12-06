@@ -5,18 +5,19 @@
  *
  *   الدور (role)      — ماذا يستطيع أن يفعل؟
  *     SUPER_ADMIN: يقرأ ويكتب ويدير كل الجوامع.
- *     ADMIN      : يقرأ ويكتب ويدير حسابات جامعِه.
- *     SUPERVISOR : يقرأ ويسجّل الحضور والتسميع، بلا إدارة حسابات ولا
- *                  إدارة سجلّات طلاب (CRUD).
+ *     ADMIN      : مدير MOSQUE يرى الجامع كله؛ مدير SECTION يرى أقسامه
+ *                  وحلقاته التي يدرّسها.
+ *     SUPERVISOR : نطاقه اتحاد أقسام إشرافه وحلقاته التي يدرّسها، بلا
+ *                  إدارة حسابات.
  *     TEACHER    : حلقاته المسندة إليه وطلابها فقط. رجال الفجر وحده يوسّع
  *                  النطاق إلى الجامع (withTeacherMosqueScope).
  *     VIEWER     : شاشة العرض — يقرأ لوحة الصدارة وحدها (قائمة السماح في
  *                  middleware/auth)، ونطاقها أقسامها كالإداريين.
  *
  *   الأقسام (departments) — على مَن يفعله؟ (للإداريين وحدهم)
- *     []      ⇒ كل أقسام الجامع للحسابات الإدارية.
- *     [A]     ⇒ حلقات قسمٍ واحد وطلابها وتقاريره — مدير القسم.
- *     [A, B]  ⇒ قسمان معاً — المشرف الذي يخدم أكثر من قسم.
+ *     []      ⇒ كل الأقسام لمدير MOSQUE؛ لا أقسام للمشرف تعني حلقاته فقط.
+ *     [A]     ⇒ حلقات قسمٍ واحد وطلابها وتقاريرها.
+ *     [A, B]  ⇒ قسمان معاً، إضافة إلى حلقات التدريس الفردية.
  *
  *   والقائمة الفارغة تعني كل أقسام الجامع للحساب الإداري، لا كل الجوامع.
  *   صلاحية النظام الكاملة مستقلة في دور SUPER_ADMIN.
@@ -78,6 +79,9 @@ export function isSuperAdmin(user: AuthUser): boolean {
  * فالقيمة المُعادة غير فارغة أبداً: إمّا null أو قائمة فيها قسم فأكثر.
  */
 export function departmentScope(user: AuthUser): Department[] | null {
+  if (user.role === "ADMIN" && user.adminScope === "MOSQUE") return null;
+  if (user.role === "ADMIN" && user.adminScope === "SECTION") return user.departments;
+  if (user.role === "SUPERVISOR") return user.departments;
   if (!scopedByDepartments(user)) return null;
   return user.departments.length ? user.departments : null;
 }
@@ -139,16 +143,23 @@ export async function accessibleHalaqaIds(user: AuthUser): Promise<number[] | nu
 
   if (scopedByDepartments(user)) {
     const scope = departmentScope(user);
-    const departmentFilter = scope?.length
-      ? ` AND department IN (${scope.map(() => "?").join(", ")})`
+    const ownIds = scope !== null ? await ownHalaqaIds(user) : [];
+    const departmentPredicate = scope === null
+      ? "1 = 1"
+      : scope.length
+        ? `department IN (${scope.map(() => "?").join(", ")})`
+        : "1 = 0";
+    const teachingFilter = ownIds.length
+      ? ` OR id IN (${ownIds.map(() => "?").join(", ")})`
       : "";
-
+    const params: (number | string)[] = [
+      mosqueIdFor(user),
+      ...(scope?.length ? scope : []),
+      ...ownIds,
+    ];
     const rows = await db().all<{ id: number }>(
-      `SELECT id FROM halaqat WHERE mosque_id = ?${departmentFilter}`,
-      [
-        mosqueIdFor(user),
-        ...(scope?.length ? scope : []),
-      ]
+      `SELECT id FROM halaqat WHERE mosque_id = ? AND (${departmentPredicate}${teachingFilter})`,
+      params,
     );
     return rows.map((r) => r.id);
   }

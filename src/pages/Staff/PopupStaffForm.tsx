@@ -21,6 +21,7 @@ import {
 } from "../../lib/api/hooks";
 import {
   DEPARTMENTS,
+  type AdminScope,
   type Department,
   type Role,
   type StaffUser,
@@ -55,12 +56,9 @@ export default function PopupStaffForm({
   const { t } = useTranslation();
   const { notify } = useToast();
   const { user, isSuperAdmin } = useAuth();
+  const canCreateManagers = isSuperAdmin || user?.role === "ADMIN";
+  const canChooseAdminScope = isSuperAdmin || user?.adminScope === "MOSQUE";
   const canChooseDepartments = isSuperAdmin || user?.role === "ADMIN";
-  const availableDepartments = isSuperAdmin
-    ? DEPARTMENTS
-    : user?.departments.length
-      ? user.departments
-      : DEPARTMENTS;
 
   const isEdit = Boolean(editing);
   const [name, setName] = useState(editing?.name ?? "");
@@ -68,6 +66,9 @@ export default function PopupStaffForm({
   const [confirm, setConfirm] = useState("");
   const [visible, setVisible] = useState(false);
   const [role, setRole] = useState<Role>(editing?.role ?? initialRole);
+  const [adminScope, setAdminScope] = useState<AdminScope>(
+    editing?.role === "ADMIN" ? editing.adminScope : "SECTION",
+  );
   /**
    * الأقسام. تُهيّأ من الحساب المُعدَّل، وفارغةً عند الإنشاء.
    *
@@ -75,15 +76,16 @@ export default function PopupStaffForm({
    * تستخدم أقسامها المسندة تلقائياً ولا ترسل قيمة من النموذج.
    */
   const [departments, setDepartments] = useState<Department[]>(() =>
-    (editing?.departments ?? []).filter((dept) =>
-      availableDepartments.includes(dept),
-    ),
+    editing?.role === "ADMIN" && editing.adminScope === "MOSQUE"
+      ? [...DEPARTMENTS]
+      : [...(editing?.departments ?? [])],
   );
   const [isActive, setIsActive] = useState(
     editing ? editing.isActive === 1 : true,
   );
   /** null = لم يلمس المستخدم الرقاقات بعد، فالمعروض هو الإسناد الحالي. */
   const [picked, setPicked] = useState<number[] | null>(null);
+  const [teachingEnabled, setTeachingEnabled] = useState<boolean | null>(null);
   /** نافذة تأكيد الحذف النهائي — خطوة ثانية مقصودة، فالعملية لا رجعة فيها. */
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -102,6 +104,17 @@ export default function PopupStaffForm({
     [assigned.data],
   );
   const halaqaIds = picked ?? assignedIds;
+  const outsideAdminScope = (department: Department | null) =>
+    user?.role === "ADMIN" && user.adminScope === "SECTION" &&
+    (department === null || !user.departments.includes(department));
+  const assignableHalaqat = halaqat.filter((halaqa) => !outsideAdminScope(halaqa.department));
+  const circleOptions = [
+    ...assignableHalaqat.map(({ id, name, department }) => ({ id, name, department })),
+    ...(assigned.data ?? [])
+      .filter((halaqa) => outsideAdminScope(halaqa.department))
+      .map(({ id, name, department }) => ({ id, name, department })),
+  ];
+  const hasOutsideAssignedCircle = (assigned.data ?? []).some((halaqa) => outsideAdminScope(halaqa.department));
 
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
@@ -118,8 +131,9 @@ export default function PopupStaffForm({
     setUserPassword.error ??
     deleteUser.error;
 
-  // المشرف يرى كل الحلقات بحكم دوره، فالإسناد يخصّ الأستاذ وحده
-  const needsHalaqat = role === "TEACHER";
+  const isDualRole = role === "ADMIN" || role === "SUPERVISOR";
+  const showTeaching = teachingEnabled ?? (editing?.halaqatCount ?? 0) > 0;
+  const needsHalaqat = role === "TEACHER" || (isDualRole && showTeaching);
   // المدير لا يعطّل حسابه ولا يحذفه؛ الخادم يرفض الأمرين أيضاً
   const isSelf = editing?.id === user?.id;
   const canToggleActive = isEdit && !isSelf;
@@ -131,11 +145,16 @@ export default function PopupStaffForm({
   const passwordOk = isEdit
     ? password === "" || (password.length >= MIN_RESET && confirm === password)
     : password.length >= MIN_CREATE;
+  const teachingChangePending = isEdit &&
+    (role === "TEACHER" || (isDualRole && (teachingEnabled !== null || picked !== null))) &&
+    !assigned.isSuccess;
 
   const valid =
     name.trim().length >= 3 &&
     passwordOk &&
-    (user?.role !== "ADMIN" || departments.length > 0);
+    (user?.role !== "ADMIN" || departments.length > 0) &&
+    (role !== "ADMIN" || adminScope !== "SECTION" || departments.length > 0) &&
+    !teachingChangePending;
 
   const toggleHalaqa = (id: number) => {
     setPicked((prev) => {
@@ -161,11 +180,16 @@ export default function PopupStaffForm({
           id: editing.id,
           name: name.trim(),
           role,
-          ...(depts !== undefined ? { departments: depts } : {}),
+          ...(depts !== undefined ? { sectionIds: role === "ADMIN" && adminScope === "MOSQUE" ? [...DEPARTMENTS] : depts } : {}),
+          ...(role === "ADMIN" ? { adminScope } : {}),
           ...(canToggleActive ? { is_active: isActive } : {}),
           // الإرسال استبدال كامل، والقائمة محمّلة بالإسناد الحالي فلا يضيع منها شيء.
           // لا تُرسل قبل وصول الإسناد كي لا يُمحى بقائمة فارغة.
-          ...(needsHalaqat && assigned.isSuccess ? { halaqaIds } : {}),
+          ...(assigned.isSuccess && role === "TEACHER"
+            ? { teachingCircleIds: halaqaIds }
+            : assigned.isSuccess && isDualRole && (teachingEnabled !== null || picked !== null)
+              ? { teachingCircleIds: showTeaching ? halaqaIds : [] }
+              : {}),
         });
         // كلمة المرور مسار مستقل على الخادم، فتُرسل بعد نجاح حفظ البيانات
         if (password !== "") {
@@ -180,8 +204,9 @@ export default function PopupStaffForm({
           name: name.trim(),
           password,
           role,
-          ...(depts !== undefined ? { departments: depts } : {}),
-          halaqaIds: needsHalaqat ? halaqaIds : [],
+          ...(depts !== undefined ? { sectionIds: role === "ADMIN" && adminScope === "MOSQUE" ? [...DEPARTMENTS] : depts } : {}),
+          ...(role === "ADMIN" ? { adminScope } : {}),
+          teachingCircleIds: needsHalaqat ? halaqaIds : [],
         });
         notify(t("staff.created"));
       }
@@ -241,8 +266,11 @@ export default function PopupStaffForm({
           <label className="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-300">
             {t("staff.role")}
           </label>
-          <div className="grid grid-cols-3 gap-2 rounded-xl bg-gray-100 p-1 dark:bg-dark-light">
-            {(["TEACHER", "SUPERVISOR", "VIEWER"] as const).map((option) => (
+          <div className={`grid gap-2 rounded-xl bg-gray-100 p-1 dark:bg-dark-light ${canCreateManagers ? "grid-cols-4" : "grid-cols-3"}`}>
+            {(canCreateManagers
+              ? (["ADMIN", "TEACHER", "SUPERVISOR", "VIEWER"] as const)
+              : (["TEACHER", "SUPERVISOR", "VIEWER"] as const)
+            ).map((option) => (
               <button
                 key={option}
                 type="button"
@@ -264,6 +292,46 @@ export default function PopupStaffForm({
           )}
         </div>
 
+        {role === "ADMIN" && canChooseAdminScope && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+              {t("staff.adminScope")}
+            </legend>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+              <input
+                type="radio"
+                name="adminScope"
+                checked={adminScope === "MOSQUE"}
+                onChange={() => {
+                  setAdminScope("MOSQUE");
+                  setDepartments([...DEPARTMENTS]);
+                }}
+                className="mt-1 accent-emerald-600"
+              />
+              <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+                {t("staff.mosqueAdmin")}
+              </span>
+            </label>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+              <input
+                type="radio"
+                name="adminScope"
+                checked={adminScope === "SECTION"}
+                onChange={() => {
+                  setAdminScope("SECTION");
+                  if (editing?.role === "ADMIN" && editing.adminScope === "MOSQUE") {
+                    setDepartments([]);
+                  }
+                }}
+                className="mt-1 accent-emerald-600"
+              />
+              <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+                {t("staff.sectionAdmin")}
+              </span>
+            </label>
+          </fieldset>
+        )}
+
         {/* الاسم */}
         <div>
           <label className="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-300">
@@ -283,16 +351,22 @@ export default function PopupStaffForm({
           ظهوره في قائمة كادر مدير قسمه: مدرّس بلا أقسام لا يراه مدير
           قسمه ولا يستطيع تعديله، فيبدو الحساب مفقوداً.
         */}
-        <DepartmentsField
-          value={departments}
-          onChange={setDepartments}
-          label={t("staff.departments")}
-          emptyHint={t("staff.allDepartmentsHint")}
-          lockedHint={t("staff.departmentLocked")}
-          editableForAdmin={user?.role === "ADMIN"}
-          selectionRequired={user?.role === "ADMIN"}
-          requiredHint={t("staff.departmentSelectionRequired")}
-        />
+        {role === "ADMIN" && adminScope === "MOSQUE" ? (
+          <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200">
+            {t("staff.allSectionsIncluded")}
+          </p>
+        ) : (
+          <DepartmentsField
+            value={departments}
+            onChange={setDepartments}
+            label={t("staff.departments")}
+            emptyHint={t("staff.allDepartmentsHint")}
+            lockedHint={t("staff.departmentLocked")}
+            editableForAdmin={canChooseDepartments}
+            selectionRequired={user?.role === "ADMIN" || (role === "ADMIN" && adminScope === "SECTION")}
+            requiredHint={t("staff.departmentSelectionRequired")}
+          />
+        )}
 
         {/* كلمة المرور — مطلوبة عند الإنشاء، اختيارية عند التعديل */}
         <div>
@@ -349,30 +423,55 @@ export default function PopupStaffForm({
           </div>
         )}
 
-        {/* الحلقات المخصّصة — للأستاذ فقط */}
+        {isDualRole && (
+          <label className="flex items-center gap-2 text-sm font-bold text-gray-700 dark:text-gray-300">
+            <input
+              type="checkbox"
+              checked={showTeaching}
+              onChange={(event) => setTeachingEnabled(event.target.checked)}
+              disabled={showTeaching && hasOutsideAssignedCircle}
+              className="size-4 accent-emerald-600"
+            />
+            {t("staff.teachesCirclesToo")}
+          </label>
+        )}
+        {isDualRole && showTeaching && hasOutsideAssignedCircle && (
+          <p className="text-xs text-amber-700 dark:text-amber-300">
+            {t("staff.outsideTeachingLocked")}
+          </p>
+        )}
+
+        {/* حلقات التدريس المستقلة عن الدور الإداري */}
         {needsHalaqat && (
           <div>
             <label className="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-300">
-              {t("staff.halaqat")}
+              {t(isDualRole ? "staff.teachingCircles" : "staff.halaqat")}
             </label>
-            {halaqat.length === 0 ? (
+            {circleOptions.length === 0 ? (
               <p className="text-xs text-gray-400">{t("staff.noHalaqat")}</p>
             ) : (
               <div className="flex flex-wrap gap-2">
-                {halaqat.map((h) => (
+                {circleOptions.map((h) => {
+                  const locked = outsideAdminScope(h.department) && assignedIds.includes(h.id);
+                  return (
                   <button
                     key={h.id}
                     type="button"
                     onClick={() => toggleHalaqa(h.id)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                    disabled={locked}
+                    title={locked ? t("staff.outsideTeachingLocked") : undefined}
+                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-70 ${
                       halaqaIds.includes(h.id)
                         ? "bg-emerald-500 text-white shadow"
                         : "bg-gray-100 text-gray-700 hover:bg-emerald-100 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-emerald-900/40"
                     }`}
                   >
-                    {h.name}
+                    {h.department
+                      ? `${h.name} - ${t(`departments.${h.department}`)}`
+                      : `${h.name} - ${t("staff.unassignedDepartment")}`}
                   </button>
-                ))}
+                  );
+                })}
               </div>
             )}
             {isEdit && assigned.isPending && (

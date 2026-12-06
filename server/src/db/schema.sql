@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS users (
   country_code  TEXT    NOT NULL DEFAULT '963',
   role          TEXT    NOT NULL DEFAULT 'TEACHER'
                         CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'TEACHER', 'VIEWER')),
-  -- نطاق الإداري في جدول user_departments أدناه، لا في عمود هنا.
+  admin_scope   TEXT    NOT NULL DEFAULT 'MOSQUE'
+                        CHECK (admin_scope IN ('MOSQUE', 'SECTION')),
   fcm_token     TEXT,
   is_active     INTEGER NOT NULL DEFAULT 1,
   created_at    TEXT    NOT NULL DEFAULT (datetime('now')),

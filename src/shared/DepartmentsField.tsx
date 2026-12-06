@@ -76,11 +76,12 @@ export default function DepartmentsField({
 
   /** الترتيب من DEPARTMENTS لا من ترتيب النقر، فلا تقفز الرقاقات. */
   const toggle = (dept: Department) =>
-    onChange(
-      value.includes(dept)
-        ? value.filter((d) => d !== dept)
-        : availableDepartments.filter((d) => d === dept || value.includes(d)),
-    );
+    onChange(DEPARTMENTS.filter((candidate) =>
+      availableDepartments.includes(candidate)
+        ? candidate === dept || (candidate !== dept && value.includes(candidate))
+        : value.includes(candidate),
+    ));
+  const outsideScope = value.filter((dept) => !availableDepartments.includes(dept));
 
   return (
     <div>
@@ -107,6 +108,18 @@ export default function DepartmentsField({
             </label>
           );
         })}
+        {outsideScope.length > 0 && (
+          <div className="space-y-2 border-t border-gray-200 px-3 py-2 dark:border-gray-700">
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {t("staff.outsideSectionLocked")}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {outsideScope.map((dept) => (
+                <DepartmentBadge key={dept} department={dept} />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/*

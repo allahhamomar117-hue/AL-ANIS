@@ -171,7 +171,7 @@ export default function SettingsPage() {
         )}
 
         {/* ===== إعدادات الجامع (الاسم والشعار) — للمدير والسوبر أدمن ===== */}
-        {canManageUsers && (
+        {(isSuperAdmin || (user?.role === "ADMIN" && user.adminScope === "MOSQUE")) && (
           <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-dark">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">

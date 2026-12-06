@@ -4,7 +4,7 @@ import { db, tx, type SqlParam } from "../db/index.js";
 import { ApiError, asyncHandler, parse } from "../lib/http.js";
 import { departmentInput, idParam } from "../lib/schemas.js";
 import { compareNatural } from "../lib/sort.js";
-import { requireRole } from "../middleware/auth.js";
+import { requireRole, type Department } from "../middleware/auth.js";
 import {
   applyScope,
   assertDepartmentAccess,
@@ -201,9 +201,13 @@ halaqatRouter.patch(
     }
 
     for (const id of ids) {
-      const exists = await db().get("SELECT 1 FROM halaqat WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
+      const exists = await db().get<{ department: Department | null }>(
+        "SELECT department FROM halaqat WHERE id = ? AND mosque_id = ?",
+        [id, mosqueIdFor(req.user!)],
+      );
       if (!exists) throw ApiError.notFound(`الحلقة ${id} غير موجودة`);
       await assertHalaqaAccess(req.user!, id);
+      assertDepartmentAccess(req.user!, exists.department);
     }
 
     // معاملة واحدة: ترتيبٌ نصفُه قديم ونصفُه جديد أسوأ من ترتيبٍ لم يُحفظ
@@ -342,6 +346,7 @@ halaqatRouter.patch(
      * العام. الحركة بين الأقسام من صلاحية المدير العام وحده.
      */
     await assertHalaqaAccess(req.user!, id);
+    assertDepartmentAccess(req.user!, current.department as Department | null);
     if (body.department !== undefined) {
       assertDepartmentAccess(req.user!, body.department);
     }
@@ -395,10 +400,14 @@ halaqatRouter.delete(
       req.query
     );
 
-    const halaqa = await db().get<{ id: number }>("SELECT id FROM halaqat WHERE id = ? AND mosque_id = ?", [id, mosqueIdFor(req.user!)]);
+    const halaqa = await db().get<{ id: number; department: Department | null }>(
+      "SELECT id, department FROM halaqat WHERE id = ? AND mosque_id = ?",
+      [id, mosqueIdFor(req.user!)],
+    );
     if (!halaqa) throw ApiError.notFound("الحلقة غير موجودة");
 
     await assertHalaqaAccess(req.user!, id);
+    assertDepartmentAccess(req.user!, halaqa.department);
 
     // المؤرشفون لا يُحسبون: تعطيل الحلقة لا يستدعي نقل من أنهى دورته
     const counted = await db().get<{ n: number }>(
@@ -418,8 +427,8 @@ halaqatRouter.delete(
     if (reassignTo !== undefined) {
       if (reassignTo === id) throw ApiError.badRequest("لا يمكن نقل الطلاب إلى الحلقة نفسها");
 
-      const target = await db().get(
-        "SELECT id FROM halaqat WHERE id = ? AND is_active = TRUE AND mosque_id = ?",
+      const target = await db().get<{ id: number; department: Department | null }>(
+        "SELECT id, department FROM halaqat WHERE id = ? AND is_active = TRUE AND mosque_id = ?",
         [reassignTo, mosqueIdFor(req.user!)]
       );
       if (!target) throw ApiError.badRequest("حلقة الوجهة غير موجودة أو معطّلة");
@@ -427,6 +436,7 @@ halaqatRouter.delete(
       // النقل بابُ تسريبٍ لو تُرك: طلاب القسم يُدفعون إلى حلقة قسم آخر
       // فيخرجون من نطاق مديرهم ويدخلون نطاق غيره بطلب واحد
       await assertHalaqaAccess(req.user!, reassignTo);
+      assertDepartmentAccess(req.user!, target.department);
     }
 
     await tx(async () => {

@@ -2,6 +2,7 @@
 
 /** VIEWER: حساب شاشة العرض — لوحة الصدارة وحدها، للقراءة فقط. */
 export type Role = "SUPER_ADMIN" | "ADMIN" | "SUPERVISOR" | "TEACHER" | "VIEWER";
+export type AdminScope = "MOSQUE" | "SECTION";
 
 export interface PublicMosque {
   id: number;
@@ -59,6 +60,7 @@ export interface AuthUser {
   phone_number: string | null;
   country_code: string;
   role: Role;
+  adminScope: AdminScope;
   mosqueId: number;
   mosque: {
     id: number;
@@ -415,6 +417,7 @@ export interface StaffUser {
   id: number;
   name: string;
   role: Role;
+  adminScope: AdminScope;
   /**
    * أقسام الحساب (علاقة متعدّد إلى متعدّد منذ الترقية 017).
    * الفارغة = نطاق المعهد كلّه (مدير عام)، لا «بلا قسم».

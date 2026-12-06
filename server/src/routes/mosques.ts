@@ -115,7 +115,7 @@ mosquesRouter.patch(
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1) throw ApiError.badRequest("معرّف الجامع غير صالح");
     const isSuperAdmin = req.user!.role === "SUPER_ADMIN";
-    if (!isSuperAdmin && (req.user!.role !== "ADMIN" || req.user!.mosqueId !== id)) {
+    if (!isSuperAdmin && (req.user!.role !== "ADMIN" || req.user!.adminScope !== "MOSQUE" || req.user!.mosqueId !== id)) {
       throw ApiError.forbidden("لا يمكنك تعديل بيانات هذا الجامع");
     }
 
@@ -159,7 +159,7 @@ mosquesRouter.get(
     if (!Number.isSafeInteger(id) || id < 1) throw ApiError.badRequest("معرّف الجامع غير صالح");
     if (
       req.user!.role !== "SUPER_ADMIN" &&
-      req.user!.mosqueId !== id
+      (req.user!.role !== "ADMIN" || req.user!.adminScope !== "MOSQUE" || req.user!.mosqueId !== id)
     ) {
       throw ApiError.forbidden("لا يمكنك عرض إعدادات هذا الجامع");
     }
@@ -175,7 +175,7 @@ mosquesRouter.patch(
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1) throw ApiError.badRequest("معرّف الجامع غير صالح");
     const isSuperAdmin = req.user!.role === "SUPER_ADMIN";
-    if (!isSuperAdmin && (req.user!.role !== "ADMIN" || req.user!.mosqueId !== id)) {
+    if (!isSuperAdmin && (req.user!.role !== "ADMIN" || req.user!.adminScope !== "MOSQUE" || req.user!.mosqueId !== id)) {
       throw ApiError.forbidden("لا يمكنك تعديل إعدادات هذا الجامع");
     }
     const body = parse(
