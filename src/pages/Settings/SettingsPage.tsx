@@ -42,6 +42,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
+    delete document.documentElement.dataset.loadingTheme;
     localStorage.setItem("darkMode", String(darkMode));
   }, [darkMode]);
 

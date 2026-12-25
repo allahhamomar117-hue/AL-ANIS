@@ -1057,12 +1057,12 @@ async function fajrAttendance(date: string, query: Query, mosqueId: number | nul
   const db = getSupabase();
   const builder = db.rpc("rpc_fajr_attendance", {
     p_mosque_id: mosqueId, p_date: date, p_halaqa_id: query.halaqaId ?? null,
-  }).order("name").order("id");
+  }).order("id");
   const students = await readPages((from, to) => builder.range(from, to));
   const data: FajrAttendanceStudent[] = students.map((student) => ({
     id: number(student.id), name: text(student.name), code: text(student.code),
     avatarUrl: nullableText(student.avatar_url), halaqaId: number(student.halaqa_id),
-    halaqa: text(student.halaqa),
+    halaqa: text(student.halaqa), halaqaSortOrder: number(student.sort_order),
     prayed: student.prayed === true, canEdit: student.can_edit === true,
   }));
   return { data, meta: { date, total: data.length, prayedCount: data.filter((item) => item.prayed).length } };

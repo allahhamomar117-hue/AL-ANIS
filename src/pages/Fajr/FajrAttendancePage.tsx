@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Check, Search, Sunrise } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +10,18 @@ import { qk } from "../../lib/api/queryKeys";
 import { useAuth } from "../../context/authContext";
 import Avatar from "../../shared/Avatar";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/QueryState";
+
+const arabic = new Intl.Collator("ar");
+
+function compareStudents(a: FajrAttendanceStudent, b: FajrAttendanceStudent) {
+  return (
+    a.halaqaSortOrder - b.halaqaSortOrder ||
+    arabic.compare(a.halaqa, b.halaqa) ||
+    a.halaqaId - b.halaqaId ||
+    arabic.compare(a.name, b.name) ||
+    a.id - b.id
+  );
+}
 
 function localToday(): string {
   const date = new Date();
@@ -62,7 +74,10 @@ export default function FajrAttendancePage() {
     },
   });
 
-  const fetchedStudents = attendance.data?.data ?? [];
+  const fetchedStudents = useMemo(
+    () => attendance.data?.data.slice().sort(compareStudents) ?? [],
+    [attendance.data],
+  );
   const halaqaOptions = Array.from(new Map(
     fetchedStudents.map(({ halaqaId, halaqa }) => [halaqaId, { id: halaqaId, name: halaqa }]),
   ).values());

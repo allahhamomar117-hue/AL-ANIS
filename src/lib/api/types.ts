@@ -311,6 +311,7 @@ export interface FajrAttendanceStudent {
   avatarUrl: string | null;
   halaqaId: number;
   halaqa: string;
+  halaqaSortOrder: number;
   prayed: boolean;
   canEdit?: boolean;
 }

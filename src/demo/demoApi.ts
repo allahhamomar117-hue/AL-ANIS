@@ -148,6 +148,7 @@ export async function handleDemoApiRequest(
     const date = queryString(query, "date", localToday());
     const halaqaId = numberOf(query.halaqaId);
     const teacherHalaqat = user?.role === "TEACHER" ? new Set(user.halaqat.map((halaqa) => halaqa.id)) : null;
+    const orders = new Map(snapshot.halaqat.map((h) => [h.id, h.sortOrder]));
     const data = snapshot.students
       .filter((student) => student.status === "active" && student.isActive === 1)
       .filter((student) => !halaqaId || student.halaqaId === halaqaId)
@@ -159,9 +160,9 @@ export async function handleDemoApiRequest(
         avatarUrl: student.avatarUrl,
         halaqaId: student.halaqaId ?? 0,
         halaqa: student.halaqa,
+        halaqaSortOrder: orders.get(student.halaqaId ?? 0) ?? 0,
         prayed: snapshot.fajrAttendance.some((entry) => entry.studentId === student.id && entry.date === date),
-      }))
-      .sort((first, second) => first.halaqa.localeCompare(second.halaqa, "ar") || first.name.localeCompare(second.name, "ar"));
+      }));
     return { data, meta: { date, total: data.length, prayedCount: data.filter((student) => student.prayed).length } };
   }
   if (cleanPath === "/fajr/toggle" && method === "POST") {
