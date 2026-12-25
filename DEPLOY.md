@@ -47,7 +47,7 @@ npm run dev:all                        # الخادم والواجهة معاً
 
 ---
 
-## نشر الواجهة على Cloudflare Pages
+## نشر الواجهة على Cloudflare Workers
 
 اضبط متغيّري البناء العامّين:
 
@@ -56,8 +56,9 @@ VITE_SUPABASE_URL
 VITE_SUPABASE_ANON_KEY
 ```
 
-أمر البناء `npm run build`، ومجلد النشر `dist`. يوفّر `public/_redirects`
-قاعدة SPA (`/* /index.html 200`) حتى تعمل المسارات الداخلية عند فتحها مباشرة.
+أمر البناء `npm run build`، ومجلد النشر `dist`. يضبط `wrangler.jsonc`
+مجلد الأصول ويستخدم `not_found_handling: "single-page-application"` حتى تعمل
+المسارات الداخلية عند فتحها مباشرة. انشر باستخدام `npx wrangler deploy`.
 طبّق ترحيلات `supabase/migrations` بالترتيب، وارفع Edge Functions
 `cloudinary-sign` و`admin-users`. تحتاج الأولى أسرار Cloudinary، وتستخدم
 الثانية `SUPABASE_SERVICE_ROLE_KEY` من أسرار Edge Functions فقط؛ لا تضفه إلى
