@@ -1,38 +1,39 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useSyncExternalStore, type ReactNode } from "react";
 import { Routes, Route, Navigate, useParams } from "react-router-dom";
 import MainLayout from "./MainLayout";
-import Dashboard from "./pages/Dashboard/Dashboard";
-import AttendancePage from "./pages/Attendance/AttendancePage";
-import AttendanceGroups from "./pages/Attendance/AttendanceGroups";
-import AssignmentGroups from "./pages/Assignments/AssignmentGroups";
-import AssignmentsPage from "./pages/Assignments/AssignmentsPage";
-import AssignmentsRecords from "./pages/Assignments/AssignmentsRecords";
-import RecitationGroups from "./pages/Recitation/RecitationGroups";
-import Reports from "./pages/Reports/Reports";
-import RecitationPage from "./pages/Recitation/RecitationPage";
-import RecitationRegistration from "./pages/Recitation/RecitationRegistration";
-import AttendanceRecord from "./pages/Attendance/AttendanceRecord";
-import RecitationRecords from "./pages/Recitation/RecitationRecords";
-import AllStudent from "./pages/ِِAllStudent/AllStudent";
-import StudentProfile from "./pages/ِِAllStudent/StudentProfile";
-import SettingsPage from "./pages/Settings/SettingsPage";
-import StaffPage from "./pages/Staff/StaffPage";
 import ProtectedRoute from "./shared/ProtectedRoute";
 import RequireManager from "./shared/RequireManager";
 import RequireSuperAdmin from "./shared/RequireSuperAdmin";
 import DenySupervisor from "./shared/DenySupervisor";
-import HalaqatPage from "./pages/Halaqat/HalaqatPage";
-import AwqafExams from "./pages/Awqaf/AwqafExams";
-import StatisticsDashboard from "./pages/Statistics/StatisticsDashboard";
 import LoginPage from "./pages/logIn/LoginPage";
-import TribesAdmin from "./pages/TribesAdmin/TribesAdmin";
-import TribesTV from "./pages/TribesTV/TribesTV";
-import FajrAttendancePage from "./pages/Fajr/FajrAttendancePage";
-import StudentBoard from "./pages/Fajr/StudentBoard";
-import MosqueSettingsPage from "./pages/Settings/MosqueSettingsPage";
-import MosquesPage from "./pages/Settings/MosquesPage";
 import { getDemoSnapshot, subscribeDemoStore } from "./demo/demoStore";
 import { useAuth } from "./context/authContext";
+
+const Dashboard = lazy(() => import("./pages/Dashboard/Dashboard"));
+const AttendancePage = lazy(() => import("./pages/Attendance/AttendancePage"));
+const AttendanceGroups = lazy(() => import("./pages/Attendance/AttendanceGroups"));
+const AssignmentGroups = lazy(() => import("./pages/Assignments/AssignmentGroups"));
+const AssignmentsPage = lazy(() => import("./pages/Assignments/AssignmentsPage"));
+const AssignmentsRecords = lazy(() => import("./pages/Assignments/AssignmentsRecords"));
+const RecitationGroups = lazy(() => import("./pages/Recitation/RecitationGroups"));
+const Reports = lazy(() => import("./pages/Reports/Reports"));
+const RecitationPage = lazy(() => import("./pages/Recitation/RecitationPage"));
+const RecitationRegistration = lazy(() => import("./pages/Recitation/RecitationRegistration"));
+const AttendanceRecord = lazy(() => import("./pages/Attendance/AttendanceRecord"));
+const RecitationRecords = lazy(() => import("./pages/Recitation/RecitationRecords"));
+const AllStudent = lazy(() => import("./pages/ِِAllStudent/AllStudent"));
+const StudentProfile = lazy(() => import("./pages/ِِAllStudent/StudentProfile"));
+const SettingsPage = lazy(() => import("./pages/Settings/SettingsPage"));
+const StaffPage = lazy(() => import("./pages/Staff/StaffPage"));
+const HalaqatPage = lazy(() => import("./pages/Halaqat/HalaqatPage"));
+const AwqafExams = lazy(() => import("./pages/Awqaf/AwqafExams"));
+const StatisticsDashboard = lazy(() => import("./pages/Statistics/StatisticsDashboard"));
+const TribesAdmin = lazy(() => import("./pages/TribesAdmin/TribesAdmin"));
+const TribesTV = lazy(() => import("./pages/TribesTV/TribesTV"));
+const FajrAttendancePage = lazy(() => import("./pages/Fajr/FajrAttendancePage"));
+const StudentBoard = lazy(() => import("./pages/Fajr/StudentBoard"));
+const MosqueSettingsPage = lazy(() => import("./pages/Settings/MosqueSettingsPage"));
+const MosquesPage = lazy(() => import("./pages/Settings/MosquesPage"));
 
 function DemoRestrictedRoute({ children }: { children: ReactNode }) {
   const demo = useSyncExternalStore(
@@ -69,7 +70,7 @@ function LegacyTVRedirect() {
   return <Navigate to={`/${lang}/m/al-anis/tv`} replace />;
 }
 
-const MainRoutes = () => {
+const AppRoutes = () => {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/ar" replace />} />
@@ -262,4 +263,10 @@ const MainRoutes = () => {
   );
 };
 
-export default MainRoutes;
+export default function MainRoutes() {
+  return (
+    <Suspense fallback={<progress className="block mx-auto mt-12" />}>
+      <AppRoutes />
+    </Suspense>
+  );
+}

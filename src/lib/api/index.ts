@@ -3,7 +3,6 @@
  * مثال: const { data } = await halaqatApi.list();
  */
 import { ApiError, getSelectedMosqueId } from "./client";
-import { handleDemoApiRequest } from "../../demo/demoApi";
 import { isDemoMode } from "../../demo/demoStore";
 import { getSupabase, signInWithIdentifier } from "../supabase";
 import { uploadImageToCloudinary } from "../cloudinary";
@@ -95,10 +94,20 @@ function unsupported(message: string): never {
   return fail(`This operation is not supported by the supplied Supabase schema/RLS: ${message}`);
 }
 
+// Only coalesce concurrent reads for the same session. RLS resolves the identity.
+const pendingProfiles = new Map<string, Promise<DbRow>>();
 async function currentProfile(): Promise<DbRow> {
-  const { data: authData, error: authError } = await getSupabase().auth.getUser();
-  if (authError) throw authError;
-  if (!authData.user) throw new ApiError(401, "يجب تسجيل الدخول");
+  const { data, error } = await getSupabase().auth.getSession();
+  if (error || !data.session) throw new ApiError(401, "??? ????? ??????");
+  const key = data.session.access_token;
+  const pending = pendingProfiles.get(key);
+  if (pending) return pending;
+  const request = loadProfile().finally(() => pendingProfiles.delete(key));
+  pendingProfiles.set(key, request);
+  return request;
+}
+
+async function loadProfile(): Promise<DbRow> {
   const profileId = await checked(getSupabase().rpc("rls_current_user_id"));
   if (typeof profileId !== "number") throw new ApiError(403, "لا يوجد حساب تطبيق مرتبط بمستخدم المصادقة");
   const profile = await checked(
@@ -211,6 +220,11 @@ function camelStudent(row: DbRow): Student {
     createdAt: text(row.created_at),
     mosqueId: number(row.mosque_id),
   };
+}
+
+async function handleDemoApiRequest(...args: Parameters<typeof import("../../demo/demoApi").handleDemoApiRequest>) {
+  const demo = await import("../../demo/demoApi");
+  return demo.handleDemoApiRequest(...args);
 }
 
 async function request<T>(
@@ -421,33 +435,32 @@ async function routeTables(
 
   if (route === "halaqat") {
     if (parts.length === 1 && method === "GET") {
-      let builder = db.from("halaqat").select("*").order("sort_order").order("name");
+      let builder = db.from("halaqat").select("id,name,teacher_id,stage,department,schedule_time,location,is_active,sort_order,students(count)").order("sort_order").order("name");
       if (query.active !== undefined) builder = builder.eq("is_active", query.active === true || query.active === "true");
       if (mosqueId !== null) builder = builder.eq("mosque_id", mosqueId);
       if (query.mine === true || query.mine === "true") {
         const user = await currentProfile();
-        const assigned = asRows(await checked(db.from("teacher_halaqat").select("halaqa_id").eq("user_id", number(user.id))))
-          .map((item) => number(item.halaqa_id));
+        const [assigned, primary] = await Promise.all([
+          checked(db.from("teacher_halaqat").select("halaqa_id").eq("user_id", number(user.id))),
+          checked(db.from("halaqat").select("id").eq("teacher_id", number(user.id))),
+        ]);
         const ids = Array.from(new Set([
-          ...assigned,
-          ...asRows(await checked(db.from("halaqat").select("id").eq("teacher_id", number(user.id)))).map((item) => number(item.id)),
+          ...asRows(assigned).map((item) => number(item.halaqa_id)),
+          ...asRows(primary).map((item) => number(item.id)),
         ]));
         if (!ids.length) return { data: [] };
         builder = builder.in("id", ids);
       }
       const rows = asRows(await checked(builder));
-      let countQuery = db.from("students").select("halaqa_id");
-      if (mosqueId !== null) countQuery = countQuery.eq("mosque_id", mosqueId);
-      const counts = asRows(await checked(countQuery));
       const teacherIds = Array.from(new Set(rows.map((row) => number(row.teacher_id)).filter(Boolean)));
       const teachers = teacherIds.length
         ? asRows(await checked(db.from("users").select("id,name").in("id", teacherIds)))
         : [];
-      await ensureReferencedNamesVisible(teacherIds);
+      const names = new Map(teachers.map((teacher) => [teacher.id, teacher.name]));
       return { data: rows.map((row) => camelHalaqa({
         ...row,
-        student_count: counts.filter((student) => student.halaqa_id === row.id).length,
-        teacher_name: teachers.find((teacher) => teacher.id === row.teacher_id)?.name,
+        student_count: asRows(row.students)[0]?.count ?? 0,
+        teacher_name: names.get(row.teacher_id),
       })) };
     }
     if (parts[1] === "order" && method === "PATCH") {
@@ -477,16 +490,20 @@ async function routeTables(
       let getQuery = db.from("halaqat").select("*,teacher:users!halaqat_teacher_id_fkey(name)").eq("id", id);
       if (mosqueId !== null) getQuery = getQuery.eq("mosque_id", mosqueId);
       const row = asRow(await checked(getQuery.single()));
-      await ensureReferencedNamesVisible([row.teacher_id]);
-      return { data: camelHalaqa({ ...row, teacher_name: asRow(row.teacher).name }) };
+      return { data: camelHalaqa({ ...row, teacher_name: asRow(row.teacher)?.name }) };
     }
     if (parts.length === 3 && parts[2] === "students" && method === "GET") {
-      let studentsQuery = db.from("students").select("*,halaqat(name)").eq("halaqa_id", id).eq("is_active", true).eq("status", "active").order("name");
+      let studentsQuery = db.from("students")
+        .select("id,code,name,points,avatar_url,recitations(recited_at,page_number)")
+        .eq("halaqa_id", id).eq("is_active", true).eq("status", "active")
+        .order("name").order("id")
+        .order("recited_at", { referencedTable: "recitations", ascending: false })
+        .order("id", { referencedTable: "recitations", ascending: false })
+        .limit(1, { referencedTable: "recitations" });
       if (mosqueId !== null) studentsQuery = studentsQuery.eq("mosque_id", mosqueId);
       const rows = asRows(await checked(studentsQuery));
-      const recitations = asRows(await checked(db.from("recitations").select("student_id,recited_at,page_number").in("student_id", rows.map((r) => number(r.id))).order("recited_at", { ascending: false })));
       return { data: rows.map((row) => {
-        const last = recitations.find((r) => r.student_id === row.id);
+        const last = asRows(row.recitations)[0];
         return {
           id: number(row.id), code: text(row.code), name: text(row.name),
           points: number(row.points), avatarUrl: nullableText(row.avatar_url),
@@ -711,17 +728,6 @@ async function routeTables(
   return unsupported(`${method} ${pathFromParts(parts)} has no matching table operation`);
 }
 
-async function scopedRows(table: string, select: string, mosqueId: number | null): Promise<DbRow[]> {
-  let builder = getSupabase().from(table).select(select);
-  if (mosqueId !== null) builder = builder.eq("mosque_id", mosqueId);
-  return asRows(await checked(builder));
-}
-
-function inDateRange(value: unknown, from?: unknown, to?: unknown): boolean {
-  const day = text(value).slice(0, 10);
-  return (!from || day >= text(from)) && (!to || day <= text(to));
-}
-
 function pageWeight(row: DbRow): number {
   if (row.type === "surah") {
     const surah = JUZ_AMMA_SURAH_DATA[number(row.surah_number)];
@@ -747,42 +753,11 @@ async function reportLeaderboard(query: Query): Promise<unknown> {
   }));
 }
 
-async function reportDashboard(date: string, mosqueId: number | null): Promise<unknown> {
-  const profile = await currentProfile();
-  if (profile.role === "VIEWER") {
-    return unsupported("VIEWER RLS intentionally hides operational tables needed by the dashboard");
-  }
-  const [halaqat, students, sessions, entries, recitations] = await Promise.all([
-    scopedRows("halaqat", "id,is_active", mosqueId),
-    scopedRows("students", "id,status,is_active", mosqueId),
-    scopedRows("attendance_sessions", "id,halaqa_id,date,created_at,mosque_id,halaqat(name)", mosqueId),
-    scopedRows("attendance_entries", "student_id,status,session_id,mosque_id", mosqueId),
-    scopedRows("recitations", "student_id,type,page_number,to_page,recited_at,created_at,mosque_id,students(name)", mosqueId),
-  ]);
-  const sessionIds = new Set(sessions.filter((row) => row.date === date).map((row) => number(row.id)));
-  const todayEntries = entries.filter((row) => sessionIds.has(number(row.session_id)));
-  const todayRecitations = recitations.filter((row) => row.recited_at === date);
-  const recent = [
-    ...recitations.map((row) => ({
-      kind: "recitation", student: text(asRow(row.students).name),
-      at: text(row.created_at), detail: `صفحة ${number(row.page_number)}`,
-    })),
-    ...sessions.map((row) => ({
-      kind: "attendance", student: text(asRow(row.halaqat).name),
-      at: text(row.created_at), detail: `تسجيل حضور ${text(row.date)}`,
-    })),
-  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10);
-  const stats: Partial<DashboardStats> = profile.role === "SUPERVISOR" ? {} : {
-    halaqat: halaqat.filter((row) => bool(row.is_active)).length,
-    students: students.filter((row) => row.status === "active" && bool(row.is_active)).length,
-    halaqatRecordedToday: sessions.filter((row) => row.date === date && entries.some((entry) => entry.session_id === row.id)).length,
-    attendanceRate: todayEntries.length
-      ? Math.round(todayEntries.filter((row) => ["present", "late"].includes(text(row.status))).length / todayEntries.length * 100)
-      : 0,
-    presentToday: todayEntries.filter((row) => ["present", "late"].includes(text(row.status))).length,
-    recitationPagesToday: todayRecitations.reduce((sum, row) => sum + pageWeight(row), 0),
-  };
-  return { data: { date, ...stats, recentActivity: recent } satisfies DashboardStats };
+async function reportDashboard(date: string, mosqueId: number | null): Promise<{ data: DashboardStats }> {
+  const data = await checked(getSupabase().rpc("rpc_home_dashboard", {
+    p_mosque_id: mosqueId, p_date: date,
+  }));
+  return { data: data as DashboardStats };
 }
 
 async function reportDailyHalaqa(id: number, date: string, mosqueId: number | null): Promise<unknown> {
@@ -794,7 +769,6 @@ async function reportDailyHalaqa(id: number, date: string, mosqueId: number | nu
   const teacher = halaqa.teacher_id
     ? await checked(db.from("users").select("name").eq("id", number(halaqa.teacher_id)).maybeSingle())
     : null;
-  await ensureReferencedNamesVisible([halaqa.teacher_id]);
   let studentsQuery = db.from("students").select("id,name").eq("halaqa_id", id).eq("status", "active").eq("is_active", true).order("name");
   let sessionQuery = db.from("attendance_sessions").select("id").eq("halaqa_id", id).eq("date", date);
   let recitationsQuery = db.from("recitations").select("student_id,type,page_number,to_page,surah_number,rating").eq("halaqa_id", id).eq("recited_at", date);
@@ -803,26 +777,32 @@ async function reportDailyHalaqa(id: number, date: string, mosqueId: number | nu
     sessionQuery = sessionQuery.eq("mosque_id", mosqueId);
     recitationsQuery = recitationsQuery.eq("mosque_id", mosqueId);
   }
-  const [students, session, recitations, points, assignments] = await Promise.all([
+  const nextDay = new Date(Date.parse(date + "T00:00:00Z") + 86_400_000).toISOString();
+  let pointsQuery = db.from("point_transactions")
+    .select("student_id,delta,reason,kind,students!inner(halaqa_id)")
+    .eq("students.halaqa_id", id).gte("created_at", date + "T00:00:00Z").lt("created_at", nextDay);
+  let completionsQuery = db.from("student_assignments")
+    .select("student_id,assignments!inner(title,date,halaqa_id)")
+    .eq("assignments.date", date).eq("assignments.halaqa_id", id);
+  if (mosqueId !== null) {
+    pointsQuery = pointsQuery.eq("mosque_id", mosqueId);
+    completionsQuery = completionsQuery.eq("mosque_id", mosqueId).eq("assignments.mosque_id", mosqueId);
+  }
+  const [students, session, recitations, transactions, completions] = await Promise.all([
     checked(studentsQuery), checked(sessionQuery.maybeSingle()),
-    checked(recitationsQuery),
-    scopedRows("point_transactions", "student_id,delta,reason,kind,created_at", mosqueId),
-    scopedRows("student_assignments", "student_id,assignment_id", mosqueId),
+    checked(recitationsQuery), checked(pointsQuery), checked(completionsQuery),
   ]);
+  const points = asRows(transactions);
+  const titles = new Map(asRows(completions).map((row) => [row.student_id, asRow(row.assignments)?.title]));
   const sessionId = session ? number(asRow(session).id) : null;
   const entries = sessionId !== null
     ? asRows(await checked(db.from("attendance_entries").select("student_id,status").eq("session_id", sessionId)))
     : [];
-  const manualPoints = points.filter((row) => row.kind === "manual" && inDateRange(row.created_at, date, date));
-  const completionIds = assignments.map((row) => number(row.assignment_id));
-  const assignmentRows = completionIds.length
-    ? asRows(await checked(db.from("assignments").select("id,title,date,halaqa_id").in("id", completionIds).eq("date", date).eq("halaqa_id", id)))
-    : [];
+  const manualPoints = points.filter((row) => row.kind === "manual");
   const recitationRows = asRows(recitations);
-  await ensureReferencedNamesVisible(recitationRows.map((row) => row.recorded_by));
   return {
     data: {
-      halaqa: { id, name: text(halaqa.name), teacher: text(asRow(teacher).name), department: nullableText(halaqa.department) as Department | null },
+      halaqa: { id, name: text(halaqa.name), teacher: text(asRow(teacher)?.name), department: nullableText(halaqa.department) as Department | null },
       date, recorded: sessionId !== null,
       students: asRows(students).map((student) => {
         const studentId = number(student.id);
@@ -830,7 +810,7 @@ async function reportDailyHalaqa(id: number, date: string, mosqueId: number | nu
         return {
           id: studentId, name: text(student.name),
           status: nullableText(entries.find((row) => row.student_id === studentId)?.status) as AttendanceStatus | null,
-          points: points.filter((row) => row.student_id === studentId && inDateRange(row.created_at, date, date)).reduce((sum, row) => sum + number(row.delta), 0),
+          points: points.filter((row) => row.student_id === studentId).reduce((sum, row) => sum + number(row.delta), 0),
           participation: studentManual.reduce((sum, row) => sum + number(row.delta), 0),
           participationEntries: studentManual.map((row) => ({ studentId, delta: number(row.delta), reason: nullableText(row.reason) })),
           recitations: recitationRows.filter((row) => row.student_id === studentId).map((row) => ({
@@ -839,7 +819,7 @@ async function reportDailyHalaqa(id: number, date: string, mosqueId: number | nu
             surahNumber: typeof row.surah_number === "number" ? row.surah_number : null,
             rating: text(row.rating) as Rating,
           })),
-          assignment: nullableText(assignmentRows.find((record) => assignments.some((item) => item.student_id === studentId && item.assignment_id === record.id))?.title),
+          assignment: nullableText(titles.get(studentId)),
         };
       }),
     } satisfies DailyReport,
@@ -859,109 +839,13 @@ async function reportStudent(id: number, query: Query, mosqueId: number | null):
   return { data: { ...asRow(asRow(student).data), stats: asRow(student).stats, recitations: asRow(recitations).data, points: asRow(points).data } };
 }
 
-async function statisticsDashboard(query: Query, mosqueId: number | null): Promise<unknown> {
-  const profile = await currentProfile();
-  if (!["ADMIN", "SUPER_ADMIN"].includes(text(profile.role))) {
-    return unsupported("the statistics dashboard is admin-only and RLS does not expose complete cross-halaqa aggregates to this role");
-  }
-  const period = (query.period === "daily" ? "daily" : "monthly") as RecitationPeriod;
-  const [halaqat, students, recitations, sessions, entries, awqaf] = await Promise.all([
-    scopedRows("halaqat", "id,name,department,is_active", mosqueId),
-    scopedRows("students", "id,halaqa_id,status,is_active", mosqueId),
-    scopedRows("recitations", "id,halaqa_id,student_id,type,page_number,to_page,surah_number,recited_at,mosque_id", mosqueId),
-    scopedRows("attendance_sessions", "id,halaqa_id,date,mosque_id", mosqueId),
-    scopedRows("attendance_entries", "session_id,student_id,status,mosque_id", mosqueId),
-    scopedRows("awqaf_records", "student_id,status,exam_month,mosque_id", mosqueId),
-  ]);
-  const department = text(query.department);
-  const mayFilterDepartment = profile.role === "SUPER_ADMIN" || (profile.role === "ADMIN" && profile.admin_scope === "MOSQUE");
-  const includedHalaqat = halaqat.filter((row) => !mayFilterDepartment || !department || row.department === department);
-  const halaqaIds = new Set(includedHalaqat.map((row) => number(row.id)));
-  const studentIds = new Set(students.filter((row) => halaqaIds.has(number(row.halaqa_id))).map((row) => number(row.id)));
-  const selectedRecitations = recitations.filter((row) => halaqaIds.has(number(row.halaqa_id)));
-  const selectedSessions = sessions.filter((row) => halaqaIds.has(number(row.halaqa_id))
-    && entries.some((entry) => entry.session_id === row.id));
-  const sessionIds = new Set(selectedSessions.map((row) => number(row.id)));
-  const selectedEntries = entries.filter((row) => sessionIds.has(number(row.session_id)));
-  const selectedAwqaf = awqaf.filter((row) => studentIds.has(number(row.student_id)));
-  const totalPages = selectedRecitations.reduce((sum, row) => sum + pageWeight(row), 0);
-  const daily = period === "daily";
-  const startDate = new Date();
-  startDate.setUTCDate(startDate.getUTCDate() - 29);
-  const start = startDate.toISOString().slice(0, 10);
-  const recitByBucket = new Map<string, { pages: number; count: number }>();
-  for (const row of selectedRecitations.filter((item) => !daily || text(item.recited_at) >= start)) {
-    const bucket = daily ? text(row.recited_at).slice(0, 10) : text(row.recited_at).slice(0, 7);
-    const value = recitByBucket.get(bucket) ?? { pages: 0, count: 0 };
-    value.pages += pageWeight(row);
-    value.count += 1;
-    recitByBucket.set(bucket, value);
-  }
-  const days: string[] = [];
-  if (daily) {
-    for (let index = 0; index < 30; index += 1) {
-      const day = new Date(startDate.getTime() + index * 86_400_000);
-      days.push(day.toISOString().slice(0, 10));
-    }
-  } else if (recitByBucket.size) {
-    const months = Array.from(recitByBucket.keys()).sort();
-    const cursor = new Date(`${months[0]}-01T00:00:00.000Z`);
-    const last = new Date(`${today().slice(0, 7)}-01T00:00:00.000Z`);
-    while (cursor <= last) {
-      days.push(cursor.toISOString().slice(0, 7));
-      cursor.setUTCMonth(cursor.getUTCMonth() + 1);
-    }
-  }
-  const recitationPoints = [...new Set([...days, ...recitByBucket.keys()])].sort().map((bucket) => ({
-    bucket, pages: Math.round((recitByBucket.get(bucket)?.pages ?? 0) * 100) / 100,
-    count: recitByBucket.get(bucket)?.count ?? 0,
+async function statisticsDashboard(query: Query, mosqueId: number | null): Promise<{ data: StatisticsDashboard }> {
+  const data = await checked(getSupabase().rpc("rpc_statistics_dashboard", {
+    p_mosque_id: mosqueId,
+    p_department: query.department || null,
+    p_period: query.period === "daily" ? "daily" : "monthly",
   }));
-  const sessionsById = new Map(selectedSessions.map((session) => [number(session.id), session]));
-  const attendanceGroups = new Map<string, DbRow[]>();
-  for (const entry of selectedEntries) {
-    const bucketDate = text(sessionsById.get(number(entry.session_id))?.date);
-    if (!bucketDate || (daily && bucketDate < start)) continue;
-    const bucket = daily ? bucketDate : bucketDate.slice(0, 7);
-    attendanceGroups.set(bucket, [...(attendanceGroups.get(bucket) ?? []), entry]);
-  }
-  const attendancePoints = Array.from(attendanceGroups.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([bucket, rows]) => {
-    const attended = rows.filter((row) => ["present", "late"].includes(text(row.status))).length;
-    const absent = rows.filter((row) => row.status === "absent").length;
-    const excused = rows.filter((row) => row.status === "excused").length;
-    return { bucket, attended, absent, excused, total: rows.length, rate: rows.length ? Math.round(attended / rows.length * 100) : 0 };
-  });
-  const monthGroups = new Map<string, { passed: number; nominated: number; failed: number; total: number }>();
-  for (const row of selectedAwqaf) {
-    const month = text(row.exam_month);
-    const group = monthGroups.get(month) ?? { passed: 0, nominated: 0, failed: 0, total: 0 };
-    group[text(row.status) as "passed" | "nominated" | "failed"] += 1;
-    group.total += 1;
-    monthGroups.set(month, group);
-  }
-  const yearGroups = new Map<string, { passed: number; nominated: number; failed: number; total: number }>();
-  for (const [month, value] of monthGroups) {
-    const year = month.slice(0, 4);
-    const group = yearGroups.get(year) ?? { passed: 0, nominated: 0, failed: 0, total: 0 };
-    group.passed += value.passed; group.nominated += value.nominated; group.failed += value.failed; group.total += value.total;
-    yearGroups.set(year, group);
-  }
-  return { data: {
-    totals: {
-      recitationPages: Math.round(totalPages * 100) / 100, recitationCount: selectedRecitations.length,
-      attendanceDays: new Set(selectedSessions.map((row) => text(row.date))).size,
-      attendanceSessions: selectedSessions.length,
-      awqafPassed: selectedAwqaf.filter((row) => row.status === "passed").length,
-      awqafTotal: selectedAwqaf.length,
-      students: students.filter((row) => studentIds.has(number(row.id)) && row.status === "active" && bool(row.is_active)).length,
-      halaqat: includedHalaqat.filter((row) => bool(row.is_active)).length,
-    },
-    recitationSeries: { period, points: recitationPoints },
-    attendanceSeries: { period, points: attendancePoints },
-    awqafStats: {
-      byMonth: Array.from(monthGroups, ([month, values]) => ({ month, ...values })).sort((a, b) => a.month.localeCompare(b.month)),
-      byYear: Array.from(yearGroups, ([year, values]) => ({ year, ...values })).sort((a, b) => a.year.localeCompare(b.year)),
-    },
-  } satisfies StatisticsDashboard };
+  return { data: data as StatisticsDashboard };
 }
 
 function pathFromParts(parts: string[]): string {
