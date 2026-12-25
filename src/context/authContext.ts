@@ -35,6 +35,7 @@ export interface AuthContextValue {
   canManageStudents: boolean;
   /** إدارة حسابات الكادر — المدير وحده. */
   canManageUsers: boolean;
+  hasSession: boolean;
   isLoading: boolean;
   /** خطأ الجلسة — 401 يعني لا جلسة صالحة. */
   error: unknown;

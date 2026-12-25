@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/authContext";
-import { getToken } from "../lib/api";
 import { ErrorState, LoadingState } from "./QueryState";
 
 /**
@@ -16,7 +15,7 @@ import { ErrorState, LoadingState } from "./QueryState";
 export default function ProtectedRoute({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
-  const { user, isLoading, error, refresh } = useAuth();
+  const { user, hasSession, isLoading, error, refresh } = useAuth();
 
   if (isLoading) {
     return (
@@ -32,7 +31,7 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
 
     // بلا رمز أصلاً، أو الرمز مرفوض: إلى الدخول.
     // أما تعذّر الوصول للخادم مع وجود رمز فلا يُخرج المستخدم من جلسته.
-    if (unauthorized || !getToken()) {
+    if (unauthorized || !hasSession) {
       return <Navigate to="/login" replace state={{ from: location.pathname }} />;
     }
 

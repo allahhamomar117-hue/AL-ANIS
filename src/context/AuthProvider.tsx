@@ -1,12 +1,13 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, authApi, getToken, mosquesApi, setToken } from "../lib/api";
+import { ApiError, authApi, mosquesApi } from "../lib/api";
 import {
   getSelectedMosqueId,
   setSelectedMosqueId,
@@ -21,9 +22,15 @@ import {
   getDemoUser,
   subscribeDemoStore,
 } from "../demo/demoStore";
+import { getSupabase } from "../lib/supabase";
+
+const supabaseConfigured = Boolean(
+  import.meta.env.VITE_SUPABASE_URL?.trim() &&
+  import.meta.env.VITE_SUPABASE_ANON_KEY?.trim(),
+);
 
 /**
- * مزوّد حالة المصادقة: يقرأ الجلسة من /auth/me ويوفّر الدور والحلقة
+ * مزوّد حالة المصادقة: يقرأ جلسة Supabase وملف المستخدم ويوفّر الدور والحلقة
  * لكل الصفحات، مع دالتَي دخول وخروج.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -35,18 +42,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   /**
-   * الرمز كحالة React ليكون تفاعلياً، وهو جزء من مفتاح الاستعلام:
-   * تغيّره يبدأ استعلاماً جديداً، فلا يتسرّب خطأ 401 من جلسة سابقة
-   * إلى الجلسة الجديدة (كان يسبب ارتداداً إلى /login بعد الدخول).
+   * الرمز كحالة React ليكون تفاعلياً، وهو جزء من مفتاح الاستعلام حتى
+   * يبدأ جلب ملف المستخدم من جديد عند تغيّر جلسة Supabase.
    */
-  const [, setTokenRevision] = useState(0);
+  const [token, setToken] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState<unknown>(null);
   const [selectedMosqueId, setSelectedMosqueState] = useState<MosqueSelection>(
     getSelectedMosqueId,
   );
   const [mosqueOverride, setMosqueOverride] = useState<PublicMosque | null>(
     null,
   );
-  const token = demo.isDemoMode ? null : getToken();
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+    let active = true;
+    const supabase = getSupabase();
+
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      setToken(session?.access_token ?? null);
+      setAuthError(null);
+      setAuthReady(true);
+    });
+
+    void supabase.auth.getSession().then(({ data: result, error }) => {
+      if (!active) return;
+      setToken(result.session?.access_token ?? null);
+      setAuthError(error);
+      setAuthReady(true);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setAuthError(error);
+      setAuthReady(true);
+    });
+
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
 
   const session = useQuery({
     queryKey: [...qk.auth.me, token],
@@ -94,7 +129,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSelectedMosqueState(null);
       setMosqueOverride(null);
       queryClient.clear();
-      setTokenRevision((revision) => revision + 1);
       return user;
     },
     [queryClient],
@@ -105,11 +139,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSelectedMosqueId(null);
     setSelectedMosqueState(null);
     setMosqueOverride(null);
-    setToken(null);
-    setTokenRevision((revision) => revision + 1);
+    if (token) {
+      void authApi.logout().catch((error: unknown) => setAuthError(error));
+    }
     localStorage.removeItem("canResend");
     queryClient.clear();
-  }, [queryClient]);
+  }, [queryClient, token]);
 
   const sessionUser = demo.isDemoMode ? getDemoUser() : (session.data ?? null);
   const isSuperAdminSession = sessionUser?.role === "SUPER_ADMIN";
@@ -196,14 +231,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isViewer: user?.role === "VIEWER",
       canManageStudents: user?.role === "ADMIN" || user?.role === "SUPER_ADMIN",
       canManageUsers: user?.role === "ADMIN" || user?.role === "SUPER_ADMIN",
-      isLoading: !demo.isDemoMode && Boolean(token) && isPending,
+      hasSession: Boolean(token),
+      isLoading:
+        !demo.isDemoMode &&
+        supabaseConfigured &&
+        (!authReady || (Boolean(token) && isPending)),
       error: demo.isDemoMode
         ? null
         : token
           ? isError
             ? error
-            : null
-          : new ApiError(401, "يجب تسجيل الدخول"),
+            : authError
+          : supabaseConfigured
+            ? new ApiError(401, "يجب تسجيل الدخول")
+            : new Error("Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."),
       login,
       logout,
       refresh: () => void refetch(),
@@ -215,6 +256,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       user,
       token,
+      authReady,
+      authError,
       demo.isDemoMode,
       isPending,
       isError,

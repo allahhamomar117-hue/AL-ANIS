@@ -8,29 +8,33 @@ import type {
   TribeStudent,
 } from "@/types/tribes";
 import { studentsApi } from "@/lib/api";
-import { getToken } from "@/lib/api/client";
 import { handleDemoTableRequest } from "@/demo/demoApi";
 import { isDemoMode } from "@/demo/demoStore";
+import { getSupabase } from "@/lib/supabase";
 
 type NewRecord<T extends { id: number }> = Omit<T, "id">;
 type RecordChanges<T extends { id: number }> = Partial<NewRecord<T>>;
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+async function currentMosqueId(): Promise<number> {
+  const supabase = getSupabase();
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!authData.user) throw new Error("Authentication is required.");
 
-function tokenMosqueId(): number {
-  try {
-    const payload = getToken()?.split(".")[1];
-    if (!payload) return 1;
-    const decoded = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as {
-      mosqueId?: unknown;
-    };
-    return typeof decoded.mosqueId === "number" && Number.isSafeInteger(decoded.mosqueId)
-      ? decoded.mosqueId
-      : 1;
-  } catch {
-    return 1;
+  const { data, error } = await supabase
+    .from("users")
+    .select("mosque_id")
+    .eq("auth_user_id", authData.user.id)
+    .single();
+  if (error) throw error;
+  return data.mosque_id;
+}
+
+function recordBody(body: unknown): Record<string, unknown> {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new Error("A record object is required for this database operation.");
   }
+  return body as Record<string, unknown>;
 }
 
 async function request<T>(
@@ -38,48 +42,80 @@ async function request<T>(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   params: Record<string, string> = {},
   body?: unknown,
-  prefer = "return=representation",
-  mosqueId = tokenMosqueId(),
+  mosqueId?: number,
 ): Promise<T> {
   if (isDemoMode()) {
     return handleDemoTableRequest<T>(table, method, params, body);
   }
 
-  if (!supabaseUrl || !supabaseKey) {
-    throw new Error("Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.");
-  }
-
-  const search = new URLSearchParams({
-    select: "*",
-    mosque_id: `eq.${mosqueId}`,
-    ...params,
-  });
+  const supabase = getSupabase();
+  const scopedMosqueId = mosqueId ?? await currentMosqueId();
   const tenantBody =
-    method === "POST" && typeof body === "object" && body !== null && !Array.isArray(body)
-      ? { ...(body as Record<string, unknown>), mosque_id: mosqueId }
+    method === "POST"
+      ? { ...recordBody(body), mosque_id: scopedMosqueId }
       : body;
-  const response = await fetch(`${supabaseUrl}/rest/v1/${table}?${search}`, {
-    method,
-    headers: {
-      apikey: supabaseKey,
-      Authorization: `Bearer ${supabaseKey}`,
-      ...(body ? { "Content-Type": "application/json", Prefer: prefer } : {}),
-    },
-    ...(tenantBody ? { body: JSON.stringify(tenantBody) } : {}),
-  });
 
-  if (!response.ok) {
-    const details = await response.text();
-    throw new Error(`Supabase request failed (${response.status}): ${details}`);
+  if (method === "GET") {
+    let query = supabase.from(table).select("*").eq("mosque_id", scopedMosqueId);
+    for (const [key, filter] of Object.entries(params)) {
+      if (["select", "order", "limit", "on_conflict"].includes(key)) continue;
+      if (filter.startsWith("eq.")) query = query.eq(key, filter.slice(3));
+    }
+    if (params.order) {
+      const [column, direction] = params.order.split(".");
+      query = query.order(column, { ascending: direction !== "desc" });
+    }
+    if (params.limit) query = query.limit(Number(params.limit));
+    const { data, error } = await query;
+    if (error) throw error;
+    return data as T;
   }
 
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  if (method === "POST" && params.on_conflict) {
+    const { data, error } = await supabase
+      .from(table)
+      .upsert(recordBody(tenantBody), { onConflict: params.on_conflict })
+      .select("*");
+    if (error) throw error;
+    return data as T;
+  }
+  if (method === "POST") {
+    const { data, error } = await supabase
+      .from(table)
+      .insert(recordBody(tenantBody))
+      .select("*");
+    if (error) throw error;
+    return data as T;
+  }
+  if (method === "PATCH") {
+    let query = supabase
+      .from(table)
+      .update(recordBody(body))
+      .eq("mosque_id", scopedMosqueId);
+    for (const [key, filter] of Object.entries(params)) {
+      if (["select", "order", "limit", "on_conflict"].includes(key)) continue;
+      if (filter.startsWith("eq.")) query = query.eq(key, filter.slice(3));
+    }
+    const { data, error } = await query.select("*");
+    if (error) throw error;
+    return data as T;
+  }
+  let query = supabase
+    .from(table)
+    .delete()
+    .eq("mosque_id", scopedMosqueId);
+  for (const [key, filter] of Object.entries(params)) {
+    if (["select", "order", "limit", "on_conflict"].includes(key)) continue;
+    if (filter.startsWith("eq.")) query = query.eq(key, filter.slice(3));
+  }
+  const { data, error } = await query.select("*");
+  if (error) throw error;
+  return data as T;
 }
 
 function createTableService<T extends { id: number }>(table: string) {
   return {
-    list: (mosqueId?: number) => request<T[]>(table, "GET", {}, undefined, "return=representation", mosqueId),
+    list: (mosqueId?: number) => request<T[]>(table, "GET", {}, undefined, mosqueId),
     get: async (id: number) => {
       const rows = await request<T[]>(table, "GET", { id: `eq.${id}` });
       return rows[0] ?? null;
@@ -134,7 +170,6 @@ export const tribeStudentsService = {
       "POST",
       { on_conflict: "student_id" },
       { student_id: studentId, tribe_id: tribeId },
-      "resolution=merge-duplicates,return=representation",
     );
     if (!rows[0]) throw new Error("Supabase did not return the saved tribe assignment.");
     return rows[0];
