@@ -5,7 +5,7 @@
 import { ApiError, getSelectedMosqueId } from "./client";
 import { handleDemoApiRequest } from "../../demo/demoApi";
 import { isDemoMode } from "../../demo/demoStore";
-import { getSupabase, authEmailForUsername } from "../supabase";
+import { getSupabase, signInWithIdentifier } from "../supabase";
 import { uploadImageToCloudinary } from "../cloudinary";
 import { JUZ_AMMA_SURAH_DATA } from "../surahData";
 import { DEPARTMENTS } from "./types";
@@ -1970,17 +1970,14 @@ async function assignUserHalaqat(id: number, input: unknown, mosqueId: number | 
 /* ==================== الدخول ==================== */
 
 export const authApi = {
-  /** تسجيل الدخول بالاسم وكلمة المرور. */
+  /** تسجيل الدخول بالاسم أو البريد وكلمة المرور. */
   login: async (name: string, password: string) => {
     if (isDemoMode()) {
       return await handleDemoApiRequest("POST", "/auth/login", { name, password }) as {
         token: string; user: AuthUser;
       };
     }
-    const { data, error } = await getSupabase().auth.signInWithPassword({
-      email: await authEmailForUsername(name),
-      password,
-    });
+    const { data, error } = await signInWithIdentifier(name, password);
     if (error) throw new ApiError(401, error.message);
     if (!data.session) throw new ApiError(401, "تعذر إنشاء جلسة");
     return { token: data.session.access_token, user: await currentAuthUser() };

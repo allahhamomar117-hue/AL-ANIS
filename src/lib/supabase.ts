@@ -21,7 +21,20 @@ export function getSupabase(): SupabaseClient {
   return client;
 }
 
-export async function authEmailForUsername(name: string): Promise<string> {
+export async function signInWithIdentifier(identifier: string, password: string) {
+  const auth = getSupabase().auth;
+  const email = identifier.replace(/[\u061c\u200e\u200f\u2066-\u2069]/g, "").trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const result = await auth.signInWithPassword({ email, password });
+    // admin-users also hashes usernames that happen to look like email addresses.
+    if (result.error?.code !== "invalid_credentials" || /@auth\.anis\.invalid$/i.test(email)) {
+      return result;
+    }
+  }
+  return auth.signInWithPassword({ email: await authEmailForUsername(identifier), password });
+}
+
+async function authEmailForUsername(name: string): Promise<string> {
   const normalized = name.replace(/[\s\u00a0\u200e\u200f\u2066-\u2069]+/g, " ").trim().toLowerCase();
   if (!normalized) throw new Error("A username is required.");
 

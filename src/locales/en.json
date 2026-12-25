@@ -462,12 +462,12 @@
     "title": "Sign in",
     "otpTitle": "A verification code was sent to",
     "home": "Back to home",
-    "name": "Name",
-    "namePlaceholder": "Enter your name",
+    "name": "Username or email",
+    "namePlaceholder": "Enter your username or email",
     "password": "Password",
     "submit": "Sign in",
     "failed": "Sign-in failed",
-    "missingFields": "Enter name and password",
+    "missingFields": "Enter your username or email and password",
     "switchLanguage": "Switch to Arabic"
   },
   "demo": {

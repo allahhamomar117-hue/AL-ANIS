@@ -9,7 +9,7 @@ import { ApiError } from "../../lib/api";
 import { activateDemoMode } from "../../demo/demoStore";
 import logo from "../../assets/logo.png";
 
-/** تسجيل الدخول بالاسم وكلمة المرور. */
+/** تسجيل الدخول بالاسم أو البريد وكلمة المرور. */
 export default function LoginPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -103,6 +103,8 @@ export default function LoginPage() {
                 <input
                   type="text"
                   autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder={t("login.namePlaceholder")}
