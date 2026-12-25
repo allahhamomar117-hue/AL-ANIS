@@ -45,8 +45,8 @@ function findStudent(data: { students: Student[] }, id: number): Student | undef
   return data.students.find((student) => student.id === id);
 }
 
-function nextId(ids: number[]): number {
-  return Math.max(0, ...ids) + 1;
+function nextId(ids: (number | string)[]): number {
+  return Math.max(0, ...ids.filter((id) => typeof id === "number")) + 1;
 }
 
 function localToday(): string {
@@ -634,11 +634,11 @@ export async function handleDemoTableRequest<T>(
   return result as T;
 }
 
-function filterTable<T extends { id: number }>(rows: T[], params: Record<string, string>): T[] {
+function filterTable<T extends { id: number | string }>(rows: T[], params: Record<string, string>): T[] {
   return rows.filter((row) => Object.entries(params).every(([key, filter]) => key === "select" || key === "order" || key === "limit" || supabaseMatch(row as Record<string, unknown>, key, filter)));
 }
 
-function tableMutation<T extends { id: number }>(
+function tableMutation<T extends { id: number | string }>(
   rows: T[],
   method: DemoHttpMethod,
   params: Record<string, string>,

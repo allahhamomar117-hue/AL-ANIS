@@ -32,13 +32,14 @@ import type {
   Badge,
   Tribe,
   TribeFlagRule,
+  TribeRecordId,
   TribeFlagSettings,
 } from "@/types/tribes";
 
 type Tab = "tribes" | "badges" | "students" | "award" | "settings";
 type TribeFields = Omit<Tribe, "id">;
 type BadgeFields = Omit<Badge, "id">;
-type AwardFields = { tribeId: number | ""; badgeId: number | ""; note: string };
+type AwardFields = { tribeId: TribeRecordId; badgeId: TribeRecordId; note: string };
 type SettingsChanges = Partial<Omit<TribeFlagSettings, "id">>;
 
 const emptyTribe: TribeFields = {
@@ -119,7 +120,7 @@ export default function TribesAdmin() {
   const [editingBadge, setEditingBadge] = useState<Badge | null>(null);
   const [badgeForm, setBadgeForm] = useState<BadgeFields>(emptyBadge);
   const [studentTribes, setStudentTribes] = useState<
-    Record<number, number | "">
+    Record<number, TribeRecordId>
   >({});
   const [awardForm, setAwardForm] = useState<AwardFields>({
     tribeId: "",
@@ -155,7 +156,7 @@ export default function TribesAdmin() {
   });
 
   const saveTribe = useMutation({
-    mutationFn: ({ id, values }: { id: number | null; values: TribeFields }) =>
+    mutationFn: ({ id, values }: { id: TribeRecordId | null; values: TribeFields }) =>
       id === null
         ? tribesService.create(values)
         : tribesService.update(id, values),
@@ -169,7 +170,7 @@ export default function TribesAdmin() {
   });
 
   const saveBadge = useMutation({
-    mutationFn: ({ id, values }: { id: number | null; values: BadgeFields }) =>
+    mutationFn: ({ id, values }: { id: TribeRecordId | null; values: BadgeFields }) =>
       id === null
         ? badgesService.create(values)
         : badgesService.update(id, values),
@@ -218,7 +219,7 @@ export default function TribesAdmin() {
   });
 
   const removeTribe = useMutation({
-    mutationFn: (id: number) => deleteTribe(id),
+    mutationFn: (id: TribeRecordId) => deleteTribe(id),
     onSuccess: async (_result, id) => {
       await queryClient.invalidateQueries({
         queryKey: ["tribes-admin", "tribes"],
@@ -231,7 +232,7 @@ export default function TribesAdmin() {
   });
 
   const removeBadge = useMutation({
-    mutationFn: (id: number) => deleteBadge(id),
+    mutationFn: (id: TribeRecordId) => deleteBadge(id),
     onSuccess: async (_result, id) => {
       await queryClient.invalidateQueries({
         queryKey: ["tribes-admin", "badges"],
@@ -245,7 +246,7 @@ export default function TribesAdmin() {
 
   const saveAssignments = useMutation({
     mutationFn: async (
-      changes: { studentId: number; tribeId: number | "" }[],
+      changes: { studentId: number; tribeId: TribeRecordId }[],
     ) => {
       await tribeStudentsService.save(changes);
     },
@@ -273,7 +274,7 @@ export default function TribesAdmin() {
       assignment.tribe_id,
     ]),
   );
-  const selectedTribeFor = (studentId: number): number | "" =>
+  const selectedTribeFor = (studentId: number): TribeRecordId =>
     Object.hasOwn(studentTribes, studentId)
       ? (studentTribes[studentId] ?? "")
       : (assignmentByStudent.get(studentId) ?? "");
@@ -854,7 +855,7 @@ export default function TribesAdmin() {
                                   setStudentTribes((current) => ({
                                     ...current,
                                     [student.id]:
-                                      value === "" ? "" : Number(value),
+                                      tribes.find((tribe) => String(tribe.id) === value)?.id ?? "",
                                   }));
                                   saveAssignments.reset();
                                 }}
@@ -914,10 +915,9 @@ export default function TribesAdmin() {
                     onChange={(event) =>
                       setAwardForm({
                         ...awardForm,
-                        tribeId:
-                          event.target.value === ""
-                            ? ""
-                            : Number(event.target.value),
+                        tribeId: tribes.find(
+                          (item) => String(item.id) === event.target.value,
+                        )?.id ?? "",
                       })
                     }
                     className={inputClass}
@@ -938,10 +938,9 @@ export default function TribesAdmin() {
                     onChange={(event) =>
                       setAwardForm({
                         ...awardForm,
-                        badgeId:
-                          event.target.value === ""
-                            ? ""
-                            : Number(event.target.value),
+                        badgeId: badges.find(
+                          (item) => String(item.id) === event.target.value,
+                        )?.id ?? "",
                       })
                     }
                     className={inputClass}

@@ -2,6 +2,7 @@ import type {
   Badge,
   Tribe,
   TribeBadge,
+  TribeRecordId,
   TribeFlagSettings,
   TribeFlagRule,
   TribeLog,
@@ -12,8 +13,8 @@ import { currentMosqueId, studentsApi } from "@/lib/api";
 import { isDemoMode } from "@/demo/demoStore";
 import { getSupabase } from "@/lib/supabase";
 
-type NewRecord<T extends { id: number }> = Omit<T, "id">;
-type RecordChanges<T extends { id: number }> = Partial<NewRecord<T>>;
+type NewRecord<T extends { id: TribeRecordId }> = Omit<T, "id">;
+type RecordChanges<T extends { id: TribeRecordId }> = Partial<NewRecord<T>>;
 
 function recordBody(body: unknown): Record<string, unknown> {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
@@ -104,10 +105,10 @@ async function request<T>(
   return data as T;
 }
 
-function createTableService<T extends { id: number }>(table: string) {
+function createTableService<T extends { id: TribeRecordId }>(table: string) {
   return {
     list: (mosqueId?: number) => request<T[]>(table, "GET", {}, undefined, mosqueId),
-    get: async (id: number) => {
+    get: async (id: TribeRecordId) => {
       const rows = await request<T[]>(table, "GET", { id: `eq.${id}` });
       return rows[0] ?? null;
     },
@@ -116,7 +117,7 @@ function createTableService<T extends { id: number }>(table: string) {
       if (!rows[0]) throw new Error(`Supabase did not return the created ${table} record.`);
       return rows[0];
     },
-    update: async (id: number, changes: RecordChanges<T>) => {
+    update: async (id: TribeRecordId, changes: RecordChanges<T>) => {
       const rows = await request<T[]>(table, "PATCH", { id: `eq.${id}` }, changes);
       if (!rows[0]) throw new Error(`No ${table} record found with id ${id}.`);
       return rows[0];
@@ -147,14 +148,14 @@ export const tribeFlagSettingsService = {
   },
 };
 
-export const deleteTribe = (id: number) =>
+export const deleteTribe = (id: TribeRecordId) =>
   request<void>("tribes", "DELETE", { id: `eq.${id}` });
 
-export const deleteBadge = (id: number) =>
+export const deleteBadge = (id: TribeRecordId) =>
   request<void>("badges", "DELETE", { id: `eq.${id}` });
 
 export const tribeStudentsService = {
-  async save(changes: { studentId: number; tribeId: number | "" }[]) {
+  async save(changes: { studentId: number; tribeId: TribeRecordId }[]) {
     if (isDemoMode()) {
       for (const { studentId, tribeId } of changes) {
         if (tribeId === "") await this.unassign(studentId);
@@ -169,7 +170,7 @@ export const tribeStudentsService = {
     if (error) throw error;
   },
   list: () => request<TribeStudent[]>("tribe_students", "GET"),
-  assign: async (studentId: number, tribeId: number) => {
+  assign: async (studentId: number, tribeId: TribeRecordId) => {
     const rows = await request<TribeStudent[]>(
       "tribe_students",
       "POST",
@@ -184,7 +185,7 @@ export const tribeStudentsService = {
 };
 
 export const tribeLogsService = {
-  list: (tribeId?: number) =>
+  list: (tribeId?: TribeRecordId) =>
     request<TribeLog[]>("tribe_logs", "GET", {
       ...(tribeId === undefined ? {} : { tribe_id: `eq.${tribeId}` }),
       order: "created_at.desc",
@@ -197,7 +198,7 @@ export const tribeLogsService = {
   },
 };
 
-async function changeTribeScore(tribeId: number, delta: number): Promise<Tribe> {
+async function changeTribeScore(tribeId: TribeRecordId, delta: number): Promise<Tribe> {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const tribe = await tribesService.get(tribeId);
     if (!tribe) throw new Error(`No tribe found with id ${tribeId}.`);
@@ -215,8 +216,8 @@ async function changeTribeScore(tribeId: number, delta: number): Promise<Tribe> 
 }
 
 export async function awardBadgeToTribe(
-  tribeId: number,
-  badgeId: number,
+  tribeId: TribeRecordId,
+  badgeId: TribeRecordId,
   note: string,
   actorName: string,
 ): Promise<TribeLog> {

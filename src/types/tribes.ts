@@ -1,5 +1,8 @@
+// Legacy Supabase installations use UUIDs. New installations use integer IDs.
+export type TribeRecordId = string | number;
+
 export interface Tribe {
-  id: number;
+  id: TribeRecordId;
   name: string;
   score: number;
   theme_color: string | null;
@@ -7,7 +10,7 @@ export interface Tribe {
 }
 
 export interface Badge {
-  id: number;
+  id: TribeRecordId;
   title: string;
   required_flags: number;
   icon_url: string | null;
@@ -15,9 +18,9 @@ export interface Badge {
 }
 
 export interface TribeBadge {
-  id: number;
-  tribe_id: number;
-  badge_id: number;
+  id: TribeRecordId;
+  tribe_id: TribeRecordId;
+  badge_id: TribeRecordId;
   earned_at: string;
 }
 
@@ -34,15 +37,15 @@ export interface TribeFlagSettings {
 export type TribeFlagRule = keyof Omit<TribeFlagSettings, "id">;
 
 export interface TribeStudent {
-  id: number;
-  tribe_id: number;
+  id: TribeRecordId;
+  tribe_id: TribeRecordId;
   student_id: number;
   assigned_at: string;
 }
 
 export interface TribeLog {
-  id: number;
-  tribe_id: number;
+  id: TribeRecordId;
+  tribe_id: TribeRecordId;
   student_id: number | null;
   student_name: string;
   flags_added: number;

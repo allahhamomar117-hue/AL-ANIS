@@ -953,9 +953,117 @@ CREATE TABLE IF NOT EXISTS public.tribe_logs (
   student_name text NOT NULL, flags_added integer NOT NULL, reason text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+-- CREATE TABLE IF NOT EXISTS leaves the legacy single-mosque tables unchanged.
+-- Backfill only when ownership is unambiguous. Require explicit scope on new writes.
+DO $upgrade$
+DECLARE
+  tbl text;
+  sole_mosque integer;
+  has_rows boolean;
+  old_pk name;
+  setting record;
+BEGIN
+  SELECT min(id) INTO sole_mosque FROM public.mosques HAVING count(*) = 1;
+  FOREACH tbl IN ARRAY ARRAY['tribes','badges','tribe_flag_settings','tribe_students','tribe_badges','tribe_logs']
+  LOOP
+    IF EXISTS (SELECT FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = tbl AND column_name = 'mosque_id') THEN
+      CONTINUE;
+    END IF;
+    EXECUTE format('ALTER TABLE public.%I ADD COLUMN mosque_id integer REFERENCES public.mosques(id)%s',
+                   tbl, CASE WHEN tbl = 'tribe_flag_settings' THEN ' ON DELETE CASCADE' ELSE '' END);
+    IF sole_mosque IS NULL THEN
+      EXECUTE format('SELECT EXISTS (SELECT FROM public.%I)', tbl) INTO has_rows;
+      IF has_rows THEN
+        RAISE EXCEPTION 'Cannot infer mosque_id for public.%. Map legacy rows to their mosques before running 007.', tbl;
+      END IF;
+    ELSE
+      EXECUTE format('UPDATE public.%I SET mosque_id = $1 WHERE mosque_id IS NULL', tbl) USING sole_mosque;
+    END IF;
+    EXECUTE format('ALTER TABLE public.%I ALTER COLUMN mosque_id SET NOT NULL', tbl);
+
+    IF tbl = 'tribe_flag_settings' THEN
+      -- The client requests id=1 within each mosque. Allow one such row per mosque.
+      SELECT c.conname INTO old_pk FROM pg_constraint c
+      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attname = 'id'
+      WHERE c.conrelid = 'public.tribe_flag_settings'::regclass
+        AND c.contype = 'p' AND c.conkey = ARRAY[a.attnum];
+      IF old_pk IS NOT NULL THEN
+        EXECUTE format('ALTER TABLE public.tribe_flag_settings DROP CONSTRAINT %I', old_pk);
+        ALTER TABLE public.tribe_flag_settings ADD PRIMARY KEY (mosque_id);
+      ELSE
+        ALTER TABLE public.tribe_flag_settings ADD UNIQUE (mosque_id);
+      END IF;
+    END IF;
+  END LOOP;
+
+  -- Legacy tribe tables used UUIDs for students from a different schema.
+  -- There is no UUID-to-student mapping in public.students. Keep the old
+  -- columns and their constraints, and never guess an existing student's ID.
+  FOREACH tbl IN ARRAY ARRAY['tribe_students','tribe_logs']
+  LOOP
+    IF EXISTS (SELECT FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = tbl
+                 AND column_name = 'student_id' AND data_type = 'uuid') THEN
+      EXECUTE format('LOCK TABLE public.%I IN ACCESS EXCLUSIVE MODE', tbl);
+      EXECUTE format('SELECT EXISTS (SELECT FROM public.%I WHERE student_id IS NOT NULL)', tbl)
+        INTO has_rows;
+      IF has_rows THEN
+        RAISE EXCEPTION 'public.%.student_id contains UUIDs. Map them to public.students.id before running 007.', tbl;
+      END IF;
+      EXECUTE format('ALTER TABLE public.%I RENAME COLUMN student_id TO legacy_student_uuid', tbl);
+      EXECUTE format('ALTER TABLE public.%I ALTER COLUMN legacy_student_uuid DROP NOT NULL,
+                                             ALTER COLUMN legacy_student_uuid DROP DEFAULT', tbl);
+      IF tbl = 'tribe_students' THEN
+        ALTER TABLE public.tribe_students ADD COLUMN student_id integer UNIQUE NOT NULL
+          REFERENCES public.students(id) ON DELETE CASCADE;
+      ELSE
+        ALTER TABLE public.tribe_logs ADD COLUMN student_id integer
+          REFERENCES public.students(id) ON DELETE SET NULL;
+      END IF;
+    END IF;
+  END LOOP;
+
+  -- Copy existing rewards once, keeping the legacy columns and subsequent edits.
+  FOR setting IN SELECT * FROM (VALUES
+    ('attendance_present','student_attendance',1),
+    ('recitation_excellent','excellent_page',3),
+    ('recitation_good','good_page',2),
+    ('recitation_average','medium_page',1),
+    ('curriculum_completed','assignment_completion',2)
+  ) AS mapping(old_col,new_col,initial_value)
+  LOOP
+    IF NOT EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+                   AND table_name = 'tribe_flag_settings' AND column_name = setting.new_col) THEN
+      EXECUTE format('ALTER TABLE public.tribe_flag_settings ADD COLUMN %I integer NOT NULL DEFAULT %s',
+                     setting.new_col, setting.initial_value);
+      IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+                 AND table_name = 'tribe_flag_settings' AND column_name = setting.old_col) THEN
+        EXECUTE format('UPDATE public.tribe_flag_settings SET %I = %I WHERE %I IS NOT NULL',
+                       setting.new_col, setting.old_col, setting.old_col);
+        -- New mosques also need to satisfy required legacy fields.
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+                   AND table_name = 'tribe_flag_settings' AND column_name = setting.old_col
+                   AND is_nullable = 'NO' AND column_default IS NULL
+                   AND is_identity = 'NO' AND is_generated = 'NEVER') THEN
+          EXECUTE format('ALTER TABLE public.tribe_flag_settings ALTER COLUMN %I SET DEFAULT %s',
+                         setting.old_col, setting.initial_value);
+        END IF;
+      END IF;
+    END IF;
+  END LOOP;
+END $upgrade$;
+
+ALTER TABLE public.tribe_logs
+  ADD COLUMN IF NOT EXISTS student_name text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS reason text NOT NULL DEFAULT '';
+
 CREATE INDEX IF NOT EXISTS idx_007_tribe_logs ON public.tribe_logs(mosque_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_007_tribe_students ON public.tribe_students(mosque_id,tribe_id);
-INSERT INTO public.tribe_flag_settings(mosque_id) SELECT id FROM public.mosques ON CONFLICT DO NOTHING;
+INSERT INTO public.tribe_flag_settings(mosque_id,id) OVERRIDING SYSTEM VALUE
+  SELECT m.id,1 FROM public.mosques m
+  WHERE NOT EXISTS (SELECT FROM public.tribe_flag_settings f WHERE f.mosque_id = m.id)
+  ON CONFLICT (mosque_id) DO NOTHING;
 
 ALTER TABLE public.tribes ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.tribes FROM PUBLIC, anon, authenticated;
@@ -1011,7 +1119,10 @@ CREATE POLICY anis_manage ON public.tribe_logs FOR ALL TO authenticated
   USING ((SELECT public.rls_current_role()) = 'SUPER_ADMIN');
 
 -- Award a badge and its score together. Avoid granting direct score updates to teachers.
-CREATE OR REPLACE FUNCTION public.rpc_award_badge(p_mosque_id integer,p_tribe_id integer,p_badge_id integer,p_note text)
+-- Existing tribes and badges use UUIDs, while fresh installs use integers.
+CREATE OR REPLACE FUNCTION public.rpc_award_badge(
+  p_mosque_id integer, p_tribe_id public.tribes.id%TYPE, p_badge_id public.badges.id%TYPE, p_note text
+)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   actor public.users%ROWTYPE;
@@ -1066,9 +1177,9 @@ BEGIN
     FROM (SELECT tribe_id,count(*) AS n FROM awarded GROUP BY tribe_id) totals
     WHERE t.id = totals.tribe_id AND t.mosque_id=p_mosque_id;
 END $$;
-REVOKE ALL ON FUNCTION public.rpc_award_badge(integer,integer,integer,text),
+REVOKE ALL ON FUNCTION public.rpc_award_badge(integer,public.tribes.id%TYPE,public.badges.id%TYPE,text),
   public.rpc_award_flags(integer,integer[],text,integer,text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rpc_award_badge(integer,integer,integer,text),
+GRANT EXECUTE ON FUNCTION public.rpc_award_badge(integer,public.tribes.id%TYPE,public.badges.id%TYPE,text),
   public.rpc_award_flags(integer,integer[],text,integer,text) TO authenticated;
 
 
@@ -1131,11 +1242,12 @@ BEGIN
     RAISE EXCEPTION 'Assignment denied' USING ERRCODE='42501';
   END IF;
   DELETE FROM public.tribe_students WHERE mosque_id=p_mosque_id AND student_id IN (
-    SELECT student_id FROM jsonb_to_recordset(p_changes) x(student_id integer,tribe_id integer) WHERE tribe_id IS NULL
+    SELECT x.student_id FROM jsonb_populate_recordset(NULL::public.tribe_students,p_changes) x
+    WHERE x.tribe_id IS NULL
   );
   INSERT INTO public.tribe_students(mosque_id,student_id,tribe_id)
-    SELECT p_mosque_id,x.student_id,x.tribe_id FROM jsonb_to_recordset(p_changes) x(student_id integer,tribe_id integer)
-    WHERE x.tribe_id IS NOT NULL
+    SELECT p_mosque_id,x.student_id,x.tribe_id
+    FROM jsonb_populate_recordset(NULL::public.tribe_students,p_changes) x WHERE x.tribe_id IS NOT NULL
     ON CONFLICT(student_id) DO UPDATE SET tribe_id=excluded.tribe_id,assigned_at=now();
 END $$;
 
