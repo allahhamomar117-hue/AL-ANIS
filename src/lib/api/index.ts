@@ -1,3 +1,4 @@
+import { compareStudentNames } from "../studentOrder";
 ﻿/**
  * دوال جاهزة لكل نقاط API، مرتّبة حسب الميزة.
  * مثال: const { data } = await halaqatApi.list();
@@ -223,7 +224,7 @@ function camelStudent(row: DbRow): Student {
     code: text(row.code),
     name: text(row.name),
     halaqaId: typeof row.halaqa_id === "number" ? row.halaqa_id : null,
-    halaqa: text(halaqa?.name),
+    halaqa: text(row.halaqa_name ?? halaqa?.name),
     birthDate: nullableText(row.birth_date),
     studentPhone: nullableText(row.student_phone),
     parentPhone: nullableText(row.parent_phone),
@@ -528,7 +529,7 @@ async function routeTables(
           points: number(row.points), avatarUrl: nullableText(row.avatar_url),
           lastRecitation: nullableText(last?.recited_at), lastPage: typeof last?.page_number === "number" ? last.page_number : null,
         } satisfies HalaqaStudent;
-      }) };
+      }).sort(compareStudentNames) };
     }
     if (parts.length === 2 && method === "PATCH") {
       const update: DbRow = {};
@@ -555,7 +556,9 @@ async function routeTables(
 
   if (route === "students") {
     if (parts.length === 1 && method === "GET") {
-      let builder = db.from("students").select("*,halaqat(name)", { count: "exact" }).order("name").order("id");
+      let builder = db.from("student_roster").select("*", { count: "exact" })
+        .order("halaqa_sort_order").order("halaqa_name").order("halaqa_id")
+        .order("name").order("id");
       if (mosqueId !== null) builder = builder.eq("mosque_id", mosqueId);
       builder = builder.eq("is_active", true);
       if (typeof query.halaqaId === "number") builder = builder.eq("halaqa_id", query.halaqaId);
@@ -821,7 +824,7 @@ async function reportDailyHalaqa(id: number, date: string, mosqueId: number | nu
           })),
           assignment: nullableText(titles.get(studentId)),
         };
-      }),
+      }).sort(compareStudentNames),
     } satisfies DailyReport,
   };
 }
@@ -990,9 +993,9 @@ async function attendanceSheet(halaqaId: number, date: string, mosqueId: number 
         return {
           id: number(student.id), code: text(student.code), name: text(student.name),
           avatarUrl: nullableText(student.avatar_url),
-          status: text(entry?.status, "present") as AttendanceStatus,
+          status: text(entry?.status, sessionRow ? "present" : "absent") as AttendanceStatus,
         };
-      }),
+      }).sort(compareStudentNames),
     } satisfies AttendanceSheet,
   };
 }
@@ -1018,7 +1021,7 @@ function mapSession(session: DbRow) {
       return { id: number(entry.id), studentId: number(entry.student_id), name: text(student.name),
         code: text(student.code), avatarUrl: nullableText(student.avatar_url),
         status: text(entry.status) as AttendanceStatus };
-    }),
+    }).sort(compareStudentNames),
   } satisfies AttendanceSession;
 }
 
@@ -1158,7 +1161,7 @@ async function assignmentSheet(halaqaId: number, date: string, mosqueId: number 
       id: number(student.id), code: text(student.code), name: text(student.name),
       avatarUrl: nullableText(student.avatar_url),
       completedId: number(completions.get(student.id)) || null,
-    })),
+    })).sort(compareStudentNames),
   };
   return { data: sheet };
 }
@@ -1192,7 +1195,7 @@ function mapAssignment(assignment: DbRow) {
       const student = asRow(completion.students);
       return { id: number(completion.id), studentId: number(completion.student_id), name: text(student.name),
         code: text(student.code), avatarUrl: nullableText(student.avatar_url) };
-    }),
+    }).sort(compareStudentNames),
   } satisfies AssignmentRecord;
 }
 

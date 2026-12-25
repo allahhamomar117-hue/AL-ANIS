@@ -9,7 +9,7 @@ import {
   useAddPoints,
   useDeductPoints,
   useHalaqat,
-  useStudents,
+  useAllActiveStudents,
 } from "../lib/api/hooks";
 import { qk } from "../lib/api/queryKeys";
 import type { PointsOperation } from "../lib/pointsReasons";
@@ -70,10 +70,9 @@ export default function QuickPointsModal({
   // حلقاته كلها ولا شيء سواها — ويصحّ للأستاذ ذي الحلقتين كما للواحدة.
   const { data: allHalaqat = [] } = useHalaqat();
   const halaqat = isTeacher ? [] : Array.isArray(allHalaqat) ? allHalaqat : [];
-  const students = useStudents({
-    halaqaId: isTeacher || halaqaId === "" ? undefined : halaqaId,
-    limit: 200,
-  });
+  const students = useAllActiveStudents(
+    isTeacher || halaqaId === "" ? undefined : halaqaId,
+  );
   const settings = useQuery({
     queryKey: qk.mosques.settings(user?.mosqueId ?? 0),
     queryFn: () => mosquesApi.settings(user!.mosqueId),
@@ -85,7 +84,7 @@ export default function QuickPointsModal({
   const pending = addPoints.isPending || deductPoints.isPending;
   const error = addPoints.error ?? deductPoints.error;
 
-  const list = Array.isArray(students.data?.data) ? students.data.data : [];
+  const list = students.data ?? [];
   const selected = list.find((s) => s.id === studentId);
 
   /*

@@ -15,8 +15,8 @@ import {
   X,
 } from "lucide-react";
 import { Navigate, useParams } from "react-router-dom";
-import { halaqatApi, studentsApi } from "@/lib/api";
-import type { Student } from "@/lib/api/types";
+import { halaqatApi } from "@/lib/api";
+import { useAllActiveStudents } from "@/lib/api/hooks";
 import { useAuth } from "@/context/authContext";
 import { ErrorState, LoadingState } from "@/shared/QueryState";
 import {
@@ -73,25 +73,6 @@ const flagSettingFields: { key: TribeFlagRule; label: string }[] = [
   { key: "awqaf_certificate", label: "شهادة أوقاف" },
 ];
 
-async function fetchAllActiveStudents(): Promise<Student[]> {
-  const students: Student[] = [];
-  let offset = 0;
-  let total = 0;
-
-  do {
-    const page = await studentsApi.list({
-      status: "active",
-      limit: 200,
-      offset,
-    });
-    students.push(...page.data);
-    total = page.meta.total;
-    offset += page.meta.limit;
-  } while (offset < total);
-
-  return students;
-}
-
 export default function TribesAdmin() {
   const queryClient = useQueryClient();
   const { canManageUsers, isSuperAdmin, isTeacher, user } = useAuth();
@@ -139,11 +120,7 @@ export default function TribesAdmin() {
     queryFn: () => badgesService.list(),
     enabled: canUsePage,
   });
-  const studentsQuery = useQuery({
-    queryKey: ["tribes-admin", "students"],
-    queryFn: fetchAllActiveStudents,
-    enabled: isGeneralManager,
-  });
+  const studentsQuery = useAllActiveStudents(undefined, isGeneralManager);
   const assignmentsQuery = useQuery({
     queryKey: ["tribes-admin", "student-assignments"],
     queryFn: () => tribeStudentsService.list(),

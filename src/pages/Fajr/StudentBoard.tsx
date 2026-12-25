@@ -1,3 +1,4 @@
+import { compareAttendance } from "../../lib/studentOrder";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -77,10 +78,7 @@ export default function StudentBoard() {
           second.recitationPages - first.recitationPages ||
           second.awqaf_count - first.awqaf_count
         );
-      return (
-        second.attendance - first.attendance ||
-        second.attendedDays - first.attendedDays
-      );
+      return compareAttendance(first, second);
     })
     .map((student, index) => ({ ...student, rank: index + 1 }));
   return (

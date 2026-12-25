@@ -11,17 +11,7 @@ import { useAuth } from "../../context/authContext";
 import Avatar from "../../shared/Avatar";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/QueryState";
 
-const arabic = new Intl.Collator("ar");
-
-function compareStudents(a: FajrAttendanceStudent, b: FajrAttendanceStudent) {
-  return (
-    a.halaqaSortOrder - b.halaqaSortOrder ||
-    arabic.compare(a.halaqa, b.halaqa) ||
-    a.halaqaId - b.halaqaId ||
-    arabic.compare(a.name, b.name) ||
-    a.id - b.id
-  );
-}
+import { compareStudents } from "../../lib/studentOrder";
 
 function localToday(): string {
   const date = new Date();

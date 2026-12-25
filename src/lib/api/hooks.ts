@@ -84,6 +84,8 @@ export function useReorderHalaqat() {
     mutationFn: (ids: number[]) => halaqatApi.reorder(ids),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.halaqat.all });
+      void qc.invalidateQueries({ queryKey: qk.students.all });
+      void qc.invalidateQueries({ queryKey: qk.fajr.all });
     },
   });
 }
@@ -112,6 +114,23 @@ export function useStudents(params?: {
   return useQuery({
     queryKey: qk.students.list(params),
     queryFn: () => studentsApi.list(params),
+  });
+}
+
+export function useAllActiveStudents(halaqaId?: number, enabled = true) {
+  return useQuery({
+    queryKey: [...qk.students.all, "active-roster", halaqaId],
+    enabled,
+    queryFn: async () => {
+      const params = { halaqaId, status: "active" as const, limit: 500 };
+      const { data, meta } = await studentsApi.list(params);
+      while (data.length < meta.total) {
+        const page = await studentsApi.list({ ...params, offset: data.length });
+        if (!page.data.length) break;
+        data.push(...page.data);
+      }
+      return data;
+    },
   });
 }
 

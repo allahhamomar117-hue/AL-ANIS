@@ -1,3 +1,4 @@
+import { compareAttendance, compareStudentNames, compareStudents } from "../lib/studentOrder";
 import type {
   AttendanceEntry,
   AttendanceSession,
@@ -226,7 +227,7 @@ export async function handleDemoApiRequest(
   if (halaqaStudentsMatch && method === "GET") {
     const halaqaId = Number(halaqaStudentsMatch[1]);
     const snapshot = getDemoSnapshot().data;
-    const students = snapshot.students.filter((student) => student.halaqaId === halaqaId);
+    const students = snapshot.students.filter((student) => student.halaqaId === halaqaId).sort(compareStudentNames);
     return { data: students.map((student) => ({ id: student.id, code: student.code, name: student.name, points: student.points, avatarUrl: student.avatarUrl, lastRecitation: null, lastPage: null })) };
   }
   const halaqaMatch = cleanPath.match(/^\/halaqat\/(\d+)$/);
@@ -265,11 +266,17 @@ export async function handleDemoApiRequest(
     const search = queryString(query, "search").toLocaleLowerCase();
     const halaqaId = numberOf(query.halaqaId);
     const status = queryString(query, "status", "active");
+    const orders = new Map(snapshot.halaqat.map((h) => [h.id, h.sortOrder]));
+    const rosterStudent = (student: Student) => ({
+      ...student,
+      halaqaId: student.halaqaId ?? Number.MAX_SAFE_INTEGER,
+      halaqaSortOrder: orders.get(student.halaqaId ?? -1) ?? Infinity,
+    });
     const filtered = snapshot.students.filter((student) =>
       (!search || student.name.toLocaleLowerCase().includes(search) || student.code.toLocaleLowerCase().includes(search)) &&
       (!halaqaId || student.halaqaId === halaqaId) &&
       (status === "all" || student.status === status),
-    );
+    ).sort((a, b) => compareStudents(rosterStudent(a), rosterStudent(b)));
     const offset = Math.max(0, numberOf(query.offset));
     const limit = Math.max(0, numberOf(query.limit, filtered.length));
     return { data: filtered.slice(offset, offset + limit), meta: { total: filtered.length, limit, offset } };
@@ -379,8 +386,8 @@ export async function handleDemoApiRequest(
     const snapshot = getDemoSnapshot().data;
     const session = snapshot.attendanceSessions.find((item) => item.halaqaId === halaqaId && item.date === date);
     const halaqa = snapshot.halaqat.find((item) => item.id === halaqaId);
-    const students = snapshot.students.filter((student) => student.halaqaId === halaqaId && student.status === "active");
-    return { data: { halaqa: { id: halaqaId, name: halaqa?.name ?? "حلقة", teacher: halaqa?.teacher ?? "الأستاذ" }, date, sessionId: session?.id ?? null, teacherStatus: session?.teacherStatus ?? "present", notes: session?.notes ?? null, recorded: Boolean(session), students: students.map((student) => ({ id: student.id, code: student.code, name: student.name, avatarUrl: student.avatarUrl, status: session?.students.find((entry) => entry.studentId === student.id)?.status ?? "present" })) } };
+    const students = snapshot.students.filter((student) => student.halaqaId === halaqaId && student.status === "active").sort(compareStudentNames);
+    return { data: { halaqa: { id: halaqaId, name: halaqa?.name ?? "حلقة", teacher: halaqa?.teacher ?? "الأستاذ" }, date, sessionId: session?.id ?? null, teacherStatus: session?.teacherStatus ?? "present", notes: session?.notes ?? null, recorded: Boolean(session), students: students.map((student) => ({ id: student.id, code: student.code, name: student.name, avatarUrl: student.avatarUrl, status: session?.students.find((entry) => entry.studentId === student.id)?.status ?? (session ? "present" : "absent") })) } };
   }
   if (cleanPath === "/attendance" && method === "POST") {
     let saved: AttendanceSession | undefined;
@@ -438,7 +445,7 @@ export async function handleDemoApiRequest(
     const data = getDemoSnapshot().data;
     const halaqa = data.halaqat.find((item) => item.id === halaqaId);
     const assignment = data.assignments.find((item) => item.halaqaId === halaqaId && item.date === date);
-    return { data: { halaqa: { id: halaqaId, name: halaqa?.name ?? "حلقة", teacher: halaqa?.teacher ?? "الأستاذ" }, date, assignmentId: assignment?.id ?? null, title: assignment?.title ?? "", recorded: Boolean(assignment), pointsPerCompletion: 2, students: data.students.filter((student) => student.halaqaId === halaqaId).map((student) => ({ id: student.id, code: student.code, name: student.name, avatarUrl: student.avatarUrl, completedId: assignment?.students.find((entry) => entry.studentId === student.id)?.id ?? null })) } };
+    return { data: { halaqa: { id: halaqaId, name: halaqa?.name ?? "حلقة", teacher: halaqa?.teacher ?? "الأستاذ" }, date, assignmentId: assignment?.id ?? null, title: assignment?.title ?? "", recorded: Boolean(assignment), pointsPerCompletion: 2, students: data.students.filter((student) => student.halaqaId === halaqaId).sort(compareStudentNames).map((student) => ({ id: student.id, code: student.code, name: student.name, avatarUrl: student.avatarUrl, completedId: assignment?.students.find((entry) => entry.studentId === student.id)?.id ?? null })) } };
   }
   if (cleanPath === "/assignments" && method === "GET") return { data: getDemoSnapshot().data.assignments };
   if (cleanPath === "/assignments" && method === "POST") {
@@ -471,7 +478,7 @@ export async function handleDemoApiRequest(
     if (query.halaqaId) rows = rows.filter((row) => data.students.find((student) => student.id === row.id)?.halaqaId === numberOf(query.halaqaId));
     if (query.department) rows = rows.filter((row) => data.halaqat.find((halaqa) => halaqa.name === row.group)?.department === query.department);
     const type = queryString(query, "type", "points");
-    rows.sort((first, second) => type === "attendance" ? second.attendance - first.attendance : type === "recitation" ? second.recitationPages - first.recitationPages : second.points - first.points);
+    rows.sort((first, second) => type === "attendance" ? compareAttendance(first, second) : type === "recitation" ? second.recitationPages - first.recitationPages : second.points - first.points);
     rows = rows.map((row, index) => ({ ...row, rank: index + 1 }));
     return { data: rows, meta: { type, from: null, to: null } };
   }
