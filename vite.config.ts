@@ -9,6 +9,17 @@ const apiTarget = process.env.VITE_API_TARGET ?? "http://localhost:4000";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("/node_modules/@supabase/")) return "supabase";
+          if (/\/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom)\//.test(id)) return "react";
+          if (id.includes("/node_modules/@tanstack/")) return "query";
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

@@ -23,7 +23,7 @@ export default function RecitationRecords() {
   const current = useCurrentHalaqa();
 
   const params = {
-    halaqaId: current.isTeacher ? current.halaqaId : halaqaId === "" ? undefined : halaqaId,
+    halaqaId: !current.showHalaqaPicker ? current.halaqaId : halaqaId === "" ? undefined : halaqaId,
     limit: 100,
   };
   const recitations = useQuery({

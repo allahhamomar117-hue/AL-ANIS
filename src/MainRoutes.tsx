@@ -1,13 +1,25 @@
 import { lazy, Suspense, useSyncExternalStore, type ReactNode } from "react";
 import { Routes, Route, Navigate, useParams } from "react-router-dom";
-import MainLayout from "./MainLayout";
+
 import ProtectedRoute from "./shared/ProtectedRoute";
 import RequireManager from "./shared/RequireManager";
 import RequireSuperAdmin from "./shared/RequireSuperAdmin";
 import DenySupervisor from "./shared/DenySupervisor";
-import LoginPage from "./pages/logIn/LoginPage";
+
 import { getDemoSnapshot, subscribeDemoStore } from "./demo/demoStore";
 import { useAuth } from "./context/authContext";
+
+const MainLayout = lazy(() => import("./MainLayout"));
+const LoginPage = lazy(() => import("./pages/logIn/LoginPage"));
+
+function ValidIds({ children }: { children: ReactNode }) {
+  const { id, groupId, studentId, lang = "ar" } = useParams();
+  if ([id, groupId, studentId].some(value => value !== undefined &&
+      (!Number.isSafeInteger(Number(value)) || Number(value) < 1))) {
+    return <Navigate to={`/${lang}`} replace />;
+  }
+  return children;
+}
 
 const Dashboard = lazy(() => import("./pages/Dashboard/Dashboard"));
 const AttendancePage = lazy(() => import("./pages/Attendance/AttendancePage"));
@@ -126,13 +138,13 @@ const AppRoutes = () => {
             </RequireManagerOrTeacher>
           }
         />
-        <Route path="attendance" element={<AttendancePage />} />
+        <Route path="attendance" element={<Navigate to="../attendance-groups" replace />} />
         <Route
           path="attendance-groups/attendance-record"
           element={<AttendanceRecord />}
         />
         <Route path="attendance-groups" element={<AttendanceGroups />} />
-        <Route path="attendance-groups/:id" element={<AttendancePage />} />
+        <Route path="attendance-groups/:id" element={<ValidIds><AttendancePage /></ValidIds>} />
 
         {/* المقرَّرات: بلا حارس دور — الأستاذ نفسه يسجّلها. والحصر على قسم
             المكثفة قرارُ حلقةٍ لا قرارُ دور، فمكانه الخادم
@@ -145,17 +157,17 @@ const AppRoutes = () => {
           path="assignments-groups/assignments-record"
           element={<AssignmentsRecords />}
         />
-        <Route path="assignments-groups/:id" element={<AssignmentsPage />} />
+        <Route path="assignments-groups/:id" element={<ValidIds><AssignmentsPage /></ValidIds>} />
 
         <Route path="recitation-groups" element={<RecitationGroups />} />
         <Route
           path="recitation-groups/recitation-records"
           element={<RecitationRecords />}
         />
-        <Route path="recitation-groups/:id" element={<RecitationPage />} />
+        <Route path="recitation-groups/:id" element={<ValidIds><RecitationPage /></ValidIds>} />
         <Route
           path="recitation-groups/:groupId/students/:studentId"
-          element={<RecitationRegistration />}
+          element={<ValidIds><RecitationRegistration /></ValidIds>}
         />
 
         {/* صفحة الطلاب: المدير بكامل الصلاحيات، والمدرّس يرى طلاب حلقته
@@ -173,7 +185,7 @@ const AppRoutes = () => {
           path="all-student/StudentProfile/:id"
           element={
             <DenySupervisor>
-              <StudentProfile />
+              <ValidIds><StudentProfile /></ValidIds>
             </DenySupervisor>
           }
         />

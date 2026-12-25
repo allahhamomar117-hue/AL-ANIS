@@ -7,28 +7,13 @@ import type {
   TribeLog,
   TribeStudent,
 } from "@/types/tribes";
-import { studentsApi } from "@/lib/api";
-import { handleDemoTableRequest } from "@/demo/demoApi";
+import { currentMosqueId, studentsApi } from "@/lib/api";
+
 import { isDemoMode } from "@/demo/demoStore";
 import { getSupabase } from "@/lib/supabase";
 
 type NewRecord<T extends { id: number }> = Omit<T, "id">;
 type RecordChanges<T extends { id: number }> = Partial<NewRecord<T>>;
-
-async function currentMosqueId(): Promise<number> {
-  const supabase = getSupabase();
-  const { data: authData, error: authError } = await supabase.auth.getUser();
-  if (authError) throw authError;
-  if (!authData.user) throw new Error("Authentication is required.");
-
-  const { data, error } = await supabase
-    .from("users")
-    .select("mosque_id")
-    .eq("auth_user_id", authData.user.id)
-    .single();
-  if (error) throw error;
-  return data.mosque_id;
-}
 
 function recordBody(body: unknown): Record<string, unknown> {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
@@ -45,6 +30,7 @@ async function request<T>(
   mosqueId?: number,
 ): Promise<T> {
   if (isDemoMode()) {
+    const { handleDemoTableRequest } = await import("@/demo/demoApi");
     return handleDemoTableRequest<T>(table, method, params, body);
   }
 
@@ -65,10 +51,15 @@ async function request<T>(
       const [column, direction] = params.order.split(".");
       query = query.order(column, { ascending: direction !== "desc" });
     }
-    if (params.limit) query = query.limit(Number(params.limit));
-    const { data, error } = await query;
-    if (error) throw error;
-    return data as T;
+    if (!params.order) query = query.order("id");
+    const rows: unknown[] = [];
+    const size = params.limit ? Number(params.limit) : 500;
+    for (;;) {
+      const { data, error } = await query.range(rows.length, rows.length + size - 1);
+      if (error) throw error;
+      rows.push(...data);
+      if (params.limit || data.length < size) return rows as T;
+    }
   }
 
   if (method === "POST" && params.on_conflict) {
@@ -163,6 +154,20 @@ export const deleteBadge = (id: number) =>
   request<void>("badges", "DELETE", { id: `eq.${id}` });
 
 export const tribeStudentsService = {
+  async save(changes: { studentId: number; tribeId: number | "" }[]) {
+    if (isDemoMode()) {
+      for (const { studentId, tribeId } of changes) {
+        if (tribeId === "") await this.unassign(studentId);
+        else await this.assign(studentId, tribeId);
+      }
+      return;
+    }
+    const { error } = await getSupabase().rpc("rpc_assign_tribes", {
+      p_mosque_id: await currentMosqueId(),
+      p_changes: changes.map(item => ({ student_id: item.studentId, tribe_id: item.tribeId || null })),
+    });
+    if (error) throw error;
+  },
   list: () => request<TribeStudent[]>("tribe_students", "GET"),
   assign: async (studentId: number, tribeId: number) => {
     const rows = await request<TribeStudent[]>(
@@ -215,6 +220,13 @@ export async function awardBadgeToTribe(
   note: string,
   actorName: string,
 ): Promise<TribeLog> {
+  if (!isDemoMode()) {
+    const { data, error } = await getSupabase().rpc("rpc_award_badge", {
+      p_mosque_id: await currentMosqueId(), p_tribe_id: tribeId, p_badge_id: badgeId, p_note: note,
+    });
+    if (error) throw error;
+    return data as TribeLog;
+  }
   const [tribe, badge, existingAwards] = await Promise.all([
     tribesService.get(tribeId),
     badgesService.get(badgeId),
@@ -332,6 +344,14 @@ export async function awardTribeFlagsForEvent(
     throw new Error("The flag multiplier must be a non-negative integer.");
   }
 
+  if (!isDemoMode()) {
+    const { error } = await getSupabase().rpc("rpc_award_flags", {
+      p_mosque_id: await currentMosqueId(), p_students: studentIds, p_rule: rule,
+      p_multiplier: multiplier, p_reason: actionText,
+    });
+    if (error) throw error;
+    return;
+  }
   const settings = await tribeFlagSettingsService.get();
   const flagsCount = settings[rule] * multiplier;
   if (!Number.isSafeInteger(flagsCount) || flagsCount < 0) {

@@ -13,13 +13,14 @@ initializeDemoFromUrl();
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      networkMode: "always",
       staleTime: 30_000,
       refetchOnWindowFocus: false,
       // لا تُعِد المحاولة عند أخطاء المصادقة أو البيانات غير الصالحة
       retry: (failureCount, error) => {
         const status = (error as { status?: number }).status;
         if (status && status >= 400 && status < 500) return false;
-        return failureCount < 2;
+        return failureCount < 1 && status !== 500;
       },
     },
   },

@@ -30,11 +30,11 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-white dark:bg-dark-light px-4 pb-6 md:p-6 rtl transition-colors duration-300 pt-20 md:pt-24">
       {/* ===== Top Stats — تُحجب عن المشرف ===== */}
-      {isSupervisor ? null : isPending ? (
+      {isPending ? (
         <LoadingState />
       ) : isError ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : (
+      ) : isSupervisor ? null : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-6">
           <StatCard
             title={t("dashboard.stats.halaqas.title")}

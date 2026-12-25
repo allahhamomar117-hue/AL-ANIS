@@ -60,13 +60,20 @@ VITE_SUPABASE_ANON_KEY
 مجلد الأصول ويستخدم `not_found_handling: "single-page-application"` حتى تعمل
 المسارات الداخلية عند فتحها مباشرة. انشر باستخدام `npx wrangler deploy`.
 طبّق ترحيلات `supabase/migrations` بالترتيب، وارفع Edge Functions
-`cloudinary-sign` و`admin-users`. تحتاج الأولى أسرار Cloudinary، وتستخدم
-الثانية `SUPABASE_SERVICE_ROLE_KEY` من أسرار Edge Functions فقط؛ لا تضفه إلى
+`cloudinary-sign` و`admin-users` و`login-linked`. تحتاج الأولى أسرار Cloudinary، وتستخدم
+الأخيرتان `SUPABASE_SERVICE_ROLE_KEY` من أسرار Edge Functions فقط. لا تضفه إلى
 متغيرات الواجهة أو ملفاتها.
 حسابات الدخول تستخدم Supabase Auth بهوية داخلية مشتقة من اسم المستخدم:
 `user-<SHA-256 للاسم المطبّع>@auth.anis.invalid`. تنشئ وظيفة `admin-users`
 حساب Auth وتربطه تلقائياً بـ `users.auth_user_id` عند إضافة الكادر؛ هذا
 النطاق غير قابل لاستقبال رسائل، لذا لا تستخدم تأكيد البريد لهذه الحسابات.
+
+لدعم حساب قديم مرتبط ببريد مختلف، نفّذ `005_linked_login.sql` في SQL Editor
+ثم انشر `npx supabase functions deploy login-linked` في مشروع Supabase نفسه
+قبل نشر الواجهة. بعد رفض العنوان المشتق قد يظهر طلب 400 يليه نجاح
+`login-linked`. تبحث الوظيفة بالاسم ثم اسم المستخدم وتتحقق من كلمة المرور عبر
+Supabase Auth. لا تنشئ رابطاً مفقوداً ولا تفاضل بين حسابين متساويين في المطابقة.
+للفحص فقط شغّل `supabase/diagnostics/check-login.sql` في SQL Editor.
 
 تبقى تعليمات نشر Express أدناه للتوافق مع النشر الحالي؛ لم تُحذف إعدادات
 الخادم أو Netlify في هذه الخطوة.

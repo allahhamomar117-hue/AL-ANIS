@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   MdVisibility,
   MdEdit,
@@ -53,7 +53,13 @@ export default function AllStudent() {
   /* ===== FILTER + SEARCH ===== */
   const [selectedHalaqa, setSelectedHalaqa] = useState<number | "all">("all");
   const [search, setSearch] = useState("");
-  const trimmedSearch = search.trim();
+  const [trimmedSearch, setTrimmedSearch] = useState("");
+  const [offset, setOffset] = useState(0);
+  const pageSize = 100;
+  useEffect(() => {
+    const timer = setTimeout(() => setTrimmedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   /**
    * طور الطالب المعروض. الافتراضي «النشطون» — الدورة الجارية هي شغل
@@ -87,18 +93,8 @@ export default function AllStudent() {
     navigate(`StudentProfile/${student.id}`);
   };
   const halaqatQuery = useHalaqat();
-  /*
-   * المدرّس: بلا مرشّح حلقة إطلاقاً.
-   *
-   * تمرير حلقته الافتراضية وحدها كان يُخفي طلاب حلقاته الأخرى — الأستاذ
-   * المسند إلى حلقتين كان يرى نصف طلابه فقط. الخادم يقصر /students على
-   * نطاقه أصلاً (applyScope)، فترك المرشّح فارغاً يعطيه طلاب حلقاته كلها
-   * ولا شيء سواها.
-   *
-   * المدير والمشرف يختاران من الشريط.
-   */
   const effectiveHalaqaId =
-    current.isTeacher || isAllMosques
+    !current.showHalaqaPicker || isAllMosques
       ? undefined
       : selectedHalaqa === "all"
         ? undefined
@@ -107,10 +103,9 @@ export default function AllStudent() {
   const studentsQuery = useStudents({
     halaqaId: effectiveHalaqaId,
     search: trimmedSearch || undefined,
-    // الفلترة في الخادم لا في المتصفّح: القائمة محدودة بـ200 صفّاً، فترشيح
-    // ما وصل منها كان يُخفي مؤرشفين لم يبلغوا الصفحة أصلاً
     status: statusFilter,
-    limit: 200,
+    limit: pageSize,
+    offset,
   });
 
   const deleteStudent = useDeleteStudent();
@@ -421,7 +416,7 @@ export default function AllStudent() {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setOffset(0); setSearch(e.target.value); }}
             placeholder={t("allStudents.searchPlaceholder")}
             className="w-full min-h-[48px] rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark px-4 py-3 text-base text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
           />
@@ -438,7 +433,7 @@ export default function AllStudent() {
             {(["active", "archived", "all"] as const).map((option) => (
               <button
                 key={option}
-                onClick={() => setStatusFilter(option)}
+                onClick={() => { setOffset(0); setStatusFilter(option); }}
                 className={chipClass(statusFilter === option)}
               >
                 {t(`allStudents.statusFilter.${option}`)}
@@ -451,7 +446,7 @@ export default function AllStudent() {
         {current.showHalaqaPicker && !isAllMosques && (
           <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
             <button
-              onClick={() => setSelectedHalaqa("all")}
+              onClick={() => { setOffset(0); setSelectedHalaqa("all"); }}
               className={chipClass(selectedHalaqa === "all")}
             >
               {t("allStudents.allStudents")}
@@ -460,7 +455,7 @@ export default function AllStudent() {
             {halaqat.map((h) => (
               <button
                 key={h.id}
-                onClick={() => setSelectedHalaqa(h.id)}
+                onClick={() => { setOffset(0); setSelectedHalaqa(h.id); }}
                 className={chipClass(selectedHalaqa === h.id)}
               >
                 {h.name}
@@ -496,6 +491,19 @@ export default function AllStudent() {
         )}
 
         {renderBody()}
+        {(offset > 0 || total > pageSize) && (
+          <nav className="flex items-center justify-center gap-6 py-5">
+            <button disabled={!offset} className="disabled:opacity-40"
+              onClick={() => setOffset(Math.max(0, offset - pageSize))}>
+              {i18n.language === "ar" ? "السابق" : "Previous"}
+            </button>
+            <span>{1 + offset / pageSize} / {Math.max(1, Math.ceil(total / pageSize))}</span>
+            <button disabled={offset + pageSize >= total} className="disabled:opacity-40"
+              onClick={() => setOffset(offset + pageSize)}>
+              {i18n.language === "ar" ? "التالي" : "Next"}
+            </button>
+          </nav>
+        )}
       </main>
 
       {/* ===== POPUPS ===== */}

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { lazy, useState } from "react";
+
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import logo from "../assets/logo.png";
@@ -23,10 +23,10 @@ import {
 } from "react-icons/fa";
 
 import ConfirmDialog from "./ConfirmDialog";
-import QuickPointsModal from "./QuickPointsModal";
-import DailyReportModal from "./DailyReportModal";
+
+
 import { useAuth } from "../context/authContext";
-import { halaqatApi } from "../lib/api";
+import { useHalaqat } from "../lib/api/hooks";
 import { useIntensiveHalaqat } from "../lib/api/useIntensiveHalaqat";
 import { isDemoMode } from "../demo/demoStore";
 import { useToast } from "./toast/toastContext";
@@ -36,6 +36,9 @@ import { useToast } from "./toast/toastContext";
  * والإحصاءات العامة، والمقرَّرات — إدارتها للمدير وأستاذ المكثفة وحدهما.
  * تُحذف من شريطه كلياً — لا تعطيل ولا تظليل.
  */
+const QuickPointsModal = lazy(() => import("./QuickPointsModal"));
+const DailyReportModal = lazy(() => import("./DailyReportModal"));
+
 const SUPERVISOR_HIDDEN = new Set(["students", "reports", "assignments"]);
 
 /**
@@ -133,14 +136,10 @@ function StaffNavbar() {
   } = useAuth();
   const canManageMosqueSettings =
     isSuperAdmin || (me?.role === "ADMIN" && me.adminScope === "MOSQUE");
-  const teacherHalaqat = useQuery({
-    queryKey: ["navbar", "tribe-award-halaqat"],
-    queryFn: () => halaqatApi.list({ mine: true }),
-    enabled: isTeacher,
-  });
+  const teacherHalaqat = useHalaqat();
   const canTeacherAward =
     isTeacher &&
-    (teacherHalaqat.data?.data ?? []).some(
+    (teacherHalaqat.data ?? []).some(
       (halaqa) =>
         halaqa.stage === "middle_high" || halaqa.stage === "intensive",
     );

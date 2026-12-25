@@ -19,7 +19,7 @@ export default function AttendanceGroups() {
   };
 
   // المدرّس مرتبط بحلقة واحدة: نفتحها مباشرة بلا خطوة اختيار
-  if (!current.isLoading && current.isTeacher && current.halaqaId) {
+  if (!current.isLoading && current.isTeacher && current.halaqat.length === 1 && current.halaqaId) {
     return <Navigate to={`/${params?.lang || "ar"}/attendance-groups/${current.halaqaId}`} replace />;
   }
 

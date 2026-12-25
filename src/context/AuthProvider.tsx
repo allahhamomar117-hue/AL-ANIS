@@ -59,25 +59,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     const supabase = getSupabase();
 
+    const timeout = window.setTimeout(() => {
+      if (!active) return;
+      setAuthError(new Error("انتهت مهلة استعادة الجلسة"));
+      setAuthReady(true);
+    }, 25_000);
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
+      window.clearTimeout(timeout);
       setToken(session?.access_token ?? null);
       setAuthError(null);
       setAuthReady(true);
     });
 
-    void supabase.auth.getSession().then(({ data: result, error }) => {
-      if (!active) return;
-      setToken(result.session?.access_token ?? null);
-      setAuthError(error);
-      setAuthReady(true);
-    }).catch((error: unknown) => {
-      if (!active) return;
-      setAuthError(error);
-      setAuthReady(true);
-    });
-
+    // INITIAL_SESSION also fires for a restored or absent session.
     return () => {
+      window.clearTimeout(timeout);
       active = false;
       data.subscription.unsubscribe();
     };
@@ -124,11 +121,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (name: string, password: string) => {
       // الترتيب مهم: نحصل على الرمز أولاً. تفريغ الذاكرة قبل ذلك يُطلق
       // إعادة جلب لـ /auth/me بلا رمز، فيفشل 401 ويُفسد الجلسة الجديدة.
-      const { user } = await authApi.login(name, password);
+      const { token: nextToken, user } = await authApi.login(name, password);
       setSelectedMosqueId(null);
       setSelectedMosqueState(null);
       setMosqueOverride(null);
-      queryClient.clear();
+      queryClient.removeQueries({ predicate: query => query.queryKey[0] !== qk.auth.me[0] });
+      queryClient.setQueryData([...qk.auth.me, nextToken], user);
       return user;
     },
     [queryClient],

@@ -9,7 +9,7 @@ export interface CurrentHalaqa {
    */
   halaqaId: number | undefined;
   halaqaName: string | null;
-  /** هل تُعرض واجهة اختيار الحلقة؟ للمدير والمشرف فقط. */
+  /** هل تُعرض واجهة اختيار الحلقة؟ لمن يمكنه الاختيار بين حلقات. */
   showHalaqaPicker: boolean;
   /** الحلقات المتاحة للاختيار (للمدير والمشرف). */
   halaqat: { id: number; name: string }[];
@@ -21,7 +21,7 @@ export interface CurrentHalaqa {
 /**
  * مصدر واحد لتحديد الحلقة الفعّالة في كل الصفحات.
  *
- * المدرّس مقيَّد بحلقته: تُفتح الصفحات عليها مباشرة ويختفي خيار الاختيار.
+ * تُفتح الحلقة الوحيدة مباشرة، ويمكن للمدرس الاختيار بين حلقاته المتعددة.
  * المدير والمشرف بلا قيد: يريان كل الحلقات وينتقلان بينها.
  *
  * الخادم يطبّق النطاق نفسه، فهذا لتحسين التجربة لا للحماية.
@@ -34,7 +34,7 @@ export function useCurrentHalaqa(): CurrentHalaqa {
     return {
       halaqaId: halaqaId ?? undefined,
       halaqaName,
-      showHalaqaPicker: false,
+      showHalaqaPicker: halaqat.length > 1,
       halaqat,
       isLoading,
       isTeacher: true,

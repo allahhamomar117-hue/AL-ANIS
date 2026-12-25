@@ -221,19 +221,24 @@ BEGIN
       AND s.is_active = TRUE
       AND s.status = 'active'
   ),
+  fajr_days AS (
+    SELECT f.student_id, NULLIF(btrim(f.date::text), '')::date AS day
+    FROM public.fajr_attendance AS f
+    WHERE f.mosque_id = target_mosque.id
+  ),
   fajr_totals AS (
     SELECT f.student_id,
       COUNT(*)::INTEGER AS total_fajr,
-      BOOL_OR(f.date = target_date) AS prayed_today
-    FROM public.fajr_attendance AS f
-    JOIN active_students AS s ON s.id = f.student_id AND s.mosque_id = f.mosque_id
+      BOOL_OR(f.day = target_date) AS prayed_today
+    FROM fajr_days AS f
+    JOIN active_students AS s ON s.id = f.student_id
     GROUP BY f.student_id
   ),
   fajr_dates AS (
-    SELECT DISTINCT f.student_id, f.date
-    FROM public.fajr_attendance AS f
-    JOIN active_students AS s ON s.id = f.student_id AND s.mosque_id = f.mosque_id
-    WHERE f.date <= target_date
+    SELECT DISTINCT f.student_id, f.day AS date
+    FROM fajr_days AS f
+    JOIN active_students AS s ON s.id = f.student_id
+    WHERE f.day <= target_date
   ),
   streak_ranked AS (
     SELECT d.student_id, d.date,
@@ -374,7 +379,8 @@ BEGIN
       ), 0),
       'fajrTodayCount', (
         SELECT COUNT(*) FROM public.fajr_attendance AS f
-        WHERE f.mosque_id = target_mosque.id AND f.date = target_date
+        WHERE f.mosque_id = target_mosque.id
+          AND NULLIF(btrim(f.date::text), '')::date = target_date
       ),
       'totalStudentsCount', JSONB_ARRAY_LENGTH(result_data)
     )

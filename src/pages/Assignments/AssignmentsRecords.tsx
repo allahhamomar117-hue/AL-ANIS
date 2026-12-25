@@ -44,7 +44,7 @@ export default function AssignmentsRecords() {
    * ابتدائية في فلتر صفحةٍ لا تحمل إلا مقرَّرات.
    */
   const listParams = {
-    halaqaId: current.isTeacher ? current.halaqaId : halaqaId === "" ? undefined : halaqaId,
+    halaqaId: !current.showHalaqaPicker ? current.halaqaId : halaqaId === "" ? undefined : halaqaId,
     limit: 30,
   };
 

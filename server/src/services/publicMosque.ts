@@ -35,7 +35,7 @@ export async function findPublicMosque(selector: {
           ["al-anis"]
         );
 
-  if (!row || !Boolean(row.is_active)) return null;
+  if (!row || !row.is_active) return null;
   return {
     id: row.id,
     name: row.name,

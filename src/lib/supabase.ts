@@ -12,6 +12,13 @@ export function getSupabase(): SupabaseClient {
   }
 
   client ??= createClient(url, key, {
+    global: {
+      fetch: (input, init) => {
+        const deadline = AbortSignal.timeout(20_000);
+        const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+        return fetch(input, { ...init, signal: signal ? AbortSignal.any([signal, deadline]) : deadline });
+      },
+    },
     auth: {
       autoRefreshToken: true,
       detectSessionInUrl: true,
@@ -31,7 +38,19 @@ export async function signInWithIdentifier(identifier: string, password: string)
       return result;
     }
   }
-  return auth.signInWithPassword({ email: await authEmailForUsername(identifier), password });
+  const derived = await authEmailForUsername(identifier);
+  const result = await auth.signInWithPassword({ email: derived, password });
+  if (result.error?.code !== "invalid_credentials") return result;
+
+  // Only the server can resolve a legacy name without disclosing the linked email.
+  const { data, error } = await getSupabase().functions.invoke("login-linked", {
+    body: { identifier, password },
+  });
+  if (error || !data?.access_token || !data?.refresh_token) return result;
+  return auth.setSession({
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+  });
 }
 
 async function authEmailForUsername(name: string): Promise<string> {

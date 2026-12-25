@@ -247,13 +247,7 @@ export default function TribesAdmin() {
     mutationFn: async (
       changes: { studentId: number; tribeId: number | "" }[],
     ) => {
-      await Promise.all(
-        changes.map(({ studentId, tribeId }) =>
-          tribeId === ""
-            ? tribeStudentsService.unassign(studentId)
-            : tribeStudentsService.assign(studentId, tribeId),
-        ),
-      );
+      await tribeStudentsService.save(changes);
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({

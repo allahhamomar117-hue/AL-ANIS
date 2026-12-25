@@ -26,7 +26,7 @@ export default function AttendanceRecord() {
   const { notify } = useToast();
 
   const params = {
-    halaqaId: current.isTeacher ? current.halaqaId : halaqaId === "" ? undefined : halaqaId,
+    halaqaId: !current.showHalaqaPicker ? current.halaqaId : halaqaId === "" ? undefined : halaqaId,
     limit: 30,
   };
   const sessions = useQuery({

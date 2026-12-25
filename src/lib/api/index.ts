@@ -7,6 +7,7 @@ import { isDemoMode } from "../../demo/demoStore";
 import { getSupabase, signInWithIdentifier } from "../supabase";
 import { uploadImageToCloudinary } from "../cloudinary";
 import { JUZ_AMMA_SURAH_DATA } from "../surahData";
+import { todayLocal as today } from "../format/date";
 import { DEPARTMENTS } from "./types";
 import type {
   AssignmentRecord,
@@ -61,8 +62,22 @@ async function checked<T>(
   query: PromiseLike<{ data: T; error: DbError | null; count?: number | null }>,
 ): Promise<T> {
   const { data, error } = await query;
-  if (error) throw new ApiError(500, error.message, error.details);
+  if (error) {
+    const status = error.code === "42501" ? 403 : error.code === "PGRST116" ? 404 : 500;
+    throw new ApiError(status, error.message, error.details);
+  }
   return data;
+}
+
+async function readPages(build: (from: number, to: number) => PromiseLike<{
+  data: unknown; error: DbError | null;
+}>): Promise<DbRow[]> {
+  const rows: DbRow[] = [];
+  for (;;) {
+    const page = asRows(await checked(build(rows.length, rows.length + 499)));
+    rows.push(...page);
+    if (page.length < 500) return rows;
+  }
 }
 
 function asRow(value: unknown): DbRow {
@@ -72,15 +87,6 @@ function asRow(value: unknown): DbRow {
 function asRows(value: unknown): DbRow[] {
   return (value ?? []) as DbRow[];
 }
-async function countRows(table: string, mosqueId: number): Promise<number> {
-  let query = getSupabase().from(table).select("id", { count: "exact", head: true }).eq("mosque_id", mosqueId);
-  if (table === "students") query = query.eq("is_active", true).eq("status", "active");
-  if (table === "users") query = query.eq("is_active", true);
-  const { count, error } = await query;
-  if (error) throw new ApiError(500, error.message);
-  return count ?? 0;
-}
-
 const number = (value: unknown, fallback = 0) =>
   typeof value === "number" ? value : fallback;
 const text = (value: unknown, fallback = "") =>
@@ -88,58 +94,79 @@ const text = (value: unknown, fallback = "") =>
 const nullableText = (value: unknown) =>
   typeof value === "string" ? value : null;
 const bool = (value: unknown) => value === true || value === 1;
-const today = () => new Date().toISOString().slice(0, 10);
+
 
 function unsupported(message: string): never {
   return fail(`This operation is not supported by the supplied Supabase schema/RLS: ${message}`);
 }
 
-// Only coalesce concurrent reads for the same session. RLS resolves the identity.
-const pendingProfiles = new Map<string, Promise<DbRow>>();
+// Share profile reads only within the same short-lived session cache.
+const profileReads = new Map<string, Promise<DbRow>>();
 async function currentProfile(): Promise<DbRow> {
   const { data, error } = await getSupabase().auth.getSession();
-  if (error || !data.session) throw new ApiError(401, "??? ????? ??????");
+  if (error) throw new ApiError(503, error.message);
+  if (!data.session) throw new ApiError(401, "يجب تسجيل الدخول");
   const key = data.session.access_token;
-  const pending = pendingProfiles.get(key);
+  const pending = profileReads.get(key);
   if (pending) return pending;
-  const request = loadProfile().finally(() => pendingProfiles.delete(key));
-  pendingProfiles.set(key, request);
+  const request = loadProfile(data.session.user.id).then((row) => {
+    // Short-lived routing hint only. PostgreSQL rechecks permissions on each request.
+    setTimeout(() => profileReads.delete(key), 30_000);
+    return row;
+  }, (error) => {
+    profileReads.delete(key);
+    throw error;
+  });
+  profileReads.set(key, request);
   return request;
 }
 
-async function loadProfile(): Promise<DbRow> {
-  const profileId = await checked(getSupabase().rpc("rls_current_user_id"));
-  if (typeof profileId !== "number") throw new ApiError(403, "لا يوجد حساب تطبيق مرتبط بمستخدم المصادقة");
+export async function currentMosqueId(): Promise<number> {
+  const profile = await currentProfile();
+  const selected = getSelectedMosqueId();
+  return profile.role === "SUPER_ADMIN" && typeof selected === "number"
+    ? selected : number(profile.mosque_id);
+}
+
+async function loadProfile(authId: string): Promise<DbRow> {
   const profile = await checked(
     getSupabase().from("users").select(
       "id,mosque_id,name,username,phone_number,country_code,role,admin_scope,is_active",
-    ).eq("id", profileId).maybeSingle(),
+    ).eq("auth_user_id", authId).maybeSingle(),
   );
   if (!profile) throw new ApiError(403, "لا يوجد حساب تطبيق مرتبط بمستخدم المصادقة");
   return asRow(profile);
 }
 
+const pendingAuth = new WeakMap<DbRow, Promise<AuthUser>>();
+
 async function currentAuthUser(): Promise<AuthUser> {
   const profile = await currentProfile();
+  const pending = pendingAuth.get(profile);
+  if (pending) return pending;
+  const request = buildAuthUser(profile).finally(() => pendingAuth.delete(profile));
+  pendingAuth.set(profile, request);
+  return request;
+}
+
+async function buildAuthUser(profile: DbRow): Promise<AuthUser> {
   const id = number(profile.id);
   const mosqueId = number(profile.mosque_id, 1);
+  const teacher = profile.role === "TEACHER";
   const [mosque, departments, assignments, primaryHalaqat] = await Promise.all([
     checked(getSupabase().from("mosques").select("id,name,slug,logo_url,is_active").eq("id", mosqueId).maybeSingle()),
     checked(getSupabase().from("user_departments").select("department").eq("user_id", id)),
-    checked(getSupabase().from("teacher_halaqat").select("halaqa_id").eq("user_id", id)),
-    checked(getSupabase().from("halaqat").select("id,name").eq("teacher_id", id).order("sort_order").order("name")),
+    teacher ? checked(getSupabase().from("teacher_halaqat").select("halaqat(id,name)").eq("user_id", id)) : [],
+    teacher ? checked(getSupabase().from("halaqat").select("id,name").eq("teacher_id", id).order("sort_order").order("name")) : [],
   ]);
-  const assignedIds = asRows(assignments).map((row) => number(row.halaqa_id));
   const primaryRows = asRows(primaryHalaqat);
-  const halaqaIds = Array.from(new Set([...assignedIds, ...primaryRows.map((row) => number(row.id))]));
-  const halaqat = assignedIds.length
-    ? asRows(await checked(getSupabase().from("halaqat").select("id,name").in("id", halaqaIds)))
-    : [];
+  const halaqat = asRows(assignments).map(row => asRow(row.halaqat)).filter(Boolean);
   const mergedHalaqat = primaryRows.length
     ? [...primaryRows, ...halaqat.filter((row) => !primaryRows.some((primaryRow) => primaryRow.id === row.id))]
     : halaqat;
   const isTeacher = profile.role === "TEACHER";
   const primary = isTeacher ? primaryRows[0] ?? halaqat[0] ?? null : null;
+  if (!mosque) throw new ApiError(403, "تعذر الوصول إلى جامع الحساب");
   const mosqueRow = asRow(mosque);
   return {
     id,
@@ -161,19 +188,6 @@ async function currentAuthUser(): Promise<AuthUser> {
     halaqa_name: primary ? text(primary.name) : null,
     halaqat: isTeacher ? mergedHalaqat.map((row) => ({ id: number(row.id), name: text(row.name) })) : [],
   };
-}
-
-async function ensureReferencedNamesVisible(userIds: unknown[]): Promise<void> {
-  const ids = Array.from(new Set(userIds.map((value) => number(value)).filter(Boolean)));
-  if (!ids.length) return;
-  const visible = asRows(await checked(getSupabase().from("users").select("id,name").in("id", ids)));
-  const visibleIds = new Set(visible.map((row) => number(row.id)));
-  const hiddenIds = ids.filter((id) => !visibleIds.has(id));
-  if (!hiddenIds.length) return;
-  const profile = await currentProfile();
-  if (hiddenIds.some((id) => id !== number(profile.id))) {
-    return unsupported("users RLS intentionally hides names of other staff from this role");
-  }
 }
 
 function camelMosque(row: DbRow): PublicMosque {
@@ -209,7 +223,7 @@ function camelStudent(row: DbRow): Student {
     code: text(row.code),
     name: text(row.name),
     halaqaId: typeof row.halaqa_id === "number" ? row.halaqa_id : null,
-    halaqa: text(halaqa.name),
+    halaqa: text(halaqa?.name),
     birthDate: nullableText(row.birth_date),
     studentPhone: nullableText(row.student_phone),
     parentPhone: nullableText(row.parent_phone),
@@ -268,7 +282,8 @@ async function supabaseRequest(
 
   const publicFajrBoard = parts[0] === "fajr" && parts[1] === "leaderboard" && typeof query.slug === "string";
   if (parts[0] !== "mosques" && !publicFajrBoard) {
-    const selection = getSelectedMosqueId();
+    const saved = getSelectedMosqueId();
+    const selection = saved !== null && (await currentProfile()).role === "SUPER_ADMIN" ? saved : null;
     const allRead = method === "GET" && (
       (parts[0] === "students" && parts.length === 1) ||
       (parts[0] === "awqaf" && parts.length === 1) ||
@@ -285,10 +300,8 @@ async function supabaseRequest(
     if (typeof query.mosqueId === "number") {
       const targetId = parts[0] === "attendance" && parts[1] === "sessions"
         ? Number(parts[2])
-        : parts[0] === "users"
-          ? Number(parts[1])
-          : Number(parts[1]);
-      if (Number.isSafeInteger(targetId) && targetId > 0 && method !== "POST") {
+        : Number(parts[1]);
+      if (Number.isSafeInteger(targetId) && targetId > 0 && method !== "POST" && method !== "GET") {
         const table = ({
           halaqat: "halaqat",
           students: "students",
@@ -315,22 +328,37 @@ async function supabaseRequest(
       return { mosque: camelMosque(asRow(row)) };
     }
     if (parts.length === 1 && method === "GET") {
-      const rows = asRows(await checked(db.from("mosques").select("*").order("id")));
-      const data: MosqueSummary[] = await Promise.all(rows.map(async (row) => {
-        const [students, users] = await Promise.all([
-          countRows("students", number(row.id)),
-          countRows("users", number(row.id)),
-        ]);
-        return {
-          ...camelMosque(row),
-          studentCount: students,
-          userCount: users,
-        };
+      const rows = asRows(await checked(db.from("mosques")
+        .select("id,name,slug,logo_url,is_active,students(count),users(count)")
+        .eq("students.is_active", true).eq("students.status", "active")
+        .eq("users.is_active", true).order("id")));
+      const data: MosqueSummary[] = rows.map((row) => ({
+        ...camelMosque(row),
+        studentCount: number(asRows(row.students)[0]?.count),
+        userCount: number(asRows(row.users)[0]?.count),
       }));
       return { data };
     }
     if (parts.length === 1 && method === "POST") {
-      return unsupported("creating an admin account requires Supabase Auth admin privileges, unavailable to the browser client");
+      if ((await currentProfile()).role !== "SUPER_ADMIN") throw new ApiError(403, "لا تملك صلاحية إنشاء جامع");
+      const logo = text(body.logoUrl);
+      const mosque = asRow(await checked(db.from("mosques").insert({
+        name: body.name, slug: body.slug, is_active: true,
+        logo_url: logo.startsWith("data:image/") ? await uploadImageToCloudinary(logo) : logo || null,
+      }).select("id,name,slug,logo_url,is_active").single()));
+      const mosqueId = number(mosque.id);
+      try {
+        await checked(db.from("tribe_flag_settings").insert({ mosque_id: mosqueId }));
+        await adminUsers("create", undefined, {
+          name: body.adminName, password: body.adminPassword, role: "ADMIN", adminScope: "MOSQUE",
+        }, mosqueId);
+      } catch (error) {
+        // A linked profile prevents deletion via FK if the function succeeded but its response was lost.
+        const rollback = await db.from("mosques").delete().eq("id", mosqueId);
+        if (rollback.error) throw new ApiError(500, "تحقق من الجامع وحساب المدير قبل إعادة المحاولة");
+        throw error;
+      }
+      return { data: camelMosque(mosque) };
     }
     if (parts.length === 3 && parts[2] === "settings") {
       return mosqueSettings(Number(parts[1]), method, body);
@@ -424,7 +452,7 @@ async function routeTables(
 ): Promise<unknown> {
   const db = getSupabase();
   const route = parts[0];
-  const date = text(query.date, today());
+  const date = text(query.date) || today();
   const mosqueId = typeof query.mosqueId === "number" ? query.mosqueId : null;
   const limit = Math.max(1, Math.min(500, number(query.limit, 50)));
   const offset = Math.max(0, number(query.offset));
@@ -435,10 +463,10 @@ async function routeTables(
 
   if (route === "halaqat") {
     if (parts.length === 1 && method === "GET") {
-      let builder = db.from("halaqat").select("id,name,teacher_id,stage,department,schedule_time,location,is_active,sort_order,students(count)").order("sort_order").order("name");
+      let builder = db.from("halaqat").select("id,name,teacher_id,stage,department,schedule_time,location,is_active,sort_order,students(count),teacher:users(name)").order("sort_order").order("name");
       if (query.active !== undefined) builder = builder.eq("is_active", query.active === true || query.active === "true");
       if (mosqueId !== null) builder = builder.eq("mosque_id", mosqueId);
-      if (query.mine === true || query.mine === "true") {
+      if ((query.mine === true || query.mine === "true") && (await currentProfile()).role !== "TEACHER") {
         const user = await currentProfile();
         const [assigned, primary] = await Promise.all([
           checked(db.from("teacher_halaqat").select("halaqa_id").eq("user_id", number(user.id))),
@@ -451,26 +479,17 @@ async function routeTables(
         if (!ids.length) return { data: [] };
         builder = builder.in("id", ids);
       }
-      const rows = asRows(await checked(builder));
-      const teacherIds = Array.from(new Set(rows.map((row) => number(row.teacher_id)).filter(Boolean)));
-      const teachers = teacherIds.length
-        ? asRows(await checked(db.from("users").select("id,name").in("id", teacherIds)))
-        : [];
-      const names = new Map(teachers.map((teacher) => [teacher.id, teacher.name]));
+      const rows = await readPages((from, to) => builder.range(from, to));
       return { data: rows.map((row) => camelHalaqa({
         ...row,
         student_count: asRows(row.students)[0]?.count ?? 0,
-        teacher_name: names.get(row.teacher_id),
+        teacher_name: asRow(row.teacher)?.name,
       })) };
     }
     if (parts[1] === "order" && method === "PATCH") {
       const ids = Array.isArray(body.ids) ? body.ids as number[] : [];
-      for (const [index, halaqaId] of ids.entries()) {
-        let orderQuery = db.from("halaqat").update({ sort_order: index + 1 }).eq("id", halaqaId);
-        if (mosqueId !== null) orderQuery = orderQuery.eq("mosque_id", mosqueId);
-        await checked(orderQuery);
-      }
-      return { data: { ordered: ids.length } };
+      const ordered = await checked(db.rpc("rpc_order_halaqat", { p_mosque_id: mosqueId, p_ids: ids }));
+      return { data: { ordered } };
     }
     if (parts.length === 1 && method === "POST") {
       const user = await currentProfile();
@@ -487,7 +506,7 @@ async function routeTables(
       return { data: camelHalaqa(row) };
     }
     if (parts.length === 2 && method === "GET") {
-      let getQuery = db.from("halaqat").select("*,teacher:users!halaqat_teacher_id_fkey(name)").eq("id", id);
+      let getQuery = db.from("halaqat").select("*,teacher:users(name)").eq("id", id);
       if (mosqueId !== null) getQuery = getQuery.eq("mosque_id", mosqueId);
       const row = asRow(await checked(getQuery.single()));
       return { data: camelHalaqa({ ...row, teacher_name: asRow(row.teacher)?.name }) };
@@ -501,7 +520,7 @@ async function routeTables(
         .order("id", { referencedTable: "recitations", ascending: false })
         .limit(1, { referencedTable: "recitations" });
       if (mosqueId !== null) studentsQuery = studentsQuery.eq("mosque_id", mosqueId);
-      const rows = asRows(await checked(studentsQuery));
+      const rows = await readPages((from, to) => studentsQuery.range(from, to));
       return { data: rows.map((row) => {
         const last = asRows(row.recitations)[0];
         return {
@@ -536,7 +555,7 @@ async function routeTables(
 
   if (route === "students") {
     if (parts.length === 1 && method === "GET") {
-      let builder = db.from("students").select("*,halaqat(name)", { count: "exact" }).order("name");
+      let builder = db.from("students").select("*,halaqat(name)", { count: "exact" }).order("name").order("id");
       if (mosqueId !== null) builder = builder.eq("mosque_id", mosqueId);
       builder = builder.eq("is_active", true);
       if (typeof query.halaqaId === "number") builder = builder.eq("halaqa_id", query.halaqaId);
@@ -661,11 +680,7 @@ async function routeTables(
     if (parts.length === 1 && method === "GET") return listAssignments(query, limit, offset);
     if (parts.length === 2 && method === "GET") return assignmentRecord(id, mosqueId);
     if (parts.length === 2 && method === "DELETE") {
-      const completions = asRows(await checked(db.from("student_assignments").select("id").eq("assignment_id", id)));
-      for (const completion of completions) await revertPoints("assignment", number(completion.id), mosqueId);
-      let removeAssignment = db.from("assignments").delete().eq("id", id);
-      if (mosqueId !== null) removeAssignment = removeAssignment.eq("mosque_id", mosqueId);
-      await checked(removeAssignment);
+      await checked(db.rpc("rpc_remove_assignment", { p_mosque_id: mosqueId, p_id: id }));
       return undefined;
     }
   }
@@ -717,8 +732,8 @@ async function routeTables(
       if (parts[1] === "halaqat" && parts[3] === "daily" && method === "GET") {
         return reportDailyHalaqa(Number(parts[2]), date, mosqueId);
       }
-      if (parts[1] === "halaqat" && parts.length === 2 && method === "GET") return reportHalaqa(Number(parts[2]), query, mosqueId);
-      if (parts[1] === "students" && parts.length === 2 && method === "GET") return reportStudent(Number(parts[2]), query, mosqueId);
+      if (parts[1] === "halaqat" && parts.length === 3 && method === "GET") return reportHalaqa(Number(parts[2]), query, mosqueId);
+      if (parts[1] === "students" && parts.length === 3 && method === "GET") return reportStudent(Number(parts[2]), query, mosqueId);
     }
     if (route === "statistics" && parts[1] === "dashboard" && method === "GET") {
       return statisticsDashboard(query, mosqueId);
@@ -728,27 +743,14 @@ async function routeTables(
   return unsupported(`${method} ${pathFromParts(parts)} has no matching table operation`);
 }
 
-function pageWeight(row: DbRow): number {
-  if (row.type === "surah") {
-    const surah = JUZ_AMMA_SURAH_DATA[number(row.surah_number)];
-    if (!surah) throw new ApiError(400, "رقم السورة خارج جزء عمّ");
-    return surah.pages;
-  }
-  if (row.type === "half") return 0.5;
-  if (row.type === "more" && typeof row.to_page === "number") {
-    return Math.max(1, number(row.to_page) - number(row.page_number) + 1);
-  }
-  return 1;
-}
-
 async function reportLeaderboard(query: Query): Promise<unknown> {
   return checked(getSupabase().rpc("rpc_reports_leaderboard", {
     p_mosque_id: typeof query.mosqueId === "number" ? query.mosqueId : null,
     p_type: text(query.type, "points"),
     p_halaqa_id: typeof query.halaqaId === "number" ? query.halaqaId : null,
     p_department: typeof query.department === "string" ? query.department : null,
-    p_from: typeof query.from === "string" ? query.from : null,
-    p_to: typeof query.to === "string" ? query.to : null,
+    p_from: text(query.from) || null,
+    p_to: text(query.to) || null,
     p_limit: typeof query.limit === "number" ? query.limit : null,
   }));
 }
@@ -762,13 +764,11 @@ async function reportDashboard(date: string, mosqueId: number | null): Promise<{
 
 async function reportDailyHalaqa(id: number, date: string, mosqueId: number | null): Promise<unknown> {
   const db = getSupabase();
-  let halaqaQuery = db.from("halaqat").select("id,name,department,teacher_id").eq("id", id);
+  let halaqaQuery = db.from("halaqat").select("id,name,department,teacher_id,teacher:users(name)").eq("id", id);
   if (mosqueId !== null) halaqaQuery = halaqaQuery.eq("mosque_id", mosqueId);
   const halaqa = asRow(await checked(halaqaQuery.maybeSingle()));
-  if (!halaqa.id) throw new ApiError(404, "الحلقة غير موجودة");
-  const teacher = halaqa.teacher_id
-    ? await checked(db.from("users").select("name").eq("id", number(halaqa.teacher_id)).maybeSingle())
-    : null;
+  if (!halaqa?.id) throw new ApiError(404, "الحلقة غير موجودة");
+  const teacher = halaqa.teacher;
   let studentsQuery = db.from("students").select("id,name").eq("halaqa_id", id).eq("status", "active").eq("is_active", true).order("name");
   let sessionQuery = db.from("attendance_sessions").select("id").eq("halaqa_id", id).eq("date", date);
   let recitationsQuery = db.from("recitations").select("student_id,type,page_number,to_page,surah_number,rating").eq("halaqa_id", id).eq("recited_at", date);
@@ -856,30 +856,27 @@ async function studentProfile(id: number, mosqueId: number | null): Promise<unkn
   const db = getSupabase();
   let studentQuery = db.from("students").select("*,halaqat(name)").eq("id", id);
   if (mosqueId !== null) studentQuery = studentQuery.eq("mosque_id", mosqueId);
-  const row = asRow(await checked(studentQuery.single()));
-  const [sessions, entries, recitations, passedAwqaf] = await Promise.all([
-    checked(db.from("attendance_sessions").select("id").eq("halaqa_id", number(row.halaqa_id))),
-    checked(db.from("attendance_entries").select("status,session_id").eq("student_id", id)),
-    checked(db.from("recitations").select("rating,recited_at").eq("student_id", id).order("recited_at", { ascending: false })),
-    checked(db.from("awqaf_records").select("id").eq("student_id", id).eq("status", "passed")),
+  const [row, result] = await Promise.all([
+    checked(studentQuery.single()), checked(db.rpc("rpc_student_summary", { p_student_id: id })),
   ]);
-  const entryRows = asRows(entries);
-  const recitationRows = asRows(recitations);
-  const attended = entryRows.filter((entry) => entry.status === "present" || entry.status === "late").length;
-  const student = camelStudent(row) as StudentProfile;
-  student.passed_awqaf_count = asRows(passedAwqaf).length;
+  if (!result) throw new ApiError(404, "الطالب غير موجود");
+  const stats = asRow(result);
+  const attended = number(stats.attended);
+  const entries = number(stats.entries);
+  const student = camelStudent(asRow(row)) as StudentProfile;
+  student.passed_awqaf_count = number(stats.passed);
   return {
     data: student,
     stats: {
       attendance: {
-        sessions: asRows(sessions).length,
+        sessions: number(stats.sessions),
         attended,
-        rate: entryRows.length ? Math.round((attended / entryRows.length) * 100) : 0,
+        rate: entries ? Math.round((attended / entries) * 100) : 0,
       },
       recitations: {
-        total: recitationRows.length,
-        excellent: recitationRows.filter((item) => item.rating === "excellent").length,
-        lastDate: nullableText(recitationRows[0]?.recited_at),
+        total: number(stats.total),
+        excellent: number(stats.excellent),
+        lastDate: nullableText(stats.lastDate),
       },
     } satisfies StudentStats,
   };
@@ -888,23 +885,16 @@ async function studentProfile(id: number, mosqueId: number | null): Promise<unkn
 async function studentPoints(id: number, limit: number, offset: number, mosqueId: number | null): Promise<unknown> {
   const db = getSupabase();
   let transactionsQuery = db.from("point_transactions")
-    .select("id,delta,reason,kind,reference_id,created_at,created_by", { count: "exact" })
+    .select("id,delta,reason,kind,reference_id,created_at,users(name)", { count: "exact" })
     .eq("student_id", id).order("created_at", { ascending: false });
   if (mosqueId !== null) transactionsQuery = transactionsQuery.eq("mosque_id", mosqueId);
   const { data, error } = await transactionsQuery.range(offset, offset + limit - 1);
   if (error) throw new ApiError(500, error.message);
-  await ensureReferencedNamesVisible(asRows(data).map((row) => row.created_by));
-  const creators = new Map<number, string>();
-  const ids = asRows(data).map((row) => number(row.created_by)).filter(Boolean);
-  if (ids.length) {
-    const users = asRows(await checked(db.from("users").select("id,name").in("id", ids)));
-    for (const user of users) creators.set(number(user.id), text(user.name));
-  }
   const transactions: PointTransaction[] = asRows(data).map((row) => ({
     id: number(row.id), delta: number(row.delta), reason: nullableText(row.reason),
     kind: text(row.kind) as PointTransaction["kind"],
     referenceId: typeof row.reference_id === "number" ? row.reference_id : null,
-    createdAt: text(row.created_at), createdBy: creators.get(number(row.created_by)) ?? "",
+    createdAt: text(row.created_at), createdBy: text(asRow(row.users)?.name),
   }));
   let studentQuery = db.from("students").select("points").eq("id", id);
   if (mosqueId !== null) studentQuery = studentQuery.eq("mosque_id", mosqueId);
@@ -948,10 +938,10 @@ async function recordPoints(input: {
   kind: string;
   referenceId?: number;
 }): Promise<number> {
-  const user = await currentProfile();
+  if (!input.delta) return 0;
   const result = asRow(await checked(getSupabase().rpc("rpc_adjust_student_points", {
     p_student_id: input.studentId,
-    p_mosque_id: input.mosqueId ?? number(user.mosque_id),
+    p_mosque_id: input.mosqueId ?? number((await currentProfile()).mosque_id),
     p_delta: input.delta,
     p_reason: input.reason,
     p_kind: input.kind,
@@ -971,34 +961,32 @@ async function revertPoints(kind: string, referenceId: number, mosqueId: number 
 
 async function attendanceSheet(halaqaId: number, date: string, mosqueId: number | null): Promise<unknown> {
   const db = getSupabase();
-  let halaqaQuery = db.from("halaqat").select("id,name,teacher_id").eq("id", halaqaId);
+  let halaqaQuery = db.from("halaqat").select("id,name,teacher_id,department,teacher:users(name)").eq("id", halaqaId);
   let studentQuery = db.from("students").select("id,code,name,avatar_url").eq("halaqa_id", halaqaId).eq("is_active", true).eq("status", "active").order("name");
-  let sessionQuery = db.from("attendance_sessions").select("*").eq("halaqa_id", halaqaId).eq("date", date);
+  let sessionQuery = db.from("attendance_sessions").select("id,teacher_status,notes,attendance_entries(student_id,status)").eq("halaqa_id", halaqaId).eq("date", date);
   if (mosqueId !== null) {
     halaqaQuery = halaqaQuery.eq("mosque_id", mosqueId);
     studentQuery = studentQuery.eq("mosque_id", mosqueId);
     sessionQuery = sessionQuery.eq("mosque_id", mosqueId);
   }
-  const halaqa = asRow(await checked(halaqaQuery.single()));
-  const students = asRows(await checked(studentQuery));
-  const session = await checked(sessionQuery.maybeSingle());
+  const [group, roster, session] = await Promise.all([
+    checked(halaqaQuery.single()), readPages((from, to) => studentQuery.range(from, to)), checked(sessionQuery.maybeSingle()),
+  ]);
+  const halaqa = asRow(group);
+  const students = asRows(roster);
   const sessionRow = session ? asRow(session) : null;
-  const entries = sessionRow
-    ? asRows(await checked(db.from("attendance_entries").select("student_id,status").eq("session_id", number(sessionRow.id))))
-    : [];
-  const teacher = halaqa.teacher_id
-    ? await checked(db.from("users").select("name").eq("id", number(halaqa.teacher_id)).maybeSingle())
-    : null;
+  const entries = new Map(asRows(sessionRow?.attendance_entries).map(item => [item.student_id, item]));
+  const teacher = halaqa.teacher;
   return {
     data: {
-      halaqa: { id: halaqaId, name: text(halaqa.name), teacher: text(asRow(teacher).name) },
+      halaqa: { id: halaqaId, name: text(halaqa.name), teacher: text(asRow(teacher)?.name) },
       date,
       sessionId: sessionRow ? number(sessionRow.id) : null,
       teacherStatus: sessionRow?.teacher_status === "absent" ? "absent" : "present",
       notes: nullableText(sessionRow?.notes),
       recorded: Boolean(sessionRow),
       students: students.map((student) => {
-        const entry = entries.find((item) => item.student_id === student.id);
+        const entry = entries.get(student.id);
         return {
           id: number(student.id), code: text(student.code), name: text(student.name),
           avatarUrl: nullableText(student.avatar_url),
@@ -1011,16 +999,18 @@ async function attendanceSheet(halaqaId: number, date: string, mosqueId: number 
 
 async function attendanceSession(id: number, mosqueId: number | null = null): Promise<unknown> {
   const db = getSupabase();
-  let sessionQuery = db.from("attendance_sessions").select("*,halaqat(name)").eq("id", id);
-  let entriesQuery = db.from("attendance_entries").select("id,student_id,status,students(name,code,avatar_url)").eq("session_id", id);
-  if (mosqueId !== null) {
-    sessionQuery = sessionQuery.eq("mosque_id", mosqueId);
-    entriesQuery = entriesQuery.eq("mosque_id", mosqueId);
-  }
-  const session = asRow(await checked(sessionQuery.single()));
-  const entries = asRows(await checked(entriesQuery));
-  return { data: {
-    id, halaqaId: number(session.halaqa_id), halaqa: text(asRow(session.halaqat).name),
+  let query = db.from("attendance_sessions").select(sessionFields).eq("id", id);
+  if (mosqueId !== null) query = query.eq("mosque_id", mosqueId);
+  return { data: mapSession(asRow(await checked(query.single()))) };
+}
+
+const sessionFields = "id,halaqa_id,date,teacher_status,notes,halaqat(name),attendance_entries(id,student_id,status,students(name,code,avatar_url))";
+
+function mapSession(session: DbRow) {
+  const id = number(session.id);
+  const entries = asRows(session.attendance_entries);
+  return {
+    id, halaqaId: number(session.halaqa_id), halaqa: text(asRow(session.halaqat)?.name),
     date: text(session.date), teacherStatus: text(session.teacher_status, "present") as "present" | "absent",
     notes: nullableText(session.notes),
     students: entries.map((entry) => {
@@ -1029,104 +1019,51 @@ async function attendanceSession(id: number, mosqueId: number | null = null): Pr
         code: text(student.code), avatarUrl: nullableText(student.avatar_url),
         status: text(entry.status) as AttendanceStatus };
     }),
-  } satisfies AttendanceSession };
+  } satisfies AttendanceSession;
 }
 
 async function attendanceSessions(query: Query, limit: number, offset: number): Promise<unknown> {
   const db = getSupabase();
-  let builder = db.from("attendance_sessions").select("id", { count: "exact" }).order("date", { ascending: false });
+  let builder = db.from("attendance_sessions").select(sessionFields, { count: "exact" }).order("date", { ascending: false }).order("id", { ascending: false });
   if (typeof query.mosqueId === "number") builder = builder.eq("mosque_id", query.mosqueId);
   if (typeof query.halaqaId === "number") builder = builder.eq("halaqa_id", query.halaqaId);
   if (typeof query.from === "string") builder = builder.gte("date", query.from);
   if (typeof query.to === "string") builder = builder.lte("date", query.to);
   const { data, error, count } = await builder.range(offset, offset + limit - 1);
   if (error) throw new ApiError(500, error.message);
-  return { data: await Promise.all(asRows(data).map((row) => attendanceSession(number(row.id), typeof query.mosqueId === "number" ? query.mosqueId : null).then((result) => asRow(result).data))), meta: { total: count ?? 0, limit, offset } };
+  return { data: asRows(data).map(mapSession), meta: { total: count ?? 0, limit, offset } };
 }
 
 async function saveAttendance(body: DbRow, mosqueId: number | null): Promise<unknown> {
-  const db = getSupabase();
-  const user = await currentProfile();
-  const halaqaId = number(body.halaqaId);
-  const date = text(body.date, today());
-  const effectiveMosqueId = mosqueId ?? number(user.mosque_id);
-  const settings = asRow(await checked(db.from("mosques").select("points_attendance").eq("id", effectiveMosqueId).single()));
-  const session = asRow(await checked(db.from("attendance_sessions").upsert({
-    mosque_id: effectiveMosqueId, halaqa_id: halaqaId, date,
-    teacher_status: body.teacherStatus ?? "present", notes: body.notes ?? null,
-    recorded_by: number(user.id), updated_at: new Date().toISOString(),
-  }, { onConflict: "halaqa_id,date" }).select("id").single()));
-  const sessionId = number(session.id);
-  await revertPoints("attendance", sessionId, effectiveMosqueId);
-  const submitted = Array.isArray(body.students) ? body.students as DbRow[] : [];
-  let existingQuery = db.from("attendance_entries").select("student_id").eq("session_id", sessionId);
-  if (mosqueId !== null) existingQuery = existingQuery.eq("mosque_id", mosqueId);
-  const existing = asRows(await checked(existingQuery));
-  const keep = submitted.map((item) => number(item.id));
-  const remove = existing.map((item) => number(item.student_id)).filter((studentId) => !keep.includes(studentId));
-  if (remove.length) {
-    let removeQuery = db.from("attendance_entries").delete().eq("session_id", sessionId).in("student_id", remove);
-    if (mosqueId !== null) removeQuery = removeQuery.eq("mosque_id", mosqueId);
-    await checked(removeQuery);
-  }
-  if (submitted.length) {
-    await checked(db.from("attendance_entries").upsert(submitted.map((item) => ({
-      mosque_id: number(user.mosque_id), session_id: sessionId, student_id: number(item.id), status: item.status,
-    })), { onConflict: "session_id,student_id" }));
-  }
-  for (const student of submitted) {
-    if (student.status === "present" || student.status === "late") {
-      await recordPoints({
-        studentId: number(student.id), mosqueId: effectiveMosqueId, createdBy: number(user.id),
-        delta: number(settings.points_attendance), reason: `حضور ${date}`,
-        kind: "attendance", referenceId: sessionId,
-      });
-    }
-  }
+  const effectiveMosqueId = mosqueId ?? number((await currentProfile()).mosque_id);
+  const sessionId = number(await checked(getSupabase().rpc("rpc_save_attendance", {
+    p_mosque_id: effectiveMosqueId, p_halaqa_id: body.halaqaId, p_date: body.date ?? today(),
+    p_teacher_status: body.teacherStatus ?? "present", p_notes: body.notes ?? null,
+    p_students: body.students,
+  })));
   return attendanceSession(sessionId, effectiveMosqueId);
 }
 
 async function setAttendanceStatus(sessionId: number, studentId: number, status: AttendanceStatus, mosqueId: number | null): Promise<unknown> {
   const db = getSupabase();
-  const user = await currentProfile();
-  let previousQuery = db.from("attendance_entries").select("status").eq("session_id", sessionId).eq("student_id", studentId);
-  if (mosqueId !== null) previousQuery = previousQuery.eq("mosque_id", mosqueId);
-  const previous = await checked(previousQuery.maybeSingle());
-  const wasPresent = previous ? ["present", "late"].includes(text(asRow(previous).status)) : false;
-  const nowPresent = ["present", "late"].includes(status);
-  if (wasPresent !== nowPresent) {
-    await revertPoints("attendance", sessionId, mosqueId, studentId);
-  }
-  let updateQuery = db.from("attendance_entries").update({ status }).eq("session_id", sessionId).eq("student_id", studentId);
-  if (mosqueId !== null) updateQuery = updateQuery.eq("mosque_id", mosqueId);
-  await checked(updateQuery);
-  if (wasPresent !== nowPresent && nowPresent) {
-    const session = asRow(await checked(db.from("attendance_sessions").select("date,mosque_id").eq("id", sessionId).single()));
-    const mosque = asRow(await checked(db.from("mosques").select("points_attendance").eq("id", number(session.mosque_id)).single()));
-    await recordPoints({
-      studentId, mosqueId, createdBy: number(user.id),
-      delta: number(mosque.points_attendance), reason: `تعديل حضور ${text(session.date)}`,
-      kind: "attendance", referenceId: sessionId,
-    });
-  }
+  await checked(db.rpc("rpc_set_attendance_status", {
+    p_mosque_id: mosqueId, p_session_id: sessionId, p_student_id: studentId, p_status: status,
+  }));
   const session = asRow(await attendanceSession(sessionId, mosqueId));
   return { data: asRow(session.data).students };
 }
 
 async function fajrAttendance(date: string, query: Query, mosqueId: number | null): Promise<unknown> {
   const db = getSupabase();
-  let builder = db.from("students").select("id,code,name,avatar_url,halaqa_id,halaqat(name)").eq("status", "active").eq("is_active", true).order("name");
+  let builder = db.from("students").select("id,code,name,avatar_url,halaqa_id,halaqat(name),fajr_attendance(student_id)").eq("fajr_attendance.date", date).eq("status", "active").eq("is_active", true).order("name").order("id");
   if (mosqueId !== null) builder = builder.eq("mosque_id", mosqueId);
   if (typeof query.halaqaId === "number") builder = builder.eq("halaqa_id", query.halaqaId);
-  const students = asRows(await checked(builder));
-  let attendanceQuery = db.from("fajr_attendance").select("student_id").eq("date", date);
-  if (mosqueId !== null) attendanceQuery = attendanceQuery.eq("mosque_id", mosqueId);
-  const attendance = asRows(await checked(attendanceQuery));
+  const students = await readPages((from, to) => builder.range(from, to));
   const data: FajrAttendanceStudent[] = students.map((student) => ({
     id: number(student.id), name: text(student.name), code: text(student.code),
     avatarUrl: nullableText(student.avatar_url), halaqaId: number(student.halaqa_id),
-    halaqa: text(asRow(student.halaqat).name),
-    prayed: attendance.some((entry) => entry.student_id === student.id),
+    halaqa: text(asRow(student.halaqat)?.name),
+    prayed: asRows(student.fajr_attendance).length > 0,
   }));
   return { data, meta: { date, total: data.length, prayedCount: data.filter((item) => item.prayed).length } };
 }
@@ -1193,189 +1130,96 @@ async function fajrLeaderboard(date: string, query: Query, mosqueId: number | nu
       p_date: date,
     }));
   }
-  let mosque: DbRow | null = null;
-  if (typeof query.mosqueId === "number") {
-    const found = await checked(db.from("mosques").select("*").eq("id", query.mosqueId).maybeSingle());
-    mosque = found ? asRow(found) : null;
-  } else if (typeof query.slug === "string") {
-    const found = await checked(db.from("mosques").select("*").eq("slug", query.slug).eq("is_active", true).maybeSingle());
-    mosque = found ? asRow(found) : null;
-  } else if (mosqueId !== null) {
-    const found = await checked(db.from("mosques").select("*").eq("id", mosqueId).maybeSingle());
-    mosque = found ? asRow(found) : null;
-  } else {
-    const found = await checked(db.from("mosques").select("*").eq("id", number(profile.mosque_id)).maybeSingle());
-    mosque = found ? asRow(found) : null;
-  }
-  if (!mosque) throw new ApiError(404, "الجامع غير موجود");
-  if (!bool(mosque.student_board_enabled)) return { paused: true, message: text(mosque.student_board_paused_message) } satisfies FajrLeaderboardPaused;
-  const students = asRows(await checked(db.from("students").select("id,name,avatar_url,points,halaqat(name)").eq("mosque_id", number(mosque.id)).eq("is_active", true).eq("status", "active")));
-  const fajr = asRows(await checked(db.from("fajr_attendance").select("student_id,date").eq("mosque_id", number(mosque.id))));
-  const recitations = asRows(await checked(db.from("recitations").select("student_id,page_number,to_page,type,surah_number,recited_at").eq("mosque_id", number(mosque.id))));
-  const assignmentDone = asRows(await checked(db.from("student_assignments").select("student_id").eq("mosque_id", number(mosque.id))));
-  const awqaf = asRows(await checked(db.from("awqaf_records").select("student_id,status").eq("mosque_id", number(mosque.id))));
-  const attendanceQuery = db.from("attendance_entries").select("student_id,status,attendance_sessions!inner(date,mosque_id)");
-  const attendance = asRows(await checked(attendanceQuery.eq("attendance_sessions.mosque_id", number(mosque.id))));
-  const currentStreak = (dates: Set<string>) => {
-    let day = new Date(`${date}T00:00:00.000Z`);
-    if (!dates.has(date)) day = new Date(day.getTime() - 86_400_000);
-    let streak = 0;
-    while (dates.has(day.toISOString().slice(0, 10))) {
-      streak += 1;
-      day = new Date(day.getTime() - 86_400_000);
-    }
-    return streak;
-  };
-  const rows = students.map((student) => {
-    const studentId = number(student.id);
-    const studentFajr = fajr.filter((item) => item.student_id === studentId);
-    const studentRecitations = recitations.filter((item) => item.student_id === studentId);
-    const attendanceRows = attendance.filter((item) => item.student_id === studentId);
-    const attendedDays = attendanceRows.filter((item) => ["present", "late"].includes(text(item.status))).length;
-    const pages = studentRecitations.reduce((sum, item) => sum + pageWeight(item), 0);
-    const dates = new Set(studentFajr.map((item) => text(item.date).slice(0, 10)));
-    const totalFajr = studentFajr.length;
-    const title = totalFajr >= 40 ? "وسام رجال الفجر 👑"
-      : totalFajr >= 20 ? "بطل الفجر"
-        : totalFajr >= 7 ? "فارس الفجر"
-          : totalFajr >= 3 ? "مبادر الفجر" : "";
-    const streak = currentStreak(dates);
-    const attendedOn = attendanceRows.filter((item) => ["present", "late"].includes(text(item.status))).length;
-    return {
-      id: studentId, name: text(student.name), avatarUrl: nullableText(student.avatar_url),
-      halaqa: text(asRow(student.halaqat).name), points: number(student.points),
-      totalFajr, currentStreak: streak,
-      prayedToday: dates.has(date), rankTitle: title,
-      recitationPages: pages, recitationCount: studentRecitations.length,
-      assignmentCount: assignmentDone.filter((item) => item.student_id === studentId).length,
-      awqaf_count: awqaf.filter((item) => item.student_id === studentId && item.status === "passed").length,
-      attendance: attendanceRows.length ? Math.round(attendedOn / attendanceRows.length * 100) : 0,
-      attendedDays, totalDays: attendanceRows.length, rank: 0,
-    };
-  }).sort((a, b) => b.totalFajr - a.totalFajr || b.currentStreak - a.currentStreak || a.name.localeCompare(b.name, "ar"))
-    .map((row, index) => ({ ...row, rank: index + 1 }));
-  return {
-    paused: false,
-    mosque: camelMosque(mosque),
-    data: rows,
-    meta: {
-      date, totalFajr: rows.reduce((sum, row) => sum + row.totalFajr, 0),
-      fajrTodayCount: fajr.filter((item) => item.date === date).length,
-      totalStudentsCount: rows.length,
-    },
-  } satisfies FajrLeaderboardData;
+  const mosque = asRow(await checked(db.from("mosques").select("slug")
+    .eq("id", mosqueId ?? number(profile.mosque_id)).single()));
+  return checked(db.rpc("rpc_staff_fajr_leaderboard", {
+    p_slug: text(mosque.slug), p_date: date,
+  }));
 }
 
 async function assignmentSheet(halaqaId: number, date: string, mosqueId: number | null): Promise<unknown> {
   const db = getSupabase();
-  let halaqaQuery = db.from("halaqat").select("id,name,teacher_id").eq("id", halaqaId);
+  let halaqaQuery = db.from("halaqat").select("id,name,teacher_id,department,teacher:users(name)").eq("id", halaqaId);
   if (mosqueId !== null) halaqaQuery = halaqaQuery.eq("mosque_id", mosqueId);
   const halaqa = asRow(await checked(halaqaQuery.single()));
   if (text(halaqa.department) !== "INTENSIVE") {
-    let fullQuery = db.from("halaqat").select("id,name,teacher_id,department").eq("id", halaqaId);
-    if (mosqueId !== null) fullQuery = fullQuery.eq("mosque_id", mosqueId);
-    const full = asRow(await checked(fullQuery.single()));
-    if (text(full.department) !== "INTENSIVE") throw new ApiError(403, "المقررات متاحة لحلقات المكثفة فقط");
+    throw new ApiError(403, "المقررات متاحة لحلقات المكثفة فقط");
   }
-  const teacher = halaqa.teacher_id ? await checked(db.from("users").select("name").eq("id", number(halaqa.teacher_id)).maybeSingle()) : null;
-  await ensureReferencedNamesVisible([halaqa.teacher_id]);
-  let assignmentQuery = db.from("assignments").select("id,title").eq("halaqa_id", halaqaId).eq("date", date);
+  const teacher = halaqa.teacher;
+  let assignmentQuery = db.from("assignments").select("id,title,student_assignments(id,student_id)").eq("halaqa_id", halaqaId).eq("date", date);
   if (mosqueId !== null) assignmentQuery = assignmentQuery.eq("mosque_id", mosqueId);
-  const assignment = await checked(assignmentQuery.maybeSingle());
-  const record = assignment ? asRow(assignment) : null;
-  let studentsQuery = db.from("students").select("id,code,name,avatar_url").eq("halaqa_id", halaqaId).eq("is_active", true).eq("status", "active").order("name");
+
+  let studentsQuery = db.from("students").select("id,code,name,avatar_url").eq("halaqa_id", halaqaId).eq("is_active", true).eq("status", "active").order("name").order("id");
   if (mosqueId !== null) studentsQuery = studentsQuery.eq("mosque_id", mosqueId);
-  const students = asRows(await checked(studentsQuery));
-  const completions = record
-    ? asRows(await checked(db.from("student_assignments").select("id,student_id").eq("assignment_id", number(record.id))))
-    : [];
-  const mosque = asRow(await checked(db.from("mosques").select("points_assignment").eq("id", number((await currentProfile()).mosque_id)).single()));
+  const [assignment, students, settings] = await Promise.all([
+    checked(assignmentQuery.maybeSingle()),
+    readPages((from, to) => studentsQuery.range(from, to)),
+    checked(db.from("mosques").select("points_assignment").eq("id", mosqueId ?? await currentMosqueId()).single()),
+  ]);
+  const record = assignment ? asRow(assignment) : null;
+  const completions = new Map(asRows(record?.student_assignments).map(item => [item.student_id, item.id]));
+  const mosque = asRow(settings);
   const sheet: AssignmentSheet = {
-    halaqa: { id: halaqaId, name: text(halaqa.name), teacher: text(asRow(teacher).name) },
+    halaqa: { id: halaqaId, name: text(halaqa.name), teacher: text(asRow(teacher)?.name) },
     date, assignmentId: record ? number(record.id) : null, title: record ? text(record.title) : "",
     recorded: Boolean(record), pointsPerCompletion: number(mosque.points_assignment),
     students: students.map((student) => ({
       id: number(student.id), code: text(student.code), name: text(student.name),
       avatarUrl: nullableText(student.avatar_url),
-      completedId: number(completions.find((item) => item.student_id === student.id)?.id) || null,
+      completedId: number(completions.get(student.id)) || null,
     })),
   };
   return { data: sheet };
 }
 
 async function saveAssignment(body: DbRow, mosqueId: number | null): Promise<unknown> {
-  const db = getSupabase();
-  const user = await currentProfile();
-  const halaqaId = number(body.halaqaId);
-  const date = text(body.date, today());
-  const effectiveMosqueId = mosqueId ?? number(user.mosque_id);
-  const setting = asRow(await checked(db.from("mosques").select("points_assignment").eq("id", effectiveMosqueId).single()));
-  const saved = asRow(await checked(db.from("assignments").upsert({
-    mosque_id: effectiveMosqueId, halaqa_id: halaqaId, title: body.title, date,
-    created_by: number(user.id), updated_at: new Date().toISOString(),
-  }, { onConflict: "halaqa_id,date" }).select("id").single()));
-  const assignmentId = number(saved.id);
-  const requested = Array.isArray(body.students) ? body.students as number[] : [];
-  const existing = asRows(await checked(db.from("student_assignments").select("id,student_id").eq("assignment_id", assignmentId)));
-  const removed = existing.filter((row) => !requested.includes(number(row.student_id)));
-  if (removed.length) {
-    for (const row of removed) await revertPoints("assignment", number(row.id), effectiveMosqueId);
-    const removedIds = removed.map((row) => number(row.id));
-    await checked(db.from("student_assignments").delete().in("id", removedIds));
-  }
-  const current = new Set(existing.map((row) => number(row.student_id)));
-  const added = requested.filter((studentId) => !current.has(studentId));
-  if (added.length) {
-    const inserted = asRows(await checked(db.from("student_assignments").insert(added.map((studentId) => ({
-      mosque_id: effectiveMosqueId, assignment_id: assignmentId, student_id: studentId, recorded_by: number(user.id),
-    }))).select("id,student_id")));
-    for (const row of inserted) {
-      await recordPoints({
-        studentId: number(row.student_id), mosqueId: effectiveMosqueId, createdBy: number(user.id),
-        delta: number(setting.points_assignment), reason: `إنجاز مقرَّر «${text(body.title)}» - ${date}`,
-        kind: "assignment", referenceId: number(row.id),
-      });
-    }
-  }
+  const effectiveMosqueId = mosqueId ?? number((await currentProfile()).mosque_id);
+  const assignmentId = number(await checked(getSupabase().rpc("rpc_save_assignment", {
+    p_mosque_id: effectiveMosqueId, p_halaqa_id: body.halaqaId, p_date: body.date ?? today(),
+    p_title: body.title,
+    p_students: body.students,
+  })));
   return assignmentRecord(assignmentId, effectiveMosqueId);
 }
 
 async function assignmentRecord(id: number, mosqueId: number | null = null): Promise<unknown> {
   const db = getSupabase();
-  let assignmentQuery = db.from("assignments").select("*,halaqat(name)").eq("id", id);
-  let completionsQuery = db.from("student_assignments").select("id,student_id,students(name,code,avatar_url)").eq("assignment_id", id);
-  if (mosqueId !== null) {
-    assignmentQuery = assignmentQuery.eq("mosque_id", mosqueId);
-    completionsQuery = completionsQuery.eq("mosque_id", mosqueId);
-  }
-  const assignment = asRow(await checked(assignmentQuery.single()));
-  const completions = asRows(await checked(completionsQuery));
-  return { data: {
-    id, halaqaId: number(assignment.halaqa_id), halaqa: text(asRow(assignment.halaqat).name),
+  let query = db.from("assignments").select(assignmentFields).eq("id", id);
+  if (mosqueId !== null) query = query.eq("mosque_id", mosqueId);
+  return { data: mapAssignment(asRow(await checked(query.single()))) };
+}
+
+const assignmentFields = "id,halaqa_id,date,title,halaqat(name),student_assignments(id,student_id,students(name,code,avatar_url))";
+
+function mapAssignment(assignment: DbRow) {
+  const id = number(assignment.id);
+  const completions = asRows(assignment.student_assignments);
+  return {
+    id, halaqaId: number(assignment.halaqa_id), halaqa: text(asRow(assignment.halaqat)?.name),
     title: text(assignment.title), date: text(assignment.date),
     students: completions.map((completion) => {
       const student = asRow(completion.students);
       return { id: number(completion.id), studentId: number(completion.student_id), name: text(student.name),
         code: text(student.code), avatarUrl: nullableText(student.avatar_url) };
     }),
-  } satisfies AssignmentRecord };
+  } satisfies AssignmentRecord;
 }
 
 async function listAssignments(query: Query, limit: number, offset: number): Promise<unknown> {
   const db = getSupabase();
-  let builder = db.from("assignments").select("id", { count: "exact" }).order("date", { ascending: false });
+  let builder = db.from("assignments").select(assignmentFields, { count: "exact" }).order("date", { ascending: false }).order("id", { ascending: false });
   if (typeof query.mosqueId === "number") builder = builder.eq("mosque_id", query.mosqueId);
   if (typeof query.halaqaId === "number") builder = builder.eq("halaqa_id", query.halaqaId);
   if (typeof query.from === "string") builder = builder.gte("date", query.from);
   if (typeof query.to === "string") builder = builder.lte("date", query.to);
   const { data, error, count } = await builder.range(offset, offset + limit - 1);
   if (error) throw new ApiError(500, error.message);
-  return { data: await Promise.all(asRows(data).map((item) => assignmentRecord(number(item.id), typeof query.mosqueId === "number" ? query.mosqueId : null).then((value) => asRow(value).data))), meta: { total: count ?? 0, limit, offset } };
+  return { data: asRows(data).map(mapAssignment), meta: { total: count ?? 0, limit, offset } };
 }
 
 async function listRecitations(query: Query, limit: number, offset: number): Promise<unknown> {
   const db = getSupabase();
-  let builder = db.from("recitations").select("*,students(name,avatar_url),halaqat(name),users(name)", { count: "exact" }).order("recited_at", { ascending: false });
+  let builder = db.from("recitations").select("id,student_id,halaqa_id,type,page_number,to_page,verse,page_completed,surah_number,rating,notes,recited_at,created_at,students(name,avatar_url),halaqat(name),users(name)", { count: "exact" }).order("recited_at", { ascending: false }).order("id", { ascending: false });
   if (typeof query.mosqueId === "number") builder = builder.eq("mosque_id", query.mosqueId);
   if (typeof query.studentId === "number") builder = builder.eq("student_id", query.studentId);
   if (typeof query.halaqaId === "number") builder = builder.eq("halaqa_id", query.halaqaId);
@@ -1384,33 +1228,30 @@ async function listRecitations(query: Query, limit: number, offset: number): Pro
   if (typeof query.rating === "string") builder = builder.eq("rating", query.rating);
   const { data, error, count } = await builder.range(offset, offset + limit - 1);
   if (error) throw new ApiError(500, error.message);
-  await ensureReferencedNamesVisible(asRows(data).map((row) => row.recorded_by));
-  const map = (value: unknown): Recitation => {
-    const row = asRow(value);
-    return {
-      id: number(row.id), studentId: number(row.student_id), studentName: text(asRow(row.students).name),
-      studentAvatarUrl: nullableText(asRow(row.students).avatar_url),
-      halaqaId: typeof row.halaqa_id === "number" ? row.halaqa_id : null,
-      halaqa: text(asRow(row.halaqat).name), type: text(row.type) as RecitationType,
-      pageNumber: number(row.page_number), toPage: typeof row.to_page === "number" ? row.to_page : null,
-      verse: typeof row.verse === "number" ? row.verse : null, pageCompleted: bool(row.page_completed) ? 1 : 0,
-      surahNumber: typeof row.surah_number === "number" ? row.surah_number : null,
-      rating: text(row.rating) as Rating, notes: nullableText(row.notes), recitedAt: text(row.recited_at),
-      recordedBy: text(asRow(row.users).name), createdAt: text(row.created_at),
-    };
+  return { data: asRows(data).map(mapRecitation), meta: { total: count ?? 0, limit, offset } } satisfies Paged<Recitation>;
+}
+
+function mapRecitation(value: unknown): Recitation {
+  const row = asRow(value);
+  return {
+    id: number(row.id), studentId: number(row.student_id), studentName: text(asRow(row.students)?.name),
+    studentAvatarUrl: nullableText(asRow(row.students)?.avatar_url),
+    halaqaId: typeof row.halaqa_id === "number" ? row.halaqa_id : null,
+    halaqa: text(asRow(row.halaqat)?.name), type: text(row.type) as RecitationType,
+    pageNumber: number(row.page_number), toPage: typeof row.to_page === "number" ? row.to_page : null,
+    verse: typeof row.verse === "number" ? row.verse : null, pageCompleted: bool(row.page_completed) ? 1 : 0,
+    surahNumber: typeof row.surah_number === "number" ? row.surah_number : null,
+    rating: text(row.rating) as Rating, notes: nullableText(row.notes), recitedAt: text(row.recited_at),
+    recordedBy: text(asRow(row.users)?.name), createdAt: text(row.created_at),
   };
-  return { data: asRows(data).map(map), meta: { total: count ?? 0, limit, offset } } satisfies Paged<Recitation>;
 }
 
 async function recitation(id: number, mosqueId: number | null): Promise<unknown> {
   const db = getSupabase();
-  let rowQuery = db.from("recitations").select("*,students(name,avatar_url),halaqat(name),users(name)").eq("id", id);
+  let rowQuery = db.from("recitations").select("id,student_id,halaqa_id,type,page_number,to_page,verse,page_completed,surah_number,rating,notes,recited_at,created_at,students(name,avatar_url),halaqat(name),users(name)").eq("id", id);
   if (mosqueId !== null) rowQuery = rowQuery.eq("mosque_id", mosqueId);
   const row = asRow(await checked(rowQuery.single()));
-  const records = await listRecitations({ studentId: number(row.student_id), limit: 500, mosqueId: mosqueId ?? undefined }, 500, 0);
-  const found = asRows(asRow(records).data).find((item) => number(asRow(item).id) === id);
-  if (!found) throw new ApiError(404, "التسميع غير موجود");
-  return { data: found };
+  return { data: mapRecitation(row) };
 }
 
 async function ensureRecitationIsUnique(input: {
@@ -1426,7 +1267,8 @@ async function ensureRecitationIsUnique(input: {
     .eq("student_id", input.studentId);
   if (input.mosqueId !== null) query = query.eq("mosque_id", input.mosqueId);
   if (input.excludeId !== undefined) query = query.neq("id", input.excludeId);
-  const rows = asRows(await checked(query));
+  query = query.order("id");
+  const rows = await readPages((from, to) => query.range(from, to));
 
   for (const row of rows) {
     const existingSurah = typeof row.surah_number === "number" ? row.surah_number : null;
@@ -1502,6 +1344,7 @@ async function updateRecitation(id: number, body: DbRow, mosqueId: number | null
   const update: DbRow = {};
   for (const [key, column] of Object.entries(fields)) if (key in body) update[column] = body[key];
   const user = await currentProfile();
+  update.recorded_by = user.id;
   let currentQuery = getSupabase().from("recitations").select("student_id,type,page_number,to_page,surah_number,rating").eq("id", id);
   if (mosqueId !== null) currentQuery = currentQuery.eq("mosque_id", mosqueId);
   const current = asRow(await checked(currentQuery.single()));
@@ -1591,13 +1434,13 @@ function awqafMap(row: DbRow, student: DbRow, mosque: DbRow): AwqafRecord {
     id: number(row.id), studentId: number(row.student_id), studentName: text(student.name),
     studentCode: text(student.code), studentAvatarUrl: nullableText(student.avatar_url),
     halaqaId: typeof student.halaqa_id === "number" ? student.halaqa_id : null,
-    halaqa: text(halaqa.name), examMonth: text(row.exam_month),
+    halaqa: text(halaqa?.name), examMonth: text(row.exam_month),
     status: text(row.status, "nominated") as AwqafStatus,
     juz: typeof row.juz === "number" ? row.juz : null,
     juzList: list.length ? list : (typeof row.juz === "number" ? [number(row.juz)] : []),
     juzCount: count, pointsPerJuz,
     points: row.status === "passed" ? count * pointsPerJuz : 0,
-    createdBy: text(asRow(row.users).name), createdAt: text(row.created_at), updatedAt: text(row.updated_at),
+    createdBy: text(asRow(row.users)?.name), createdAt: text(row.created_at), updatedAt: text(row.updated_at),
     mosqueId: number(row.mosque_id),
   };
 }
@@ -1605,22 +1448,23 @@ function awqafMap(row: DbRow, student: DbRow, mosque: DbRow): AwqafRecord {
 async function listAwqaf(query: Query): Promise<unknown> {
   await requireAwqafAdmin();
   const db = getSupabase();
-  let builder = db.from("awqaf_records").select("*,students(id,name,code,avatar_url,halaqa_id,halaqat(name)),users(name)").order("exam_month", { ascending: false });
+  let builder = db.from("awqaf_records")
+    .select("id,mosque_id,student_id,exam_month,status,juz,juz_list,notes,created_at,updated_at,students!inner(id,name,code,avatar_url,halaqa_id,halaqat(name)),users(name)")
+    .order("exam_month", { ascending: false }).order("id");
   if (typeof query.mosqueId === "number") builder = builder.eq("mosque_id", query.mosqueId);
   if (typeof query.month === "string") builder = builder.eq("exam_month", query.month);
   if (typeof query.status === "string") builder = builder.eq("status", query.status);
   if (typeof query.halaqaId === "number") {
-    const students = asRows(await checked(db.from("students").select("id").eq("halaqa_id", query.halaqaId)));
-    builder = builder.in("student_id", students.map((row) => number(row.id)));
+    builder = builder.eq("students.halaqa_id", query.halaqaId);
   }
-  const rows = asRows(await checked(builder));
+  const rows = await readPages((from, to) => builder.range(from, to));
   const mosqueIds = Array.from(new Set(rows.map((row) => number(row.mosque_id))));
   const mosques = mosqueIds.length
     ? asRows(await checked(db.from("mosques").select("id,points_awqaf_juz").in("id", mosqueIds)))
     : [];
-  let monthQuery = db.from("awqaf_records").select("exam_month");
-  if (typeof query.mosqueId === "number") monthQuery = monthQuery.eq("mosque_id", query.mosqueId);
-  const months = Array.from(new Set(asRows(await checked(monthQuery)).map((row) => text(row.exam_month)))).sort();
+  const months = await checked(db.rpc("rpc_awqaf_months", {
+    p_mosque_id: query.mosqueId ?? null,
+  }));
   const data = rows.map((row) => awqafMap(row, asRow(row.students), mosques.find((item) => item.id === row.mosque_id) ?? {}));
   const pointsPerJuz = number(mosques[0]?.points_awqaf_juz, 100);
   return { data, meta: { months, pointsPerJuz } };
@@ -1629,7 +1473,7 @@ async function listAwqaf(query: Query): Promise<unknown> {
 async function getAwqaf(id: number, mosqueId: number | null): Promise<unknown> {
   await requireAwqafAdmin();
   const db = getSupabase();
-  let rowQuery = db.from("awqaf_records").select("*,students(id,name,code,avatar_url,halaqat(name)),users(name)").eq("id", id);
+  let rowQuery = db.from("awqaf_records").select("*,students(id,name,code,avatar_url,halaqa_id,halaqat(name)),users(name)").eq("id", id);
   if (mosqueId !== null) rowQuery = rowQuery.eq("mosque_id", mosqueId);
   const row = asRow(await checked(rowQuery.single()));
   const mosque = asRow(await checked(db.from("mosques").select("id,points_awqaf_juz").eq("id", number(row.mosque_id)).single()));
@@ -1683,6 +1527,7 @@ async function updateAwqaf(id: number, body: DbRow, mosqueId: number | null): Pr
   }
   update.updated_at = new Date().toISOString();
   const db = getSupabase();
+  update.created_by = (await currentProfile()).id;
   let currentQuery = db.from("awqaf_records").select("student_id,status,juz_list,juz,exam_month,mosque_id").eq("id", id);
   if (mosqueId !== null) currentQuery = currentQuery.eq("mosque_id", mosqueId);
   const current = asRow(await checked(currentQuery.single()));
@@ -1909,9 +1754,6 @@ export const authApi = {
     if (isDemoMode()) {
       return await handleDemoApiRequest("GET", "/auth/me", undefined) as { user: AuthUser };
     }
-    const { data, error } = await getSupabase().auth.getUser();
-    if (error) throw new ApiError(401, error.message);
-    if (!data.user) throw new ApiError(401, "يجب تسجيل الدخول");
     return { user: await currentAuthUser() };
   },
 
@@ -2227,6 +2069,7 @@ async function adminUsers<T>(
   action: "create" | "update" | "set-password" | "deactivate" | "delete",
   userId?: number,
   data?: unknown,
+  targetMosqueId?: number,
 ): Promise<T> {
   if (isDemoMode()) {
     if (action === "create") return await post<T>("/users", data);
@@ -2242,7 +2085,7 @@ async function adminUsers<T>(
       action,
       userId,
       data,
-      mosqueId: typeof selection === "number" ? selection : undefined,
+      mosqueId: targetMosqueId ?? (typeof selection === "number" ? selection : undefined),
     },
   });
   if (error) {
