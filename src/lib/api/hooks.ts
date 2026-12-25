@@ -4,6 +4,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { awqafApi, halaqatApi, statisticsApi, studentsApi, usersApi } from "./index";
+import { useAuth } from "../../context/authContext";
 import { qk } from "./queryKeys";
 import type {
   AwqafStatus,
@@ -19,10 +20,13 @@ import type {
 /* ==================== الحلقات ==================== */
 
 export function useHalaqat(params?: { mine?: boolean; active?: boolean }) {
+  const { isTeacher, halaqat } = useAuth();
   return useQuery({
     queryKey: qk.halaqat.list(params),
     queryFn: () => halaqatApi.list(params),
-    select: (res) => res.data,
+    select: (res) => isTeacher
+      ? res.data.filter((row) => halaqat.some(({ id }) => id === row.id))
+      : res.data,
   });
 }
 

@@ -49,6 +49,7 @@ const SUPERVISOR_HIDDEN = new Set(["students", "reports", "assignments"]);
  * ولا نقاط سريعة ولا تقرير يوم ولا إعدادات — الشاشة أمام الطلاب.
  */
 function ViewerNavbar() {
+  const onFajr = /\/fajr\/?$/.test(useLocation().pathname);
   const navigate = useNavigate();
   const { lang = "ar" } = useParams();
   const { t } = useTranslation();
@@ -75,6 +76,10 @@ function ViewerNavbar() {
           </span>
         </div>
         <div className="flex-1" />
+        <button type="button" className="px-2 text-sm font-bold text-emerald-600"
+          onClick={() => navigate(`/${lang}/${onFajr ? "reports" : "fajr"}`)}>
+          {onFajr ? t("leaderboard.title") : t("fajr.navTitle")}
+        </button>
         {me && (
           <span className="hidden text-sm font-semibold text-gray-700 dark:text-gray-200 sm:inline">
             {me.name}
@@ -185,7 +190,7 @@ function StaffNavbar() {
     intensiveOnly?: boolean;
     /** رابط إدارة القبائل: المدير العام أو مدرس الإعدادي/الثانوي/المكثفة. */
     tribeAwardOnly?: boolean;
-    /** للمدير والسوبر أدمن والأستاذ (رجال الفجر والإحصاءات). */
+    /** للمدير والسوبر أدمن والأستاذ (الإحصاءات). */
     managerOrTeacher?: boolean;
   }[] = [
     {
@@ -193,7 +198,6 @@ function StaffNavbar() {
       title: t("fajr.navTitle"),
       icon: FaSun,
       path: "fajr",
-      managerOrTeacher: true,
     },
     {
       key: "attendance",

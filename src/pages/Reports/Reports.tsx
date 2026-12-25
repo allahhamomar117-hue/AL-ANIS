@@ -60,7 +60,7 @@ const delay = (i: number) => ({ animationDelay: `${i * 60}ms` });
 
 const Reports: React.FC = () => {
   const { t } = useTranslation();
-  const { isTeacher, isViewer, halaqaName, departments } = useAuth();
+  const { isTeacher, isViewer, halaqat, departments, canManageUsers, user } = useAuth();
   const { lang = "ar" } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -95,7 +95,7 @@ const Reports: React.FC = () => {
    */
   const departmentOptions: readonly Department[] = isTeacher
     ? []
-    : departments.length
+    : !canManageUsers && departments.length
       ? departments
       : DEPARTMENTS;
 
@@ -123,7 +123,7 @@ const Reports: React.FC = () => {
     refetchInterval: tvMode ? TV_REFRESH_MS : false,
   });
   const fajrLeaderboard = useQuery({
-    queryKey: qk.fajr.leaderboard(),
+    queryKey: [...qk.fajr.leaderboard(), user?.mosqueId],
     queryFn: () => fajrApi.leaderboard(),
     enabled: tvMode && tvBoard === "fajr",
     refetchInterval: tvMode && tvBoard === "fajr" ? TV_REFRESH_MS : false,
@@ -159,7 +159,7 @@ const Reports: React.FC = () => {
 
   /** اسم النطاق المعروض: حلقة المدرّس، أو الدورة المختارة، أو «كل الدورات». */
   const scopeName = isTeacher
-    ? halaqaName
+    ? halaqat.map(({ name }) => name).join("، ")
     : department
       ? t(`departments.${department}`)
       : departmentOptions.length === 1
@@ -420,12 +420,12 @@ const Reports: React.FC = () => {
           >
             {tvBoard === "fajr" ? t("fajr.totalPrayers") : label}
           </span>
-          {scopeName && (
+          {(tvBoard === "fajr" || scopeName) && (
             <span
               className="shrink-0 rounded-full bg-white px-3 py-1 text-base font-bold text-slate-700 shadow-sm ring-1 ring-slate-200
                 dark:bg-white/10 dark:text-gray-200 dark:shadow-none dark:ring-0"
             >
-              {scopeName}
+              {tvBoard === "fajr" ? t("fajr.allHalaqat") : scopeName}
             </span>
           )}
         </div>

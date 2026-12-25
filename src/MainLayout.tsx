@@ -64,7 +64,7 @@ const MainLayout = () => {
     return <Navigate to={`/ar${rest}${location.search}`} replace />;
   }
 
-  if (isViewer && !location.pathname.endsWith("/reports")) {
+  if (isViewer && !/\/(reports|fajr)\/?$/.test(location.pathname)) {
     return <Navigate to={`/${lang ?? "ar"}/reports`} replace />;
   }
 

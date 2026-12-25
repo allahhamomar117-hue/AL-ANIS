@@ -1,8 +1,9 @@
+import AppLoading from "./AppLoading";
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/authContext";
-import { ErrorState, LoadingState } from "./QueryState";
+import { ErrorState } from "./QueryState";
 
 /**
  * حارس المسارات: لا يُعرض المحتوى إلا لجلسة صالحة.
@@ -17,13 +18,7 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { user, hasSession, isLoading, error, refresh } = useAuth();
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-white dark:bg-dark-light">
-        <LoadingState label={t("state.connecting")} />
-      </div>
-    );
-  }
+  if (isLoading) return <AppLoading />;
 
   if (error || !user) {
     const status = (error as { status?: number } | null)?.status;

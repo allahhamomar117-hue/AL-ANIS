@@ -1,3 +1,4 @@
+import AppLoading from "./shared/AppLoading";
 import { lazy, Suspense, useSyncExternalStore, type ReactNode } from "react";
 import { Routes, Route, Navigate, useParams } from "react-router-dom";
 
@@ -61,7 +62,7 @@ function DemoRestrictedRoute({ children }: { children: ReactNode }) {
   );
 }
 
-/** المدير والسوبر أدمن والأستاذ — لرجال الفجر والإحصاءات. */
+/** المدير والسوبر أدمن والأستاذ — للإحصاءات. */
 function RequireManagerOrTeacher({ children }: { children: ReactNode }) {
   const { canManageUsers, isTeacher } = useAuth();
   const { lang = "ar" } = useParams();
@@ -130,14 +131,7 @@ const AppRoutes = () => {
         }
       >
         <Route index element={<Dashboard />} />
-        <Route
-          path="fajr"
-          element={
-            <RequireManagerOrTeacher>
-              <FajrAttendancePage />
-            </RequireManagerOrTeacher>
-          }
-        />
+        <Route path="fajr" element={<FajrAttendancePage />} />
         <Route path="attendance" element={<Navigate to="../attendance-groups" replace />} />
         <Route
           path="attendance-groups/attendance-record"
@@ -277,7 +271,7 @@ const AppRoutes = () => {
 
 export default function MainRoutes() {
   return (
-    <Suspense fallback={<progress className="block mx-auto mt-12" />}>
+    <Suspense fallback={<AppLoading />}>
       <AppRoutes />
     </Suspense>
   );

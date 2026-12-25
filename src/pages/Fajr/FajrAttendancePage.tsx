@@ -4,9 +4,7 @@ import { CalendarDays, Check, Search, Sunrise } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   fajrApi,
-  halaqatApi,
   type FajrAttendanceStudent,
-  type TeacherScope,
 } from "../../lib/api";
 import { qk } from "../../lib/api/queryKeys";
 import { useAuth } from "../../context/authContext";
@@ -24,33 +22,12 @@ export default function FajrAttendancePage() {
   const [date, setDate] = useState(localToday);
   const [halaqaId, setHalaqaId] = useState("");
   const [search, setSearch] = useState("");
-  const { isTeacher } = useAuth();
-
-  /*
-   * الأستاذ يرى جميع طلاب الجامع افتراضياً، ويُرشَّح الحلقة محلياً؛
-   * قائمة الحلقات تُشتقّ من الطلاب لأن /halaqat يعيد حلقاته المسندة فقط.
-   * المدير والمشرف: كما كان، الترشيح بالحلقة على الخادم.
-   */
-  const teacherScope: TeacherScope = "mosque";
-  const serverHalaqaId = !isTeacher && halaqaId ? Number(halaqaId) : undefined;
-  const attendanceKey = isTeacher
-    ? qk.fajr.attendanceScoped(date, teacherScope)
-    : qk.fajr.attendance(date, serverHalaqaId);
-
-  const halaqat = useQuery({
-    queryKey: qk.halaqat.all,
-    queryFn: () => halaqatApi.list({ active: true }),
-    select: (result) => result.data,
-    enabled: !isTeacher,
-  });
+  // Build the picker from the mosque-wide Fajr roster, independent of ordinary RLS lists.
+  const { user } = useAuth();
+  const attendanceKey = [...qk.fajr.attendance(date), user?.mosqueId, user?.id];
   const attendance = useQuery({
     queryKey: attendanceKey,
-    queryFn: () =>
-      fajrApi.attendance(
-        date,
-        serverHalaqaId,
-        isTeacher ? teacherScope : undefined,
-      ),
+    queryFn: () => fajrApi.attendance(date, undefined, "mosque"),
   });
   const toggle = useMutation({
     mutationFn: (change: { studentId: number; prayed: boolean }) =>
@@ -58,7 +35,7 @@ export default function FajrAttendancePage() {
         change.studentId,
         date,
         change.prayed,
-        isTeacher ? teacherScope : undefined,
+        "mosque",
       ),
     onSuccess: (_result, change) => {
       const key = attendanceKey;
@@ -86,22 +63,12 @@ export default function FajrAttendancePage() {
   });
 
   const fetchedStudents = attendance.data?.data ?? [];
-  const halaqaOptions = isTeacher
-    ? [
-        ...new Map(
-          fetchedStudents.map((student) => [
-            student.halaqaId,
-            { id: student.halaqaId, name: student.halaqa },
-          ]),
-        ).values(),
-      ]
-    : (halaqat.data ?? []);
-  const students =
-    isTeacher && halaqaId
-      ? fetchedStudents.filter(
-          (student) => student.halaqaId === Number(halaqaId),
-        )
-      : fetchedStudents;
+  const halaqaOptions = Array.from(new Map(
+    fetchedStudents.map(({ halaqaId, halaqa }) => [halaqaId, { id: halaqaId, name: halaqa }]),
+  ).values());
+  const students = halaqaId
+    ? fetchedStudents.filter((student) => student.halaqaId === Number(halaqaId))
+    : fetchedStudents;
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const visibleStudents = students.filter(
     (student) =>
@@ -238,13 +205,13 @@ function FajrStudentRow({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold">{student.name}</p>
         <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-          {student.halaqa} · {student.code}
+          {student.halaqa}{student.code && ` · ${student.code}`}
         </p>
       </div>
       <button
         type="button"
         onClick={onToggle}
-        disabled={busy}
+        disabled={busy || student.canEdit === false}
         aria-pressed={student.prayed}
         className={`grid size-11 shrink-0 place-items-center rounded-lg border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:opacity-60 ${student.prayed ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-300/25 dark:bg-emerald-300/10 dark:text-emerald-200" : "border-slate-200 bg-white text-slate-400 hover:border-amber-300 hover:text-amber-700 dark:border-white/10 dark:bg-slate-900 dark:text-slate-500"}`}
       >

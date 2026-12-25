@@ -312,6 +312,7 @@ export interface FajrAttendanceStudent {
   halaqaId: number;
   halaqa: string;
   prayed: boolean;
+  canEdit?: boolean;
 }
 
 export interface FajrLeaderboardRow {
