@@ -36,7 +36,7 @@ const defaultSettings: MosqueSettings = {
   awqafPerJuz: 100,
   assignmentDone: 25,
   studentBoardEnabled: true,
-  studentBoardPausedMessage: "نعمل على تحديث لوحة الشرف. نعود إليكم قريبًا بإذن الله.",
+  studentBoardPausedMessage: "جارٍ تحديث النتائج.",
   quickAddReasons: ["مكافأة بالدرس", "مكافأة بالدرس الجماعي", "حسن الخلق", "حضور مبكر"],
   quickDeductReasons: ["خروج من الدرس", "مشاغبة", "كثرة الكلام", "إساءة إلى أستاذ", "إساءة إلى مشرف"],
 };

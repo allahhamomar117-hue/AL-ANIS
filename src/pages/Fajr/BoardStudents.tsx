@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import {
   Award,
   BadgeCheck,
@@ -9,12 +9,9 @@ import {
   Crown,
   Flame,
   Medal,
-  ScrollText,
   ShieldCheck,
-  Sparkles,
   Star,
   Sunrise,
-  Trophy,
   X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -28,24 +25,48 @@ interface ScoreProps {
 }
 type SelectStudent = { onSelect: (id: number) => void };
 
+const scoreMetrics = {
+  points: { field: "points", unit: "fajr.pointsValue", label: "points", Icon: Star },
+  fajr: { field: "totalFajr", unit: "fajr.fajrLabel", label: "totalFajr", Icon: Sunrise },
+  streak: { field: "currentStreak", unit: "common.days", label: "days", Icon: Flame },
+  recitation: {
+    field: "recitationPages",
+    unit: "publicBoard.pages",
+    label: "recitation",
+    Icon: BookOpen,
+  },
+  attendance: {
+    field: "attendance",
+    unit: "fajr.attendanceShort",
+    label: "attended",
+    Icon: CalendarCheck,
+  },
+} as const;
+
+function selectedMetric(tab: BoardTab, sort: FajrSort) {
+  return tab === "fajr" && sort === "streak" ? "streak" : tab;
+}
+
 function Score({ student, tab, sort }: ScoreProps) {
   const { t } = useTranslation();
-  const [value, label, Icon] =
-    tab === "fajr" && sort === "streak"
-      ? ([t("common.days", { count: student.currentStreak }), "", Flame] as const)
-      : (
-          {
-            points: [formatNumber(student.points), "fajr.pointsValue", Star],
-            fajr: [formatNumber(student.totalFajr), "fajr.fajrLabel", Sunrise],
-            recitation: [formatNumber(student.recitationPages), "publicBoard.pages", BookOpen],
-            attendance: [`${student.attendance}%`, "fajr.attendanceShort", CalendarCheck],
-          } as const
-        )[tab];
+  const metric = selectedMetric(tab, sort);
+  const { field, unit, Icon } = scoreMetrics[metric];
+  const count = student[field];
+  const label = t(unit, { count });
   return (
     <span className="board-score">
-      <Icon size={16} fill={tab === "points" ? "currentColor" : "none"} />
-      <strong dir={label ? "ltr" : undefined}>{value}</strong>
-      {label && <span>{t(label)}</span>}
+      <Icon size={16} />
+      {metric === "streak" ? (
+        <strong>{label}</strong>
+      ) : (
+        <>
+          <strong dir="ltr">
+            {formatNumber(count)}
+            {metric === "attendance" && "%"}
+          </strong>
+          <span>{label}</span>
+        </>
+      )}
     </span>
   );
 }
@@ -61,11 +82,11 @@ function Badge({ student }: { student: Student }) {
   const { t } = useTranslation();
   const badge = achievements.find(([threshold]) => student.totalFajr >= threshold);
   if (!badge) return null;
-  const [, key, Icon] = badge;
+  const [threshold, style, Icon] = badge;
   return (
-    <span className={`fajr-badge ${key}`}>
+    <span className={`fajr-badge ${style}`}>
       <Icon size={15} />
-      {t(`fajr.${key}`)}
+      {t("publicBoard.prayerBadge", { count: threshold })}
     </span>
   );
 }
@@ -131,7 +152,7 @@ export const StudentRow = memo(function StudentRow({
       className="rank-row"
       onClick={() => onSelect(student.id)}
       aria-haspopup="dialog"
-      style={index < 10 ? { animationDelay: `${index * 45}ms` } : undefined}
+      style={index < 8 ? { animationDelay: `${index * 25}ms` } : undefined}
     >
       <span className="rank-index" aria-label={t("fajr.rank", { rank: student.rank })}>
         {student.rank}
@@ -148,8 +169,8 @@ export const StudentRow = memo(function StudentRow({
       {tab === "fajr" && (
         <span className="row-detail">
           {sort === "streak"
-            ? `${student.totalFajr} ${t("fajr.fajrLabel")}`
-            : t("fajr.streak", { count: student.currentStreak })}
+            ? `${formatNumber(student.totalFajr)} ${t("fajr.fajrLabel", { count: student.totalFajr })}`
+            : t("common.days", { count: student.currentStreak })}
         </span>
       )}
       {tab === "recitation" && (
@@ -160,25 +181,6 @@ export const StudentRow = memo(function StudentRow({
     </button>
   );
 });
-
-function Confetti() {
-  return (
-    <div className="board-confetti" aria-hidden>
-      {Array.from({ length: 24 }, (_, i) => (
-        <i
-          key={i}
-          style={
-            {
-              left: `${(i * 37) % 100}%`,
-              animationDelay: `${(i * 73) % 380}ms`,
-              "--sway": `${((i * 41) % 110) - 55}px`,
-            } as CSSProperties
-          }
-        />
-      ))}
-    </div>
-  );
-}
 
 export function StudentDetails({
   student,
@@ -194,15 +196,7 @@ export function StudentDetails({
     return () => node.close();
   }, []);
 
-  const stats = [
-    ["points", formatNumber(student.points), Star],
-    ["totalFajr", formatNumber(student.totalFajr), Sunrise],
-    ["days", formatNumber(student.currentStreak), Flame],
-    ["recitation", formatNumber(student.recitationPages), BookOpen],
-    ["attended", `${student.attendance}%`, CalendarCheck],
-    ["awqaf", formatNumber(student.awqaf_count), BadgeCheck],
-    ["assignments", formatNumber(student.assignmentCount), ScrollText],
-  ] as const;
+  const activeStat = selectedMetric(tab, sort);
   const category = tab === "fajr" ? t(`publicBoard.${sort}`) : t(`leaderboard.tabs.${tab}`);
   return (
     <dialog
@@ -218,7 +212,6 @@ export function StudentDetails({
         <button aria-label={t("publicBoard.close")} className="board-icon" onClick={onDismiss}>
           <X size={20} />
         </button>
-        <Confetti />
         <Portrait student={student} />
         <h2 id="student-name" dir="auto">
           {student.name}
@@ -227,21 +220,26 @@ export function StudentDetails({
           {student.halaqa}
         </p>
         <p className="detail-rank">
-          <Trophy size={16} /> {t("fajr.rank", { rank: student.rank })} · {category}
-        </p>
-        <p className="detail-cheer">
-          <Sparkles size={17} />
-          {t("publicBoard.cheer")}
+          {t("fajr.rank", { rank: student.rank })} · {category}
         </p>
         <dl>
-          {stats.map(([label, value, Icon]) => (
-            <div key={label}>
+          {Object.entries(scoreMetrics).map(([metric, { field, label, Icon }]) => (
+            <div key={metric} className={metric === activeStat ? "active-stat" : undefined}>
               <dt>
                 <Icon size={16} /> {t(`publicBoard.${label}`)}
               </dt>
-              <dd dir="ltr">{value}</dd>
+              <dd dir="ltr">
+                {formatNumber(student[field])}
+                {metric === "attendance" && "%"}
+              </dd>
             </div>
           ))}
+          <div>
+            <dt>
+              <BadgeCheck size={16} /> {t("publicBoard.awqaf")}
+            </dt>
+            <dd dir="ltr">{formatNumber(student.awqaf_count)}</dd>
+          </div>
         </dl>
         <div className="detail-badges">
           <Badge student={student} />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookOpen, ChevronLeft, Flame, Sparkles, Sunrise, Trophy } from "lucide-react";
+import { BookOpen, ChevronLeft, Flame, Sunrise, Trophy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { todayLocal } from "../../lib/format/date";
 import type { FajrLeaderboardData } from "../../lib/api";
@@ -33,7 +33,7 @@ function DailyVerse() {
       </figcaption>
       <blockquote lang="ar">﴿{verse}﴾</blockquote>
       <cite lang="ar">
-        سورة {surah} · الآية {number}
+        سورة {surah}، الآية {number}
       </cite>
     </figure>
   );
@@ -61,9 +61,8 @@ function Spotlight({ students, onSelect }: { students: Student[]; onSelect: (id:
       <b>
         {streak
           ? t("common.days", { count: star.currentStreak })
-          : `${formatNumber(star.points)} ${t("fajr.pointsValue")}`}
+          : `${formatNumber(star.points)} ${t("fajr.pointsValue", { count: star.points })}`}
       </b>
-      <Sparkles size={15} className="spotlight-stars" />
     </button>
   );
 }

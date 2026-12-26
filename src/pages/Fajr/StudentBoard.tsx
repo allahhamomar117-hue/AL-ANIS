@@ -4,11 +4,12 @@ import {
   BookOpen,
   CalendarDays,
   CalendarCheck,
+  CircleAlert,
   Flame,
   ListOrdered,
   Moon,
+  PauseCircle,
   Search,
-  Sparkles,
   Sun,
   Sunrise,
   Trophy,
@@ -28,11 +29,15 @@ import "./student-board.css";
 
 const tabs = [
   ["points", Trophy, "leaderboard.tabs.points"],
-  ["fajr", Sunrise, "fajr.navTitle"],
+  ["fajr", Sunrise, "fajr.tabs.fajr"],
   ["recitation", BookOpen, "leaderboard.tabs.recitation"],
   ["attendance", CalendarCheck, "leaderboard.tabs.attendance"],
 ] as const;
 const pageSize = 50;
+
+// Existing mosques may still return the original database default.
+const legacyPauseMessage =
+  "جاري تحديث لوحة الأوائل وتدقيق النقاط... ترقّبوا النتائج قريباً بإذن الله \u2728";
 
 export default function StudentBoard() {
   const { t, i18n } = useTranslation();
@@ -55,21 +60,21 @@ export default function StudentBoard() {
   const board = leaderboard.data;
   const unavailable =
     !slug || (leaderboard.error instanceof ApiError && leaderboard.error.status === 404);
+  const pauseMessage = board?.paused ? board.message?.trim() : undefined;
   return (
     <main className="honor-board" dir={language === "ar" ? "rtl" : "ltr"}>
       {unavailable || !board || board.paused ? (
         <section className="board-notice" role={board?.paused ? "status" : "alert"}>
-          <Sparkles size={38} />
           {board?.paused && !unavailable ? (
             <>
-              <p>{t("publicBoard.pausedEyebrow")}</p>
+              <PauseCircle size={30} />
               <h1>{t("publicBoard.pausedTitle")}</h1>
-              <p dir="auto">{board.message}</p>
-              <small>{t("publicBoard.pausedFooter")}</small>
+              {pauseMessage && pauseMessage !== legacyPauseMessage && <p dir="auto">{pauseMessage}</p>}
             </>
           ) : (
             <>
-              <h1>{t(unavailable ? "publicBoard.unavailableTitle" : "fajr.error")}</h1>
+              <CircleAlert size={30} />
+              <h1>{t(unavailable ? "publicBoard.unavailableTitle" : "publicBoard.loadError")}</h1>
               {unavailable && <p>{t("publicBoard.unavailableBody")}</p>}
               {slug && (
                 <button className="board-action" onClick={() => void leaderboard.refetch()}>
@@ -186,7 +191,7 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
         </div>
       )}
       {students.length === 0 ? (
-        <p className="board-empty">{t("fajr.emptyBoard")}</p>
+        <p className="board-empty">{t("publicBoard.empty")}</p>
       ) : (
         <>
           <Podium students={students.slice(0, 3)} {...ranking} />
@@ -216,12 +221,16 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
               </label>
             </div>
             {onlyToday && (
-              <button className="board-action today-filter" onClick={() => setOnlyToday(false)}>
-                {t("publicBoard.today")} · {t("publicBoard.all")} <X size={16} />
+              <button
+                className="board-action today-filter"
+                aria-label={t("publicBoard.all")}
+                onClick={() => setOnlyToday(false)}
+              >
+                {t("publicBoard.todayList")} <X size={16} />
               </button>
             )}
             {!results.length && (term || onlyToday) && (
-              <p className="board-empty">{t("fajr.noStudents")}</p>
+              <p className="board-empty">{t("publicBoard.noResults")}</p>
             )}
             {results.slice(0, limit).map((student, index) => (
               <StudentRow key={student.id} student={student} index={index} {...ranking} />
