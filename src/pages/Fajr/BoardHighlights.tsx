@@ -40,44 +40,57 @@ function DailyVerse() {
   );
 }
 
-interface Props {
-  showFajrProgress: boolean;
-  meta: FajrLeaderboardData["meta"];
+interface BoardHighlightsProps {
   leader: Student | undefined;
   onSelect: (id: number) => void;
-  onFilter: () => void;
 }
 
-function Spotlight({ leader, onSelect }: Pick<Props, "leader" | "onSelect">) {
+function Spotlight({ leader, onSelect }: BoardHighlightsProps) {
   const { t } = useTranslation();
   if (!leader) return null;
   return (
-    <button className="board-spotlight" onClick={() => onSelect(leader.id)} aria-haspopup="dialog">
-      <span className="spotlight-portrait" aria-hidden="true">
-        <Avatar key={leader.avatarUrl} name={leader.name} url={leader.avatarUrl} className="rank-avatar" />
-      </span>
-      <span className="spotlight-student">
-        <strong dir="auto">{leader.name}</strong>
-        <span dir="auto">{leader.halaqa}</span>
-      </span>
-      <span className="spotlight-result">
-        <span className="spotlight-title">
-          <Crown size={15} aria-hidden /> {t("publicBoard.courseLeader")}
+    <div className="spotlight-card">
+      <button className="board-spotlight" onClick={() => onSelect(leader.id)} aria-haspopup="dialog">
+        <span className="spotlight-portrait" aria-hidden="true">
+          <Avatar key={leader.avatarUrl} name={leader.name} url={leader.avatarUrl} className="rank-avatar" />
         </span>
-        <span>
-          <b dir="ltr">{formatNumber(leader.points)}</b> {t("fajr.pointsValue", { count: leader.points })}
+        <span className="spotlight-student">
+          <strong dir="auto">{leader.name}</strong>
+          <span dir="auto">{leader.halaqa}</span>
         </span>
-      </span>
-    </button>
+        <span className="spotlight-result">
+          <span className="spotlight-title">
+            <Crown size={15} aria-hidden /> {t("publicBoard.courseLeader")}
+          </span>
+          <span>
+            <b dir="ltr">{formatNumber(leader.points)}</b> {t("fajr.pointsValue", { count: leader.points })}
+          </span>
+        </span>
+      </button>
+    </div>
   );
 }
 
-function FajrProgress({ meta, onFilter }: Pick<Props, "meta" | "onFilter">) {
+export default function BoardHighlights(props: BoardHighlightsProps) {
+  return (
+    <div className="board-highlights">
+      <DailyVerse />
+      <Spotlight {...props} />
+    </div>
+  );
+}
+
+interface FajrProgressProps {
+  meta: FajrLeaderboardData["meta"];
+  onFilter: () => void;
+}
+
+export function FajrProgress({ meta, onFilter }: FajrProgressProps) {
   const { t } = useTranslation();
   const { fajrTodayCount: prayed, totalStudentsCount: total } = meta;
   const percent = total > 0 ? Math.min(100, Math.round((prayed / total) * 100)) : 0;
   return (
-    <>
+    <section className="today-card">
       <button
         className="today-summary"
         title={prayed ? t("publicBoard.showToday") : undefined}
@@ -107,20 +120,6 @@ function FajrProgress({ meta, onFilter }: Pick<Props, "meta" | "onFilter">) {
       >
         <div style={{ width: `${percent}%` }} />
       </div>
-    </>
-  );
-}
-
-export default function BoardHighlights({ showFajrProgress, meta, leader, onSelect, onFilter }: Props) {
-  return (
-    <div className="board-highlights">
-      <DailyVerse />
-      {(showFajrProgress || leader) && (
-        <section className="today-card">
-          {showFajrProgress && <FajrProgress meta={meta} onFilter={onFilter} />}
-          <Spotlight leader={leader} onSelect={onSelect} />
-        </section>
-      )}
-    </div>
+    </section>
   );
 }

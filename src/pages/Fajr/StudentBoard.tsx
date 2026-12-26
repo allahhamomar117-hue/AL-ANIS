@@ -22,7 +22,7 @@ import { qk } from "../../lib/api/queryKeys";
 import { assetUrl } from "../../lib/api/client";
 import { formatDate } from "../../lib/format/date";
 import AppLoading from "../../shared/AppLoading";
-import BoardHighlights from "./BoardHighlights";
+import BoardHighlights, { FajrProgress } from "./BoardHighlights";
 import { Podium, StudentDetails, StudentRow } from "./BoardStudents";
 import { rankStudents, searchKey, type BoardTab, type FajrSort } from "./boardRanking";
 import "./student-board.css";
@@ -181,11 +181,8 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
         </p>
       )}
       <BoardHighlights
-        showFajrProgress={isFajr}
-        meta={board.meta}
         leader={pointsRanking[0]}
         onSelect={(id) => setSelection({ id, tab: "points" })}
-        onFilter={showToday}
       />
       <nav className="board-tabs" aria-label={t("publicBoard.category")}>
         {tabs.map(([key, Icon, label]) => (
@@ -195,14 +192,17 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
         ))}
       </nav>
       {isFajr && (
-        <div className="board-sorts">
-          {(["prayers", "streak"] as const).map((key) => (
-            <button key={key} aria-pressed={sort === key} onClick={() => setSort(key)}>
-              {key === "prayers" ? <Sunrise size={16} /> : <Flame size={16} />}
-              {t(`publicBoard.${key}`)}
-            </button>
-          ))}
-        </div>
+        <>
+          <FajrProgress meta={board.meta} onFilter={showToday} />
+          <div className="board-sorts">
+            {(["prayers", "streak"] as const).map((key) => (
+              <button key={key} aria-pressed={sort === key} onClick={() => setSort(key)}>
+                {key === "prayers" ? <Sunrise size={16} /> : <Flame size={16} />}
+                {t(`publicBoard.${key}`)}
+              </button>
+            ))}
+          </div>
+        </>
       )}
       {students.length === 0 ? (
         <p className="board-empty">{t("publicBoard.empty")}</p>

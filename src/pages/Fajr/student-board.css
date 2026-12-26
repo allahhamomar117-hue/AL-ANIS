@@ -1,3 +1,4 @@
+html:has(.honor-board) { scrollbar-gutter: stable }
 .honor-board {
   --paper: #f4f8f7;
   --surface: #fff;
@@ -37,7 +38,7 @@
   outline: 3px solid var(--aqua);
   outline-offset: 3px;
 }
-.honor-board button:enabled:active { transform: scale(.99) }
+.honor-board button:enabled:active:not(.board-tabs button) { transform: scale(.99) }
 .honor-board svg { flex-shrink: 0 }
 .honor-board[dir=ltr] .board-arrow { transform: scaleX(-1) }
 .board-shell { max-width: 1060px; margin: auto }
@@ -107,16 +108,19 @@
   font: 600 clamp(22px, 2.2vw, 28px)/1.65 "Noto Naskh Arabic", "Traditional Arabic", "Times New Roman", serif;
   text-wrap: balance;
 }
-.today-card, .board-tabs, .rank-row, .rank-search, .board-notice {
+.spotlight-card, .today-card, .board-tabs, .rank-row, .rank-search, .board-notice {
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   border-radius: var(--rounded);
 }
-.today-card { padding: 18px 22px; display: flex; flex-direction: column; justify-content: center; min-width: 0 }
+.spotlight-card { padding: 18px 22px; display: flex; min-width: 0 }
+.today-card { margin-top: 14px; padding: 12px 22px 16px }
 .today-summary {
   display: grid;
-  grid-template-columns: 1fr auto;
+  width: 100%;
+  grid-template-columns: auto 1fr auto;
+  column-gap: 16px;
   align-items: center;
   text-align: start;
   border-radius: 8px;
@@ -125,7 +129,7 @@
 .today-title svg { color: var(--aqua) }
 .today-count { color: var(--soft); font-size: 14px }
 .today-count strong { font-size: 23px; font-weight: 900; margin-inline-end: 3px; color: var(--ink) }
-.today-summary b { grid-column: 2; grid-row: 1/3; color: var(--aqua); font-size: 32px; font-weight: 900 }
+.today-summary b { color: var(--aqua); font-size: 26px; font-weight: 900 }
 .today-track { margin-top: 6px; height: 10px; border-radius: 20px; background: var(--line) }
 .today-track > div {
   height: 100%;
@@ -136,10 +140,11 @@
   animation: dawn-progress 3s ease-out forwards;
 }
 .board-spotlight {
+  flex: 1;
+  min-width: 0;
   background: var(--honey);
   color: var(--gold);
   border-radius: 13px;
-  margin-top: 14px;
   padding: 9px 12px;
   gap: 10px;
   font-size: 12px;
@@ -147,7 +152,6 @@
   white-space: nowrap;
   line-height: 1.5;
 }
-.board-spotlight:only-child { flex: 1; margin-top: 0 }
 .spotlight-portrait {
   flex: none;
   width: 44px;
@@ -497,7 +501,7 @@ html:has(.student-details[open]) { overflow: hidden }
 }
 @media (max-width: 980px) {
   .board-highlights { grid-template-columns: minmax(0, 1.35fr) minmax(318px, 1fr); gap: 12px }
-  .today-card { padding: 15px }
+  .spotlight-card { padding: 15px }
   .board-spotlight { gap: 8px; padding: 8px 10px }
   .daily-verse { padding-left: 35% }
   .daily-verse::before { background-size: 86% auto; mask-image: linear-gradient(to right, black 19%, transparent 50%) }
@@ -514,14 +518,13 @@ html:has(.student-details[open]) { overflow: hidden }
   .daily-verse::before { background-size: auto 100%; mask-image: linear-gradient(to right, black 26%, transparent 55%) }
   .daily-verse figcaption, .daily-verse cite { font-size: 12px }
   .daily-verse blockquote { font-size: clamp(20px, 5vw, 23px) }
-  .today-card { padding: 13px 16px }
-  .today-summary { grid-template-columns: auto 1fr auto; gap: 10px }
+  .spotlight-card, .today-card { padding: 13px 16px }
+  .today-summary { column-gap: 10px }
   .today-title { font-size: 15px; gap: 5px }
   .today-count { font-size: 13px }
   .today-count strong { font-size: 19px }
-  .today-summary b { grid-area: 1/3; font-size: 23px }
+  .today-summary b { font-size: 23px }
   .today-track { height: 8px; margin-top: 7px }
-  .board-spotlight { margin-top: 11px }
   .board-tabs { margin-top: 13px; padding: 4px; gap: 3px; border-radius: 16px }
   .board-tabs button { gap: 5px; font-size: 14px }
   .honor-podium { margin: 38px 0 24px }
@@ -545,9 +548,8 @@ html:has(.student-details[open]) { overflow: hidden }
   .daily-verse { min-height: 110px; padding-left: 36%; padding-right: 14px }
   .daily-verse::before { background-size: 65% auto; mask-image: linear-gradient(to right, black 22%, transparent 45%) }
   .daily-verse::after { background-size: 228px }
-  .today-title { white-space: nowrap }
   .today-summary { column-gap: 6px }
-  .today-title { font-size: 13px; gap: 4px }
+  .today-title { font-size: 13px; gap: 4px; white-space: nowrap }
   .today-title svg { width: 17px }
   .today-title .board-arrow { display: none }
   .today-count { font-size: 12px; text-align: center }
@@ -595,7 +597,7 @@ html:has(.student-details[open]) { overflow: hidden }
 }
 @media (max-width: 380px) {
   .honor-board { padding-inline: 10px }
-  .today-card { padding-inline: 10px }
+  .spotlight-card, .today-card { padding-inline: 10px }
   .today-summary b { font-size: 20px }
   .board-spotlight { gap: 6px }
   .podium-place .board-score svg, .rank-tools h2 svg { display: none }
