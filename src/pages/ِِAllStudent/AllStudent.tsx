@@ -26,7 +26,6 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Spinner,
 } from "../../shared/QueryState";
 import { useCurrentHalaqa } from "../../lib/api/useCurrentHalaqa";
 import { useToast } from "../../shared/toast/toastContext";
@@ -420,11 +419,6 @@ export default function AllStudent() {
             placeholder={t("allStudents.searchPlaceholder")}
             className="w-full min-h-[48px] rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark px-4 py-3 text-base text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
           />
-          {studentsQuery.isFetching && !studentsQuery.isPending && (
-            <div className="absolute inset-y-0 end-4 flex items-center">
-              <Spinner className="size-5" />
-            </div>
-          )}
         </div>
 
         {/* ===== فلتر طور الطالب — للمدير وحده (هو من يؤرشف) ===== */}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200" fill="none" stroke="white" stroke-width="1">
+  <defs>
+    <g id="point">
+      <path d="M0-97 26-64 64-64 64-26 97 0 64 26 64 64 26 64 0 97-26 64-64 64-64 26-97 0-64-26-64-64-26-64Z"/>
+      <path d="m0-97-10 48 10 25 10-25Zm0 194-10-48 10-25 10 25Zm-97-97 48-10 25 10-25 10Zm194 0-48-10L24 0l25 10Z"/>
+    </g>
+    <g id="petals"><use href="#point"/><use href="#point" transform="rotate(45)"/></g>
+  </defs>
+  <use href="#petals"/>
+  <use href="#petals" transform="rotate(22.5) scale(.82)"/>
+  <use href="#petals" transform="scale(.5)"/>
+  <circle r="96"/><circle r="92"/><circle r="20"/>
+</svg>

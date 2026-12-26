@@ -1,5 +1,5 @@
 import { compareStudentNames } from "../studentOrder";
-﻿/**
+/**
  * دوال جاهزة لكل نقاط API، مرتّبة حسب الميزة.
  * مثال: const { data } = await halaqatApi.list();
  */
@@ -64,7 +64,8 @@ async function checked<T>(
 ): Promise<T> {
   const { data, error } = await query;
   if (error) {
-    const status = error.code === "42501" ? 403 : error.code === "PGRST116" ? 404 : 500;
+    const status = error.code === "42501" ? 403
+      : error.code === "PGRST116" || error.code === "P0002" ? 404 : 500;
     throw new ApiError(status, error.message, error.details);
   }
   return data;
@@ -444,6 +445,12 @@ function mapSettings(row: DbRow): MosqueSettings {
   };
 }
 
+function missingStudentRoster(error: DbError) {
+  return error.code === "PGRST205" || error.code === "42P01" ||
+    (/\bstudent_roster\b/i.test(error.message) &&
+      /could not find|does not exist|schema cache/i.test(error.message));
+}
+
 async function routeTables(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   parts: string[],
@@ -556,19 +563,32 @@ async function routeTables(
 
   if (route === "students") {
     if (parts.length === 1 && method === "GET") {
-      let builder = db.from("student_roster").select("*", { count: "exact" })
-        .order("halaqa_sort_order").order("halaqa_name").order("halaqa_id")
-        .order("name").order("id");
-      if (mosqueId !== null) builder = builder.eq("mosque_id", mosqueId);
-      builder = builder.eq("is_active", true);
-      if (typeof query.halaqaId === "number") builder = builder.eq("halaqa_id", query.halaqaId);
-      if (query.status !== "all") builder = builder.eq("status", query.status ?? "active");
-      if (typeof query.search === "string" && query.search.trim()) {
-        const term = query.search.replace(/[,%()]/g, "");
-        builder = builder.or(`name.ilike.%${term}%,code.ilike.%${term}%`);
+      const readRoster = (useView: boolean) => {
+        // Both queries run as the caller. Order the parent rows before pagination.
+        const builder = useView
+          ? db.from("student_roster").select("*", { count: "exact" })
+              .order("halaqa_sort_order").order("halaqa_name")
+          : db.from("students").select(
+              "id,mosque_id,code,name,halaqa_id,birth_date,student_phone,parent_phone,avatar_url,points,status,is_active,created_at,halaqat(name,sort_order)",
+              { count: "exact" },
+            ).order("halaqat(sort_order)").order("halaqat(name)");
+        builder.order("halaqa_id").order("name").order("id").eq("is_active", true);
+        if (mosqueId !== null) builder.eq("mosque_id", mosqueId);
+        if (typeof query.halaqaId === "number") builder.eq("halaqa_id", query.halaqaId);
+        if (query.status !== "all") builder.eq("status", query.status ?? "active");
+        if (typeof query.search === "string" && query.search.trim()) {
+          const term = query.search.trim().replace(/[,%()]/g, "");
+          builder.or(`name.ilike.%${term}%,code.ilike.%${term}%`);
+        }
+        return builder.range(offset, offset + limit - 1);
+      };
+      let result = await readRoster(true);
+      if (result.error && missingStudentRoster(result.error)) {
+        console.warn("public.student_roster unavailable. Reading students and halaqat directly.", result.error.code);
+        result = await readRoster(false);
       }
-      const { data, error, count } = await builder.range(offset, offset + limit - 1);
-      if (error) throw new ApiError(500, error.message, error.details);
+      const { data, error, count } = result;
+      if (error) throw new ApiError(error.code === "42501" ? 403 : 500, error.message, error.details);
       return page(data, count ?? 0);
     }
     if (parts.length === 1 && method === "POST") {

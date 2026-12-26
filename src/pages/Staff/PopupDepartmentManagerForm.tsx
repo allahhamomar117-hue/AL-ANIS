@@ -1,3 +1,4 @@
+import AppLoading from "../../shared/AppLoading";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -129,7 +130,7 @@ export default function PopupDepartmentManagerForm({
             {t("staff.managerAccount")}
           </label>
           {staff.isPending ? (
-            <p className="text-xs text-gray-400">{t("state.loading")}</p>
+            <AppLoading />
           ) : candidates.length === 0 ? (
             <p className="text-xs text-gray-400">{t("staff.noCandidates")}</p>
           ) : (

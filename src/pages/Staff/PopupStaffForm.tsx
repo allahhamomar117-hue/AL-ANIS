@@ -1,3 +1,4 @@
+import AppLoading from "../../shared/AppLoading";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -514,7 +515,7 @@ export default function PopupStaffForm({
               </div>
             )}
             {isEdit && assigned.isPending && (
-              <p className="mt-1 text-xs text-gray-400">{t("state.loading")}</p>
+              <AppLoading />
             )}
             {isEdit && (
               <p className="mt-1 text-xs text-gray-400">

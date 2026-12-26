@@ -1,3 +1,4 @@
+import AppLoading from "../../shared/AppLoading";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -140,9 +141,7 @@ export default function PopupAwqafForm({
 
           <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-600">
             {students.isPending ? (
-              <p className="p-4 text-center text-sm text-gray-400">
-                {t("state.loading")}
-              </p>
+              <AppLoading />
             ) : list.length === 0 ? (
               <p className="p-4 text-center text-sm text-gray-400">
                 {t("awqaf.noStudents")}

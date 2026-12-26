@@ -1,4 +1,5 @@
-import { Navigate, Outlet, useLocation, useParams } from "react-router-dom";
+import { LoadingRedirect } from "./shared/AppLoading";
+import { Outlet, useLocation, useParams } from "react-router-dom";
 import { useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import Navbar from "./shared/Navbar";
@@ -61,11 +62,11 @@ const MainLayout = () => {
   // لغة غير مدعومة في الرابط (مثل /fr/...): تُستبدل بالعربية مع بقية المسار
   if (lang !== "ar" && lang !== "en") {
     const rest = location.pathname.replace(/^\/[^/]*/, "");
-    return <Navigate to={`/ar${rest}${location.search}`} replace />;
+    return <LoadingRedirect to={`/ar${rest}${location.search}`} replace />;
   }
 
   if (isViewer && !/\/(reports|fajr)\/?$/.test(location.pathname)) {
-    return <Navigate to={`/${lang ?? "ar"}/reports`} replace />;
+    return <LoadingRedirect to={`/${lang ?? "ar"}/reports`} replace />;
   }
 
   return (

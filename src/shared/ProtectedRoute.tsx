@@ -1,6 +1,6 @@
-import AppLoading from "./AppLoading";
+import AppLoading, { LoadingRedirect } from "./AppLoading";
 import type { ReactNode } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/authContext";
 import { ErrorState } from "./QueryState";
@@ -27,7 +27,7 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
     // بلا رمز أصلاً، أو الرمز مرفوض: إلى الدخول.
     // أما تعذّر الوصول للخادم مع وجود رمز فلا يُخرج المستخدم من جلسته.
     if (unauthorized || !hasSession) {
-      return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+      return <LoadingRedirect to="/login" replace state={{ from: location.pathname }} />;
     }
 
     // خطأ اتصال وليس مصادقة: لا نطرد المستخدم من الجلسة

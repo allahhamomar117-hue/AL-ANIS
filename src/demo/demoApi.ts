@@ -5,6 +5,7 @@ import type {
   AttendanceStatus,
   AuthUser,
   Halaqa,
+  MosqueSettings,
   Student,
 } from "../lib/api/types";
 import type { Tribe, TribeLog } from "../types/tribes";
@@ -24,6 +25,21 @@ class DemoApiError extends Error {
 }
 
 const waitForMockNetwork = () => new Promise<void>((resolve) => window.setTimeout(resolve, 120));
+
+const defaultSettings: MosqueSettings = {
+  attendancePresent: 10,
+  recitationExcellent: 30,
+  recitationGood: 25,
+  recitationNeeds: 20,
+  recitationMin: 1,
+  fajrPerPrayer: DEMO_FAJR_POINTS_PER_PRAYER,
+  awqafPerJuz: 100,
+  assignmentDone: 25,
+  studentBoardEnabled: true,
+  studentBoardPausedMessage: "نعمل على تحديث لوحة الشرف. نعود إليكم قريبًا بإذن الله.",
+  quickAddReasons: ["مكافأة بالدرس", "مكافأة بالدرس الجماعي", "حسن الخلق", "حضور مبكر"],
+  quickDeductReasons: ["خروج من الدرس", "مشاغبة", "كثرة الكلام", "إساءة إلى أستاذ", "إساءة إلى مشرف"],
+};
 
 function recordOf(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
@@ -128,6 +144,14 @@ export async function handleDemoApiRequest(
   }
   if (cleanPath.startsWith("/auth/") && method === "POST") return { message: "تم تنفيذ العملية في وضع التجربة", expires_in_minutes: 5 };
 
+  if (cleanPath === "/mosques/1/settings" && (method === "GET" || method === "PATCH")) {
+    const current = getDemoSnapshot().data.mosqueSettings ?? defaultSettings;
+    if (method === "GET") return { data: current };
+    const next = { ...current, ...bodyRecord };
+    updateDemoData(data => { data.mosqueSettings = next; });
+    return { data: next };
+  }
+
   const publicMosqueMatch = cleanPath.match(/^\/mosques\/public\/([^/]+)$/);
   if (publicMosqueMatch && method === "GET") {
     if (decodeURIComponent(publicMosqueMatch[1]) !== "al-anis") {
@@ -207,8 +231,12 @@ export async function handleDemoApiRequest(
   if (cleanPath === "/fajr/leaderboard" && method === "GET") {
     const date = queryString(query, "date", localToday());
     const data = getDemoSnapshot().data;
+    if (data.mosqueSettings?.studentBoardEnabled === false) {
+      return { paused: true, message: data.mosqueSettings.studentBoardPausedMessage };
+    }
     const leaderboard = createDemoFajrLeaderboard(data.students, data.fajrAttendance, date);
     return {
+      paused: false,
       mosque: { id: 1, name: "الأنيس", slug: "al-anis", logoUrl: null, isActive: true },
       data: leaderboard,
       meta: {

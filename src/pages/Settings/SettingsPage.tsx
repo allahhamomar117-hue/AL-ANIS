@@ -34,16 +34,13 @@ export default function SettingsPage() {
     isSuperAdmin,
   } = useAuth();
 
-  const [darkMode, setDarkMode] = useState(
-    localStorage.getItem("darkMode") === "true",
-  );
+  const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains("dark"));
   const [loggingOut, setLoggingOut] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
-    delete document.documentElement.dataset.loadingTheme;
-    localStorage.setItem("darkMode", String(darkMode));
+    try { localStorage.setItem("darkMode", String(darkMode)); } catch { /* Private browsing */ }
   }, [darkMode]);
 
   const toggleLanguage = () => {

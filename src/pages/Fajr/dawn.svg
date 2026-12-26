@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 210" fill="none">
+  <defs>
+    <linearGradient id="fade" x2="0" y2="1"><stop stop-color="black"/><stop offset=".13" stop-color="white"/></linearGradient>
+    <mask id="air"><path fill="url(#fade)" d="M0 0h400v210H0z"/></mask>
+    <radialGradient id="sky" cx="0.31" cy="0.88" r="0.67" gradientTransform="matrix(1 0 0 1.48 0 -.4)">
+      <stop stop-color="#fff1aa"/>
+      <stop offset=".22" stop-color="#edb365"/>
+      <stop offset=".44" stop-color="#78b8a7"/>
+      <stop offset=".73" stop-color="#238683"/>
+      <stop offset="1" stop-color="#075353" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#ffdb83" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#ffdb83" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="roof">
+      <stop stop-color="#0a333e"/>
+      <stop offset=".55" stop-color="#104e53"/>
+      <stop offset="1" stop-color="#259081"/>
+    </linearGradient>
+    <linearGradient id="wall">
+      <stop stop-color="#062332"/>
+      <stop offset=".8" stop-color="#0a4851"/>
+      <stop offset="1" stop-color="#176365"/>
+    </linearGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#fff1a6"/>
+      <stop offset="1" stop-color="#fbb355"/>
+    </linearGradient>
+    <path id="star" fill="#ffe3a0" d="M0-5Q.7-.6 4 0Q.7.5 0 5Q-.7.5-4 0Q-.7-.6 0-5"/>
+    <path id="window" fill="url(#light)" d="M-2 0v-7q0-3 2-4 2 1 2 4v7Z"/>
+    <g id="tower">
+      <path d="M-6 160-4 46h8l2 114Z" fill="url(#wall)"/>
+      <path d="M-8 75h16l-3 7h-10Zm0-30h16l-4 7h-8Z" fill="#092f40"/>
+      <path d="M-4 45V27h8v18Zm-2-18L0 3l6 24" fill="url(#roof)"/>
+      <path d="M0 0v9M-6 27H6M-8 45H8M-8 75H8" stroke="#ffd282"/>
+      <use href="#window" y="41"/>
+      <use href="#window" y="70"/>
+    </g>
+    <g id="dome">
+      <path d="M0-17V1" stroke="#eead5c" stroke-width="1.5"/>
+      <path d="M0-24a5 5 0 1 0 5 6 4.5 4.5 0 0 1-5-6" fill="#ffe2a0"/>
+      <circle cy="-6" r="2.5" fill="#ffd080"/>
+      <path d="M-44 49C-48 15-15 18 0 0 15 18 48 15 44 49Z" fill="url(#roof)" stroke="#ffda87" stroke-width=".85"/>
+      <path d="M-30 48Q-34 22 0 0q34 22 30 48M-16 48Q-18 22 0 0q18 22 16 48M0 0v48" stroke="#ffe5a0" stroke-opacity=".29"/>
+      <path d="M-43 49h86v36h-86Z" fill="url(#wall)"/>
+      <path d="M-46 50h92M-45 69h90" stroke="#f5c476" stroke-width="1.5"/>
+      <use href="#window" x="-34" y="65"/><use href="#window" x="-23" y="65"/>
+      <use href="#window" x="-12" y="65"/><use href="#window" y="65"/>
+      <use href="#window" x="12" y="65"/><use href="#window" x="23" y="65"/>
+      <use href="#window" x="34" y="65"/>
+    </g>
+    <g id="arch">
+      <path d="M0 32V12Q0 4 9 0q9 4 9 12v20" fill="#041e2a" stroke="#29706d" stroke-width="2"/>
+      <use href="#window" x="9" y="26" opacity=".8"/>
+    </g>
+  </defs>
+  <path mask="url(#air)" fill="url(#sky)" d="M0 0h400v210H0z"/>
+  <circle cx="147" cy="54" r="57" fill="url(#halo)"/>
+  <path d="M149 32a22 22 0 1 0 19 31 20 20 0 0 1-19-31" fill="#ffe8a0"/>
+  <g stroke="#fff3be" stroke-opacity=".17">
+    <circle cx="147" cy="54" r="30"/>
+    <circle cx="147" cy="54" r="39" stroke-dasharray="2 6"/>
+    <path d="M-10 105Q103 23 230 127T407 152M-10 116Q103 34 230 138T407 163" opacity=".45"/>
+  </g>
+  <g fill="#fff3c6">
+    <circle cx="23" cy="33" r="1.1"/><circle cx="77" cy="25" r="1.2"/>
+    <circle cx="55" cy="70" r=".9"/><circle cx="127" cy="87" r="1.3"/>
+    <circle cx="110" cy="27" r=".7"/><circle cx="191" cy="69" r="1"/>
+    <circle cx="184" cy="16" r="1.3"/><circle cx="242" cy="44" r="1"/>
+    <circle cx="256" cy="97" r="1.1"/><circle cx="304" cy="45" r=".8"/>
+    <circle cx="322" cy="159" r="1"/><circle cx="360" cy="76" r="1"/>
+  </g>
+  <use href="#star" x="60" y="49"/><use href="#star" x="17" y="90"/>
+  <use href="#star" x="95" y="62"/><use href="#star" x="203" y="39"/>
+  <use href="#star" x="272" y="68"/><use href="#star" x="232" y="113"/>
+  <use href="#star" x="318" y="185"/><use href="#star" x="355" y="28"/>
+  <path d="M0 160Q45 124 126 150T270 137L400 210H0" fill="#327977" opacity=".6"/>
+  <path d="M0 186Q82 147 140 166T310 139L400 210H0" fill="#165d60"/>
+  <g opacity=".65">
+    <use href="#tower" transform="translate(240 114) scale(.54)"/>
+    <use href="#dome" transform="translate(265 148) scale(.54)"/>
+  </g>
+  <use href="#tower" transform="translate(37 27) scale(1.14)"/>
+  <use href="#tower" transform="translate(185 72) scale(.93)"/>
+  <use href="#dome" transform="translate(101 92) scale(1.07)"/>
+  <use href="#dome" transform="translate(33 128) scale(.65)"/>
+  <use href="#dome" transform="translate(166 135) scale(.6)"/>
+  <use href="#dome" transform="translate(205 150) scale(.44)"/>
+  <path d="M0 170h222v40H0Z" fill="url(#wall)"/>
+  <path d="M0 170h222" stroke="#f3c578" stroke-width="2"/>
+  <use href="#arch" x="4" y="178"/><use href="#arch" x="29" y="178"/>
+  <use href="#arch" x="54" y="178"/><use href="#arch" x="79" y="178"/>
+  <use href="#arch" x="104" y="178"/><use href="#arch" x="129" y="178"/>
+  <use href="#arch" x="154" y="178"/><use href="#arch" x="179" y="178"/>
+  <path fill="#063639" d="M0 188q69 25 197 3t203 9v10H0"/>
+</svg>

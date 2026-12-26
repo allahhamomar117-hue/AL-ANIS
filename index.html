@@ -1,29 +1,33 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>نظام الأنيس | Al-Anis</title>
+    <title>نظام الأنيس | Al-Anis</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Cairo:wght@200..1000&amp;family=Rubik:ital,wght@0,300..900;1,300..900&amp;family=Tajawal:wght@200;300;400;500;700;800;900&amp;display=swap" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Cairo:wght@200..1000&amp;family=Noto+Naskh+Arabic:wght@600&amp;family=Rubik:ital,wght@0,300..900;1,300..900&amp;family=Tajawal:wght@200;300;400;500;700;800;900&amp;display=swap" />
     <script>
-      try {
-        const darkMode = localStorage.getItem("darkMode");
-        if (darkMode === "true") document.documentElement.classList.add("dark");
-        if (darkMode === null && matchMedia("(prefers-color-scheme: dark)").matches) {
-          document.documentElement.dataset.loadingTheme = "dark";
-        }
-      } catch {}
+      const root = document.documentElement;
+      if (location.pathname.startsWith("/en/")) {
+        root.lang = "en";
+        root.dir = "ltr";
+      }
+      let darkMode = null;
+      try { darkMode = localStorage.getItem("darkMode"); } catch {}
+      root.classList.toggle("dark", darkMode === "true" ||
+        (darkMode === null && matchMedia("(prefers-color-scheme: dark)").matches));
     </script>
     <style>
       body { margin: 0 }
       .app-loading {
-        position: fixed; inset: 0; display: grid; place-items: center;
-        background: #f2f7f5;
+        position: fixed; inset: 0; z-index: 2147483647; display: none;
+        place-items: center; background: #f2f7f5; touch-action: none;
       }
-      html.dark .app-loading, html[data-loading-theme="dark"] .app-loading {
+      #root:empty + .app-loading, #root[aria-busy="true"] + .app-loading { display: grid }
+      html:has(#root[aria-busy="true"]) { overflow: hidden }
+      html.dark .app-loading {
         background: #10221e;
         --card: #1b3731;
         --edge: #31514a;
@@ -31,7 +35,8 @@
         --accent: #6ee7b7;
       }
       .app-loading-card {
-        display: grid; place-content: center; justify-items: center; gap: 18px;
+        box-sizing: border-box;
+        display: grid; place-content: center; justify-items: center; gap: min(18px, 6vmin);
         width: min(224px, 88vmin); aspect-ratio: 1; border-radius: 28px;
         background: var(--card, white);
         border: 1px solid var(--edge, #e1eee9);
@@ -53,11 +58,10 @@
     </style>
   </head>
   <body>
-    <div class="bg-[#f6f8f7]" id="root">
-      <div class="app-loading" role="status" aria-label="Loading">
-        <div class="app-loading-card">
-          <img src="/favicon.png" alt="الأنيس" width="126" height="126" />
-        </div>
+    <div class="bg-[#f6f8f7]" id="root"></div>
+    <div class="app-loading" role="status" aria-label="جارٍ التحميل">
+      <div class="app-loading-card">
+        <img src="/favicon.png" alt="الأنيس" width="126" height="126" />
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

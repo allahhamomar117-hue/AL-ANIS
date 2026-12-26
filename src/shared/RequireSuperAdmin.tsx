@@ -1,5 +1,6 @@
+import { LoadingRedirect } from "./AppLoading";
 import type { ReactNode } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useAuth } from "../context/authContext";
 import { LoadingState } from "./QueryState";
 
@@ -18,7 +19,7 @@ export default function RequireSuperAdmin({ children }: { children: ReactNode })
   const { lang = "ar" } = useParams();
 
   if (isLoading) return <LoadingState />;
-  if (!canManageUsers || !isSuperAdmin) return <Navigate to={`/${lang}`} replace />;
+  if (!canManageUsers || !isSuperAdmin) return <LoadingRedirect to={`/${lang}`} replace />;
 
   return <>{children}</>;
 }

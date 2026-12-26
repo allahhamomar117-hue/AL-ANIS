@@ -1,4 +1,5 @@
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { LoadingRedirect } from "../../shared/AppLoading";
+import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import HalaqaGrid from "../../shared/HalaqaGrid";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/QueryState";
@@ -30,7 +31,7 @@ export default function AssignmentGroups() {
    * تردّها الخادم بـ403.
    */
   if (!isLoading && current.isTeacher && halaqat.length === 1) {
-    return <Navigate to={`/${lang}/assignments-groups/${halaqat[0].id}`} replace />;
+    return <LoadingRedirect to={`/${lang}/assignments-groups/${halaqat[0].id}`} replace />;
   }
 
   return (

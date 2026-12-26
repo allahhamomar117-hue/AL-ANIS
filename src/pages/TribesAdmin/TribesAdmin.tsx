@@ -1,3 +1,4 @@
+import { LoadingRedirect } from "../../shared/AppLoading";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,7 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Navigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { halaqatApi } from "@/lib/api";
 import { useAllActiveStudents } from "@/lib/api/hooks";
 import { useAuth } from "@/context/authContext";
@@ -280,7 +281,9 @@ export default function TribesAdmin() {
       />
     );
   }
-  if (!canUsePage) return <Navigate to={`/${lang}`} replace />;
+  if (!canUsePage) return <LoadingRedirect to={`/${lang}`} replace />;
+
+  if (activeTab === "award" && (tribesQuery.isPending || badgesQuery.isPending)) return <LoadingState />;
 
   const startEditingTribe = (tribe: Tribe) => {
     setEditingTribe(tribe);
@@ -1171,12 +1174,7 @@ function DataState({
   empty: boolean;
   emptyLabel?: string;
 }) {
-  if (loading)
-    return (
-      <p className="px-5 py-10 text-center text-sm text-slate-500">
-        جارٍ تحميل البيانات...
-      </p>
-    );
+  if (loading) return <LoadingState />;
   if (error) {
     return (
       <div className="space-y-2 px-5 py-8 text-center">

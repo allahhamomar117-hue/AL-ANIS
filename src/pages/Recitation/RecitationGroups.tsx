@@ -1,9 +1,9 @@
+import { LoadingRedirect } from "../../shared/AppLoading";
 import HalaqaGrid from "../../shared/HalaqaGrid";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useHalaqat } from "../../lib/api/hooks";
 import { useCurrentHalaqa } from "../../lib/api/useCurrentHalaqa";
-import { Navigate } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/QueryState";
 
 export default function RecitationGroups() {
@@ -20,7 +20,7 @@ export default function RecitationGroups() {
 
   // المدرّس مرتبط بحلقة واحدة: نفتحها مباشرة بلا خطوة اختيار
   if (!current.isLoading && current.isTeacher && current.halaqat.length === 1 && current.halaqaId) {
-    return <Navigate to={`/${params?.lang || "ar"}/recitation-groups/${current.halaqaId}`} replace />;
+    return <LoadingRedirect to={`/${params?.lang || "ar"}/recitation-groups/${current.halaqaId}`} replace />;
   }
 
 

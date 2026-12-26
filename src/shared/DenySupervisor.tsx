@@ -1,5 +1,6 @@
+import { LoadingRedirect } from "./AppLoading";
 import type { ReactNode } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useAuth } from "../context/authContext";
 import { LoadingState } from "./QueryState";
 
@@ -19,7 +20,7 @@ export default function DenySupervisor({ children }: { children: ReactNode }) {
   const { lang = "ar" } = useParams();
 
   if (isLoading) return <LoadingState />;
-  if (isSupervisor) return <Navigate to={`/${lang}/recitation-groups`} replace />;
+  if (isSupervisor) return <LoadingRedirect to={`/${lang}/recitation-groups`} replace />;
 
   return <>{children}</>;
 }

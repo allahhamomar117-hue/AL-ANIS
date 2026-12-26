@@ -1,3 +1,4 @@
+import AppLoading from "../../shared/AppLoading";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -93,9 +94,7 @@ export default function TribesMobile() {
 
         <section aria-label="ترتيب القبائل" className="space-y-3">
           {tribesQuery.isPending ? (
-            <p className="py-8 text-center text-sm text-white/50">
-              جارٍ تحميل الترتيب...
-            </p>
+            <AppLoading />
           ) : tribesQuery.isError ? (
             <InlineError
               message="تعذر تحميل القبائل."
@@ -127,9 +126,7 @@ export default function TribesMobile() {
             </span>
           </div>
           {badgesQuery.isPending ? (
-            <p className="py-5 text-center text-xs text-white/50">
-              جارٍ تحميل الدروع...
-            </p>
+            <AppLoading />
           ) : badgesQuery.isError ? (
             <InlineError
               message="تعذر تحميل الدروع."
@@ -197,9 +194,7 @@ export default function TribesMobile() {
           {feedOpen && (
             <div className="border-t border-white/10">
               {logsQuery.isPending ? (
-                <p className="px-4 py-6 text-center text-xs text-white/50">
-                  جارٍ تحميل الأحداث...
-                </p>
+                <AppLoading />
               ) : logsQuery.isError ? (
                 <InlineError
                   message="تعذر تحميل سجل الأحداث."

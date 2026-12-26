@@ -1,6 +1,6 @@
-import AppLoading from "./shared/AppLoading";
+import AppLoading, { LoadingRedirect } from "./shared/AppLoading";
 import { lazy, Suspense, useSyncExternalStore, type ReactNode } from "react";
-import { Routes, Route, Navigate, useParams } from "react-router-dom";
+import { Routes, Route, useParams } from "react-router-dom";
 
 import ProtectedRoute from "./shared/ProtectedRoute";
 import RequireManager from "./shared/RequireManager";
@@ -17,7 +17,7 @@ function ValidIds({ children }: { children: ReactNode }) {
   const { id, groupId, studentId, lang = "ar" } = useParams();
   if ([id, groupId, studentId].some(value => value !== undefined &&
       (!Number.isSafeInteger(Number(value)) || Number(value) < 1))) {
-    return <Navigate to={`/${lang}`} replace />;
+    return <LoadingRedirect to={`/${lang}`} replace />;
   }
   return children;
 }
@@ -56,7 +56,7 @@ function DemoRestrictedRoute({ children }: { children: ReactNode }) {
   );
   const { lang = "ar" } = useParams();
   return demo.isDemoMode ? (
-    <Navigate to={`/${lang}`} replace />
+    <LoadingRedirect to={`/${lang}`} replace />
   ) : (
     <>{children}</>
   );
@@ -69,37 +69,37 @@ function RequireManagerOrTeacher({ children }: { children: ReactNode }) {
   return canManageUsers || isTeacher ? (
     <>{children}</>
   ) : (
-    <Navigate to={`/${lang}`} replace />
+    <LoadingRedirect to={`/${lang}`} replace />
   );
 }
 
 function LegacyStudentRedirect() {
   const { lang = "ar" } = useParams();
-  return <Navigate to={`/${lang}/m/al-anis/students`} replace />;
+  return <LoadingRedirect to={`/${lang}/m/al-anis/students`} replace />;
 }
 
 function LegacyTVRedirect() {
   const { lang = "ar" } = useParams();
-  return <Navigate to={`/${lang}/m/al-anis/tv`} replace />;
+  return <LoadingRedirect to={`/${lang}/m/al-anis/tv`} replace />;
 }
 
 const AppRoutes = () => {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/ar" replace />} />
+      <Route path="/" element={<LoadingRedirect to="/ar" replace />} />
 
       {/* ===== مسارات عامة (بلا حماية) ===== */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/:lang/login" element={<LoginPage />} />
       <Route
         path="/students"
-        element={<Navigate to="/ar/m/al-anis/students" replace />}
+        element={<LoadingRedirect to="/ar/m/al-anis/students" replace />}
       />
       <Route path="/:lang/students" element={<LegacyStudentRedirect />} />
       <Route path="/:lang/m/:slug/students" element={<StudentBoard />} />
       <Route
         path="/tribes-mobile"
-        element={<Navigate to="/ar/m/al-anis/students" replace />}
+        element={<LoadingRedirect to="/ar/m/al-anis/students" replace />}
       />
       <Route
         path="/:lang/m/:slug/tv"
@@ -113,12 +113,12 @@ const AppRoutes = () => {
       <Route path="/:lang/tribes-mobile" element={<LegacyStudentRedirect />} />
 
       {/* المسارات القديمة تُحوَّل إلى الجديدة حفاظاً على الروابط المحفوظة */}
-      <Route path="/LogInEnter" element={<Navigate to="/login" replace />} />
-      <Route path="/LogInEnd" element={<Navigate to="/login" replace />} />
-      <Route path="/login/verify" element={<Navigate to="/login" replace />} />
+      <Route path="/LogInEnter" element={<LoadingRedirect to="/login" replace />} />
+      <Route path="/LogInEnd" element={<LoadingRedirect to="/login" replace />} />
+      <Route path="/login/verify" element={<LoadingRedirect to="/login" replace />} />
       <Route
         path="/admin/tribes"
-        element={<Navigate to="/ar/admin/tribes" replace />}
+        element={<LoadingRedirect to="/ar/admin/tribes" replace />}
       />
 
       {/* ===== مسارات التطبيق: كلها خلف حارس الجلسة ===== */}
@@ -132,7 +132,7 @@ const AppRoutes = () => {
       >
         <Route index element={<Dashboard />} />
         <Route path="fajr" element={<FajrAttendancePage />} />
-        <Route path="attendance" element={<Navigate to="../attendance-groups" replace />} />
+        <Route path="attendance" element={<LoadingRedirect to="../attendance-groups" replace />} />
         <Route
           path="attendance-groups/attendance-record"
           element={<AttendanceRecord />}
@@ -264,7 +264,7 @@ const AppRoutes = () => {
       </Route>
 
       {/* أي مسار آخر: إلى الصفحة الرئيسية (ومنها الحارس إلى /login عند اللزوم) */}
-      <Route path="*" element={<Navigate to="/ar" replace />} />
+      <Route path="*" element={<LoadingRedirect to="/ar" replace />} />
     </Routes>
   );
 };

@@ -1,3 +1,4 @@
+import AppLoading from "./AppLoading";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -279,11 +280,7 @@ export default function QuickPointsModal({
             className={fieldClass}
             disabled={students.isPending}
           >
-            <option value="">
-              {students.isPending
-                ? t("state.loading")
-                : t("quickPoints.selectStudent")}
-            </option>
+            <option value="">{t("quickPoints.selectStudent")}</option>
             {list.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -291,6 +288,7 @@ export default function QuickPointsModal({
             ))}
           </select>
 
+          {students.isPending && <AppLoading />}
           {!students.isPending && list.length === 0 && (
             <p className="mt-1 text-xs text-gray-400">
               {t("quickPoints.noStudents")}

@@ -1,5 +1,6 @@
+import { LoadingRedirect } from "./AppLoading";
 import type { ReactNode } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useAuth } from "../context/authContext";
 import { LoadingState } from "./QueryState";
 
@@ -13,7 +14,7 @@ export default function RequireAdmin({ children }: { children: ReactNode }) {
   const { lang = "ar" } = useParams();
 
   if (isLoading) return <LoadingState />;
-  if (!isAdmin) return <Navigate to={`/${lang}`} replace />;
+  if (!isAdmin) return <LoadingRedirect to={`/${lang}`} replace />;
 
   return <>{children}</>;
 }

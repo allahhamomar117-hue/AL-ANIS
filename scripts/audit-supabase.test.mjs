@@ -13,6 +13,10 @@ for (const [, name, body] of sql.matchAll(/CREATE TABLE IF NOT EXISTS (?:public\
   tables.set(name, new Set([...body.matchAll(/(?:^|,)\s*(\w+)\s+(?:integer|text|date|timestamptz|boolean|uuid|numeric|jsonb)\b/gi)].map(m => m[1])));
 }
 tables.get("users").add("auth_user_id");
+// Include simple view projections (qualified columns with optional aliases).
+for (const [, name, fields] of sql.matchAll(/CREATE OR REPLACE VIEW public\.(\w+)\s*(?:WITH\s*\([^)]+\))?\s*AS\s+SELECT\s+([\s\S]*?)\s+FROM\s/gi)) {
+  tables.set(name, new Set(fields.split(",").map(field => field.trim().match(/(\w+)$/)?.[1])));
+}
 const signatures = new Map();
 for (const [, name, args] of sql.matchAll(/CREATE OR REPLACE FUNCTION public\.(rpc_\w+)\s*\(([^)]*)\)/gi)) {
   signatures.set(name, args.split(",").map(arg => arg.trim().split(/\s/)[0]).sort());
@@ -33,6 +37,18 @@ function projection(table, fields) {
   }
   assert.deepEqual(stack, [table]);
 }
+
+test("the SQL Editor repair matches the invoker view, permissions and schema reload in migration 010", () => {
+  const migration = readFileSync(join(migrations, "010_attendance_default_and_ranking.sql"), "utf8");
+  const repair = readFileSync("supabase/dashboard/repair-student-roster.sql", "utf8");
+  const view = /CREATE OR REPLACE VIEW public\.student_roster WITH \(security_invoker = true\)[\s\S]*?GRANT SELECT ON public\.student_roster TO authenticated;/;
+  assert.match(migration, view);
+  assert.equal(repair.match(view)?.[0].replace(/\s+/g, " "), migration.match(view)[0].replace(/\s+/g, " "));
+  for (const script of [migration, repair]) {
+    assert.match(script, /REVOKE ALL ON public\.student_roster FROM PUBLIC, anon, authenticated;/);
+    assert.match(script, /NOTIFY pgrst, 'reload schema';\s*COMMIT;/);
+  }
+});
 
 test("RPC named arguments and literal PostgREST projections match migrations", () => {
   let calls = 0;

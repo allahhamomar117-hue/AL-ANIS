@@ -7,6 +7,7 @@ import type {
   FajrLeaderboardRow,
   Halaqa,
   LeaderboardRow,
+  MosqueSettings,
   PointTransaction,
   Recitation,
   StaffUser,
@@ -24,6 +25,7 @@ import type {
 export type DemoRole = Extract<AuthUser["role"], "SUPER_ADMIN" | "ADMIN" | "TEACHER" | "SUPERVISOR">;
 
 export interface DemoData {
+  mosqueSettings?: MosqueSettings;
   students: Student[];
   halaqat: Halaqa[];
   attendanceSessions: AttendanceSession[];

@@ -1,3 +1,4 @@
+import AppLoading from "../../shared/AppLoading";
 import { useQuery } from "@tanstack/react-query";
 import { Award, Crown, Radio } from "lucide-react";
 import { useParams } from "react-router-dom";
@@ -72,8 +73,8 @@ export default function TribesTV() {
           <PublicState label="الجامع غير موجود أو غير مفعّل. تحقق من رابط الشاشة." />
         ) : mosqueQuery.isError ? (
           <PublicError onRetry={() => void mosqueQuery.refetch()} />
-        ) : mosqueQuery.isPending || tribesQuery.isPending ? (
-          <PublicState label="جارٍ تحميل ترتيب القبائل..." />
+        ) : mosqueQuery.isPending || tribesQuery.isPending || badgesQuery.isPending ? (
+          <AppLoading />
         ) : tribesQuery.isError ? (
           <PublicError onRetry={() => void tribesQuery.refetch()} />
         ) : rankedTribes.length === 0 ? (
