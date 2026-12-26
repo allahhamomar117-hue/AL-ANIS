@@ -1,34 +1,26 @@
 {
   "appTitle": "Al-Anis System",
   "dashboard": {
-    "title": "Dashboard",
     "attendance": {
-      "title": "Attendance",
-      "subtitle": "Record daily attendance"
+      "title": "Attendance"
     },
     "recitation": {
-      "title": "Recitation",
-      "subtitle": "Quran recitation sessions"
+      "title": "Recitation"
     },
     "students": {
-      "title": "All Students",
-      "subtitle": "Add rewards & activities"
+      "title": "All Students"
     },
     "reports": {
-      "title": "Reports",
-      "subtitle": "View rankings & statistics"
+      "title": "Reports"
     },
     "stats": {
       "halaqas": {
         "title": "Halaqat",
-        "value": "12 Halaqas",
         "note": "currently active",
         "unit": "halaqa"
       },
       "attendance": {
         "title": "Attendance today",
-        "value": "50 Students",
-        "note": "of those recorded",
         "unit": "students"
       },
       "students": {
@@ -44,30 +36,11 @@
     },
     "recentActivities": {
       "title": "Recent Activities",
-      "newStudent": {
-        "title": "New Student Registration",
-        "desc": "Student \"Ahmed Mohamed\" was added",
-        "time": "1 minute ago"
-      },
-      "achievement": {
-        "title": "New Achievement",
-        "desc": "Student \"Omar Khalid\" completed memorizing Juz Am",
-        "time": "1 hour ago"
-      },
-      "initiative": {
-        "title": "New Initiative",
-        "desc": "Started \"Khair Al-Qulub\" initiative",
-        "time": "3 hours ago"
-      },
       "empty": "No activity yet",
       "recitation": "Recitation recorded",
       "attendance": "Attendance recorded",
       "showMore": "Show More",
       "showLess": "Show Less"
-    },
-    "quickPoints": {
-      "title": "Quick points",
-      "subtitle": "Add or deduct points instantly"
     }
   },
   "attendanceGroups": {
@@ -78,7 +51,6 @@
   "attendancePage": {
     "title": "Attendance",
     "back": "Back to Groups",
-    "halaqaNumber": "Halaqa No:",
     "date": "Date",
     "studentsList": "Students List",
     "save": "Save Attendance",
@@ -88,8 +60,7 @@
     "recordedNotice": "Attendance for this day already exists — saving will update it",
     "markAll": "Mark all present",
     "clearAll": "Mark all absent",
-    "halaqaLabel": "Halaqa",
-    "quickPoints": "Quick points"
+    "halaqaLabel": "Halaqa"
   },
   "common": {
     "present": "Present",
@@ -117,14 +88,12 @@
     "empty": "No students on this day",
     "selectHalaqa": "Select halaqa",
     "noSessions": "No attendance sessions recorded",
-    "deleting": "Deleting…",
     "deleteSession": "Delete session",
     "deleteSessionConfirm": "This permanently deletes {{date}} for {{halaqa}} with all {{count}} attendance records, and reverts the attendance points awarded that day. This cannot be undone.",
     "sessionDeleted": "Session deleted"
   },
   "popupAttendance": {
     "title": "Add Student to Attendance",
-    "halaqaLabel": "Halaqa Name",
     "selectHalaqa": "Select Halaqa",
     "studentLabel": "Student Name",
     "selectStudent": "Select Student",
@@ -140,7 +109,6 @@
   "mosqueSwitcher": {
     "label": "Mosque",
     "allMosques": "All mosques",
-    "ownMosque": "My account's mosque",
     "allModeNotice": "This page works on a single mosque. Choose the mosque to manage:",
     "allModeHint": "Combined read-only view — to edit a record, pick its mosque in the switcher.",
     "targetMosque": "Target mosque",
@@ -188,11 +156,6 @@
     "retry": "Try again",
     "pausedTitle": "Board temporarily paused"
   },
-  "teacherScope": {
-    "label": "View scope",
-    "mine": "My halaqa",
-    "mosque": "All mosque students"
-  },
   "recitationPage": {
     "title": "Select Student",
     "back": "Back to Halaqas",
@@ -202,7 +165,6 @@
     "title": "Quran Recitation Records",
     "addButton": "+ Add Recitation",
     "delete": "Delete",
-    "empty": "No recitations for this day",
     "completed": "Page completed ✅",
     "notCompleted": "Page not completed ❌",
     "types": {
@@ -213,14 +175,13 @@
     },
     "noRecords": "No recitations recorded",
     "rating": "Rating",
-    "selectHalaqa": "All halaqat",
-    "deleting": "Deleting…"
+    "selectHalaqa": "All halaqat"
   },
   "recitationRegistration": {
-    "halaqa": "Al-Noor Halaqa",
     "recitationType": "Recitation Type",
     "types": {
       "full": "Full Page",
+      "half": "Half Page",
       "more": "More than a Page",
       "surah": "Surah {{surah}}"
     },
@@ -239,8 +200,6 @@
     "cancel": "Cancel",
     "saved": "Recitation saved successfully",
     "saving": "Saving…",
-    "notFound": "Student not found",
-    "pointsEarned": "Points earned",
     "inputMode": {
       "label": "Recitation method",
       "byPage": "By page",
@@ -265,7 +224,6 @@
     "toPagePlaceholder": "Enter last page number...",
     "save": "Save",
     "cancel": "Cancel",
-    "fillData": "Complete the required data",
     "selectStudent": "Select student",
     "selectHalaqaFirst": "Select a halaqa first",
     "saving": "Saving…",
@@ -299,29 +257,6 @@
       "all": "All"
     }
   },
-  "pointsReasons": {
-    "lessonReward": "Lesson reward",
-    "groupLessonReward": "Group lesson reward",
-    "goodManners": "Good manners",
-    "earlyAttendance": "Early attendance",
-    "leftLesson": "Left the lesson",
-    "disruption": "Disruptive behaviour",
-    "tooMuchTalking": "Excessive talking",
-    "insultedTeacher": "Disrespect to a teacher",
-    "insultedSupervisor": "Disrespect to a supervisor"
-  },
-  "popupAddPoints": {
-    "title": "Add Points",
-    "student": "Student",
-    "amount": "Amount",
-    "reason": "Reason",
-    "reasonPlaceholder": "Optional – e.g. Group lesson reward",
-    "cancel": "Cancel",
-    "save": "Save",
-    "currentBalance": "Current balance",
-    "amountHint": "Points to add",
-    "saving": "Saving…"
-  },
   "popupAddStudent": {
     "title": "Add New Student",
     "name": "Name",
@@ -339,16 +274,6 @@
     "halaqaMissing": "Please select a halaqa"
   },
   "popupDeductPoints": {
-    "title": "Deduct Points",
-    "student": "Student",
-    "amount": "Amount",
-    "reason": "Reason",
-    "reasonPlaceholder": "Enter reason for deducting points",
-    "cancel": "Cancel",
-    "save": "Save",
-    "currentBalance": "Current balance",
-    "amountHint": "Points to deduct",
-    "saving": "Saving…",
     "tooMuch": "Deduction exceeds current balance"
   },
   "popupDeleteStudent": {
@@ -368,10 +293,8 @@
     "studentPhone": "Student mobile",
     "cancel": "Cancel",
     "save": "Save",
-    "selectHalaqa": "Select halaqa",
     "noHalaqa": "No halaqa",
     "saving": "Saving…",
-    "photo": "Profile photo",
     "changePhoto": "Change photo",
     "choosePhoto": "Choose a photo",
     "removePhoto": "Remove photo",
@@ -405,15 +328,8 @@
     "recitation": {
       "date": "Date",
       "type": "Type",
-      "full": "Full",
       "from": "From",
-      "to": "To",
-      "grade": "Grade",
-      "gradeExcellent": "Excellent"
-    },
-    "pointsReason": {
-      "recitationExcellent": "Excellent Recitation",
-      "goodParticipation": "Good Participation"
+      "grade": "Grade"
     },
     "pointsTable": {
       "date": "Date",
@@ -424,8 +340,7 @@
     "noAttendance": "No attendance records",
     "noPoints": "No point transactions",
     "attendedDays": "Attended {{days}} ({{rate}}%)",
-    "outOfDays": "out of {{days}} on record",
-    "workDays": "Working days"
+    "outOfDays": "out of {{days}} on record"
   },
   "leaderboard": {
     "title": "Leaderboard",
@@ -440,13 +355,7 @@
       "attendance": "Attendance %",
       "recitation": "Pages recited"
     },
-    "table": {
-      "rank": "Rank",
-      "name": "Student Name",
-      "halaqa": "Halaqa"
-    },
     "empty": "No data yet",
-    "filterHalaqa": "All halaqat",
     "filterDepartment": "All courses",
     "attendedOfDays": "{{attended}} of {{days}}",
     "pagesValue": "{{pages}} pages",
@@ -462,13 +371,9 @@
     "students": "students"
   },
   "studentCard": {
-    "lastRecitation": "Last Recitation",
     "recordRecitation": "Record Recitation"
   },
   "settings": {
-    "darkMode": "Dark Mode",
-    "language": "Language",
-    "logout": "Logout",
     "settings": "Settings"
   },
   "logout": {
@@ -477,17 +382,7 @@
     "logout": "Log Out"
   },
   "login": {
-    "backToHome": "Back to Home Page",
-    "loginTitle": "Login",
-    "phonePlaceholder": "09XXXXXXXX",
-    "invalidPhone": "Invalid phone number",
-    "continue": "Continue",
-    "otpSent": "Verification code has been sent to the number",
-    "resend": "Resend",
-    "confirm": "Confirm",
     "title": "Sign in",
-    "otpTitle": "A verification code was sent to",
-    "home": "Back to home",
     "name": "Username or email",
     "namePlaceholder": "Enter your username or email",
     "password": "Password",
@@ -530,38 +425,25 @@
     "pointsValue": "points",
     "pointsValue_one": "point",
     "prayedToday": "Prayed today",
-    "sortByPrayers": "Fajr prayers",
-    "sortByStreak": "Longest streak",
     "topThree": "Top three",
     "rank": "Rank {{rank}}",
     "emptyBoard": "Record today's attendance to start the leaderboard.",
-    "error": "Could not load the Fajr leaderboard.",
-    "retry": "Retry",
     "tabs": {
-      "fajr": "Fajr",
-      "points": "Points",
-      "recitation": "Recitation",
-      "attendance": "Attendance"
+      "fajr": "Fajr"
     },
     "tvPoints": "Points board",
     "tvFajr": "Fajr Men 🕌",
-    "tvTop": "Fajr champions",
-    "recitationPages": "{{count}} recited pages",
     "awqafExams": "{{count}} Awqaf passes",
     "awqafExams_one": "{{count}} Awqaf pass",
     "todayCard": {
-      "label": "Fajr prayer today",
-      "text": "Prayed Fajr today: {{prayed}} of {{total}} students",
-      "percent": "{{percent}}%"
+      "label": "Fajr prayer today"
     }
   },
-  "copyright": "All rights reserved",
   "state": {
     "loading": "Loading…",
     "error": "Something went wrong",
     "retry": "Retry",
     "empty": "No data",
-    "connecting": "Connecting to the server…",
     "serverHint": "Make sure the server is running: npm run api",
     "saving": "Saving…",
     "deleting": "Deleting…",
@@ -621,7 +503,6 @@
     "portalCopyFailed": "Could not copy the link in this browser"
   },
   "mosqueSettings": {
-    "navTitle": "Mosque settings",
     "title": "Mosque settings",
     "subtitle": "Update the mosque name and public logo.",
     "name": "Mosque name",
@@ -650,8 +531,7 @@
       "save": "Save activity points",
       "saving": "Saving points…",
       "saved": "Activity point settings saved",
-      "saveError": "Could not save point settings",
-      "loadError": "Could not load point settings"
+      "saveError": "Could not save point settings"
     },
     "board": {
       "title": "Student page link control",
@@ -680,7 +560,6 @@
     }
   },
   "mosquesPage": {
-    "navTitle": "Manage mosques",
     "title": "Mosque management",
     "openManagement": "Open mosque management",
     "subtitle": "Manage mosque subscriptions, accounts, and operating scope.",
@@ -720,15 +599,11 @@
     "studentAdded": "Student added successfully",
     "studentUpdated": "Student changes saved successfully",
     "studentDeleted": "Student deleted successfully",
-    "pointsAdded": "Points added successfully",
-    "pointsDeducted": "Points deducted successfully",
     "studentsTransferred": "Moved {{count}} student(s) to {{halaqa}}",
     "studentArchived": "{{name}} archived — history kept intact",
     "studentRestored": "{{name}} restored to the current cycle"
   },
   "staff": {
-    "department": "Department",
-    "noDepartment": "All departments (super admin)",
     "departmentLocked": "Departments are assigned automatically from your own scope",
     "allDepartments": "All departments",
     "title": "Staff management",
@@ -826,8 +701,6 @@
     "deactivateWithStudents": "It has {{count}} active students — pick a halaqa to move them to first.",
     "chooseTarget": "Choose target halaqa",
     "noTargetHalaqa": "No other active halaqa to move students to. Add one first.",
-    "stage": "Educational stage",
-    "noStage": "No stage",
     "reorderHint": "Drag a card by its handle to reorder the halaqat, or use the arrows. The order applies across the whole site.",
     "dragHandle": "Drag to reorder",
     "moveUp": "Move up",
@@ -837,11 +710,6 @@
     "resetOrder": "Undo",
     "orderSaved": "Order saved",
     "orderDirty": "Order not saved yet"
-  },
-  "halaqaStages": {
-    "primary": "Primary",
-    "middle_high": "Middle & high",
-    "intensive": "Intensive"
   },
   "departments": {
     "PRIMARY": "Primary",
@@ -1013,7 +881,6 @@
     "submit": "Transfer"
   },
   "studentStatuses": {
-    "active": "Active",
     "archived": "Archived"
   },
   "assignmentGroups": {

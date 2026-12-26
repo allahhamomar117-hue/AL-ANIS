@@ -7,15 +7,6 @@
 body {
   font-family: "Rubik", "Tajawal", sans-serif;
 }
-/* إخفاء السكرول بار */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-.no-scrollbar {
-  -ms-overflow-style: none; /* IE و Edge */
-  scrollbar-width: none; /* Firefox */
-}
 
 /* Hide scrollbar for all browsers */
 .scrollbar-hide::-webkit-scrollbar {

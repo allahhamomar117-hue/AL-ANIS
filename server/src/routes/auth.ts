@@ -195,7 +195,6 @@ authRouter.post(
       if (!user.mosque.isActive && user.role !== "SUPER_ADMIN") {
         throw ApiError.forbidden("هذا الجامع غير مفعّل حالياً. يرجى التواصل مع إدارة النظام.");
       }
-      console.log(`[auth/login] دخول ناجح: "${user.name}" (${user.role})`);
 
       res.json({ token: signToken({ id: row.id, mosqueId: user.mosqueId }), user });
     } catch (error) {

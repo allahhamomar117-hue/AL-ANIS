@@ -8,7 +8,7 @@ import type {
   TribeLog,
   TribeStudent,
 } from "@/types/tribes";
-import { currentMosqueId, studentsApi } from "@/lib/api";
+import { currentMosqueId } from "@/lib/api";
 
 import { isDemoMode } from "@/demo/demoStore";
 import { getSupabase } from "@/lib/supabase";
@@ -127,7 +127,7 @@ function createTableService<T extends { id: TribeRecordId }>(table: string) {
 
 export const tribesService = createTableService<Tribe>("tribes");
 export const badgesService = createTableService<Badge>("badges");
-export const tribeBadgesService = createTableService<TribeBadge>("tribe_badges");
+const tribeBadgesService = createTableService<TribeBadge>("tribe_badges");
 export const tribeFlagSettingsService = {
   get: async () => {
     const rows = await request<TribeFlagSettings[]>("tribe_flag_settings", "GET", {
@@ -184,13 +184,7 @@ export const tribeStudentsService = {
     request<void>("tribe_students", "DELETE", { student_id: `eq.${studentId}` }),
 };
 
-export const tribeLogsService = {
-  list: (tribeId?: TribeRecordId) =>
-    request<TribeLog[]>("tribe_logs", "GET", {
-      ...(tribeId === undefined ? {} : { tribe_id: `eq.${tribeId}` }),
-      order: "created_at.desc",
-      limit: "50",
-    }),
+const tribeLogsService = {
   create: async (record: Omit<TribeLog, "id" | "created_at"> & { created_at?: string }) => {
     const rows = await request<TribeLog[]>("tribe_logs", "POST", {}, record);
     if (!rows[0]) throw new Error("Supabase did not return the created tribe log.");
@@ -286,54 +280,6 @@ export async function awardBadgeToTribe(
   }
 }
 
-/**
- * Adds flags to the student's assigned tribe and records the event.
- * Call after recitationsApi.create succeeds in RecitationRegistration; to keep
- * saving the recitation independent, run it in the background, for example:
- * `void awardTribeFlags(String(studentId), "حفظ تسميع", 1).catch(console.error);`
- */
-export async function awardTribeFlags(
-  studentId: string,
-  actionText: string,
-  flagsCount: number,
-): Promise<TribeLog | null> {
-  const parsedStudentId = Number(studentId);
-  if (!Number.isSafeInteger(parsedStudentId) || parsedStudentId <= 0) {
-    throw new Error("A valid numeric student id is required to award tribe flags.");
-  }
-  if (!Number.isSafeInteger(flagsCount) || flagsCount <= 0) {
-    throw new Error("The flags count must be a positive integer.");
-  }
-  if (!actionText.trim()) throw new Error("An event reason is required to award tribe flags.");
-
-  const assignments = await request<TribeStudent[]>("tribe_students", "GET", {
-    student_id: `eq.${parsedStudentId}`,
-    limit: "1",
-  });
-  const assignment = assignments[0];
-  if (!assignment) return null;
-  const studentResult = await studentsApi.get(parsedStudentId);
-
-  await changeTribeScore(assignment.tribe_id, flagsCount);
-
-  try {
-    return await tribeLogsService.create({
-      tribe_id: assignment.tribe_id,
-      student_id: parsedStudentId,
-      student_name: studentResult.data.name,
-      flags_added: flagsCount,
-      reason: actionText.trim(),
-    });
-  } catch (error) {
-    try {
-      await changeTribeScore(assignment.tribe_id, -flagsCount);
-    } catch {
-      throw new Error("The tribe log failed and the score could not be rolled back; manual reconciliation is required.");
-    }
-    throw error;
-  }
-}
-
 export async function awardTribeFlagsForEvent(
   studentIds: number[],
   rule: TribeFlagRule,
@@ -353,20 +299,6 @@ export async function awardTribeFlagsForEvent(
     if (error) throw error;
     return;
   }
-  const settings = await tribeFlagSettingsService.get();
-  const flagsCount = settings[rule] * multiplier;
-  if (!Number.isSafeInteger(flagsCount) || flagsCount < 0) {
-    throw new Error(`The configured value for ${rule} must be a non-negative integer.`);
-  }
-  if (flagsCount === 0) return;
-
-  const results = await Promise.allSettled(
-    studentIds.map((studentId) =>
-      awardTribeFlags(String(studentId), actionText, flagsCount),
-    ),
-  );
-  const failedAwards = results.filter((result) => result.status === "rejected").length;
-  if (failedAwards > 0) {
-    throw new Error(`Could not record tribe flags for ${failedAwards} student(s).`);
-  }
+  const { awardDemoFlags } = await import("@/demo/demoApi");
+  awardDemoFlags(studentIds, rule, multiplier, actionText);
 }

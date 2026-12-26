@@ -1,34 +1,26 @@
 {
   "appTitle": "نظام الأنيس",
   "dashboard": {
-    "title": "لوحة التحكم",
     "attendance": {
-      "title": "الحضور",
-      "subtitle": "إدارة حضور الطلاب"
+      "title": "الحضور"
     },
     "recitation": {
-      "title": "التلاوة",
-      "subtitle": "جلسات تلاوة القرآن"
+      "title": "التلاوة"
     },
     "students": {
-      "title": "كل الطلاب",
-      "subtitle": "إضافة المكافآت والأنشطة"
+      "title": "كل الطلاب"
     },
     "reports": {
-      "title": "التقارير",
-      "subtitle": "عرض التصنيفات والإحصائيات"
+      "title": "التقارير"
     },
     "stats": {
       "halaqas": {
         "title": "الحلقات",
-        "value": "12 حلقة",
         "note": "مستمرة حالياً",
         "unit": "حلقة"
       },
       "attendance": {
         "title": "الحضور اليوم",
-        "value": "50 طالب",
-        "note": "من المسجّلين",
         "unit": "طالب"
       },
       "students": {
@@ -44,30 +36,11 @@
     },
     "recentActivities": {
       "title": "آخر النشاطات",
-      "newStudent": {
-        "title": "تسجيل طالب جديد",
-        "desc": "تم إضافة الطالب \"أحمد محمد\"",
-        "time": "منذ دقيقة"
-      },
-      "achievement": {
-        "title": "إنجاز جديد",
-        "desc": "أتم الطالب \"عمر خالد\" حفظ جزء عم",
-        "time": "منذ ساعة"
-      },
-      "initiative": {
-        "title": "مبادرة جديدة",
-        "desc": "بدء مبادرة \"خير القلوب\"",
-        "time": "منذ 3 ساعات"
-      },
       "empty": "لا نشاطات بعد",
       "recitation": "تسجيل تسميع",
       "attendance": "تسجيل حضور",
       "showMore": "عرض المزيد",
       "showLess": "عرض أقل"
-    },
-    "quickPoints": {
-      "title": "نقاط سريعة",
-      "subtitle": "إضافة أو خصم نقاط لطالب فوراً"
     }
   },
   "attendanceGroups": {
@@ -78,7 +51,6 @@
   "attendancePage": {
     "title": "تسجيل الحضور",
     "back": "العودة إلى الحلقات",
-    "halaqaNumber": "حلقة رقم:",
     "date": "التاريخ",
     "studentsList": "قائمة الطلاب",
     "save": "حفظ الحضور",
@@ -88,8 +60,7 @@
     "recordedNotice": "حضور هذا اليوم مسجّل مسبقاً — الحفظ سيحدّثه",
     "markAll": "تحضير الجميع",
     "clearAll": "تغييب الجميع",
-    "halaqaLabel": "الحلقة",
-    "quickPoints": "نقاط سريعة"
+    "halaqaLabel": "الحلقة"
   },
   "common": {
     "present": "حاضر",
@@ -117,14 +88,12 @@
     "empty": "لا يوجد طلاب في هذا اليوم",
     "selectHalaqa": "اختر الحلقة",
     "noSessions": "لا توجد جلسات حضور مسجّلة",
-    "deleting": "جارٍ الحذف…",
     "deleteSession": "إلغاء الجلسة",
     "deleteSessionConfirm": "سيُحذف يوم {{date}} من {{halaqa}} نهائياً بكل سجلات حضوره ({{count}})، وتُسترجع نقاط الحضور الممنوحة فيه. لا يمكن التراجع.",
     "sessionDeleted": "أُلغيت الجلسة"
   },
   "popupAttendance": {
     "title": "إضافة طالب للحضور",
-    "halaqaLabel": "اسم الحلقة",
     "selectHalaqa": "اختر الحلقة",
     "studentLabel": "اسم الطالب",
     "selectStudent": "اختر الطالب",
@@ -140,7 +109,6 @@
   "mosqueSwitcher": {
     "label": "الجامع",
     "allMosques": "جميع الجوامع",
-    "ownMosque": "جامع حسابي",
     "allModeNotice": "هذه الصفحة تعمل على جامع واحد. اختر الجامع الذي تريد إدارته:",
     "allModeHint": "عرض مجمّع للقراءة فقط — لتعديل سجلّ اختر جامعه من المبدّل.",
     "targetMosque": "الجامع المستهدف",
@@ -188,11 +156,6 @@
     "retry": "إعادة المحاولة",
     "pausedTitle": "اللوحة متوقفة مؤقتًا"
   },
-  "teacherScope": {
-    "label": "نطاق العرض",
-    "mine": "حلقتي",
-    "mosque": "جميع طلاب الجامع"
-  },
   "recitationPage": {
     "title": "اختيار الطالب",
     "back": "العودة إلى الحلقات",
@@ -202,7 +165,6 @@
     "title": "سجل تسميع القرآن",
     "addButton": "+ إضافة تسميع",
     "delete": "حذف",
-    "empty": "لا يوجد تسميع في هذا اليوم",
     "completed": "اكتملت الصفحة ✅",
     "notCompleted": "لم تكتمل ❌",
     "types": {
@@ -213,14 +175,13 @@
     },
     "noRecords": "لا توجد تلاوات مسجّلة",
     "rating": "التقييم",
-    "selectHalaqa": "كل الحلقات",
-    "deleting": "جارٍ الحذف…"
+    "selectHalaqa": "كل الحلقات"
   },
   "recitationRegistration": {
-    "halaqa": "حلقة النور",
     "recitationType": "نوع التسميع",
     "types": {
       "full": "صفحة كاملة",
+      "half": "نصف صفحة",
       "more": "أكثر من صفحة",
       "surah": "سورة {{surah}}"
     },
@@ -239,8 +200,6 @@
     "cancel": "إلغاء",
     "saved": "تم حفظ التسميع بنجاح",
     "saving": "جارٍ الحفظ…",
-    "notFound": "الطالب غير موجود",
-    "pointsEarned": "النقاط المكتسبة",
     "inputMode": {
       "label": "طريقة التسميع",
       "byPage": "حسب الصفحة",
@@ -265,7 +224,6 @@
     "toPagePlaceholder": "أدخل رقم الصفحة الأخيرة...",
     "save": "حفظ",
     "cancel": "إلغاء",
-    "fillData": "أكمل البيانات المطلوبة",
     "selectStudent": "اختر الطالب",
     "selectHalaqaFirst": "اختر الحلقة أولاً",
     "saving": "جارٍ الحفظ…",
@@ -299,29 +257,6 @@
       "all": "الكل"
     }
   },
-  "pointsReasons": {
-    "lessonReward": "مكافأة بالدرس",
-    "groupLessonReward": "مكافأة بالدرس الجماعي",
-    "goodManners": "حسن الخلق",
-    "earlyAttendance": "حضور مبكر",
-    "leftLesson": "خروج من الدرس",
-    "disruption": "مشاغبة",
-    "tooMuchTalking": "كثرة الكلام",
-    "insultedTeacher": "إساءة إلى أستاذ",
-    "insultedSupervisor": "إساءة إلى مشرف"
-  },
-  "popupAddPoints": {
-    "title": "إضافة نقاط",
-    "student": "الطالب",
-    "amount": "الكمية",
-    "reason": "السبب",
-    "reasonPlaceholder": "اختياري – مثل: مكافأة بالدرس الجماعي",
-    "cancel": "إلغاء",
-    "save": "حفظ",
-    "currentBalance": "الرصيد الحالي",
-    "amountHint": "عدد النقاط المضافة",
-    "saving": "جارٍ الحفظ…"
-  },
   "popupAddStudent": {
     "title": "إضافة طالب جديد",
     "name": "الاسم",
@@ -339,16 +274,6 @@
     "halaqaMissing": "يرجى ادخال الحلقة"
   },
   "popupDeductPoints": {
-    "title": "خصم نقاط",
-    "student": "الطالب",
-    "amount": "الكمية",
-    "reason": "السبب",
-    "reasonPlaceholder": "اكتب سبب خصم النقاط",
-    "cancel": "إلغاء",
-    "save": "حفظ",
-    "currentBalance": "الرصيد الحالي",
-    "amountHint": "عدد النقاط المخصومة",
-    "saving": "جارٍ الحفظ…",
     "tooMuch": "الخصم أكبر من الرصيد الحالي"
   },
   "popupDeleteStudent": {
@@ -368,10 +293,8 @@
     "studentPhone": "رقم جوال الطالب",
     "cancel": "إلغاء",
     "save": "حفظ",
-    "selectHalaqa": "اختر الحلقة",
     "noHalaqa": "بدون حلقة",
     "saving": "جارٍ الحفظ…",
-    "photo": "الصورة الشخصية",
     "changePhoto": "تغيير الصورة",
     "choosePhoto": "اختر صورة",
     "removePhoto": "إزالة الصورة",
@@ -405,15 +328,8 @@
     "recitation": {
       "date": "التاريخ",
       "type": "النوع",
-      "full": "كامل",
       "from": "من",
-      "to": "إلى",
-      "grade": "التقييم",
-      "gradeExcellent": "ممتاز"
-    },
-    "pointsReason": {
-      "recitationExcellent": "تسميع ممتاز",
-      "goodParticipation": "مشاركة جيدة"
+      "grade": "التقييم"
     },
     "pointsTable": {
       "date": "التاريخ",
@@ -424,8 +340,7 @@
     "noAttendance": "لا يوجد سجل حضور",
     "noPoints": "لا توجد حركات نقاط",
     "attendedDays": "حضر {{days}} ({{rate}}%)",
-    "outOfDays": "من أصل {{days}} دوام",
-    "workDays": "أيام الدوام"
+    "outOfDays": "من أصل {{days}} دوام"
   },
   "leaderboard": {
     "title": "لوحة الصدارة",
@@ -440,13 +355,7 @@
       "attendance": "نسبة الحضور %",
       "recitation": "الصفحات المسمّعة"
     },
-    "table": {
-      "rank": "المركز",
-      "name": "اسم الطالب",
-      "halaqa": "الحلقة"
-    },
     "empty": "لا توجد بيانات بعد",
-    "filterHalaqa": "كل الحلقات",
     "filterDepartment": "كل الدورات",
     "attendedOfDays": "حضر {{attended}} من {{days}}",
     "pagesValue": "{{pages}} صفحة",
@@ -462,13 +371,9 @@
     "students": "طالب"
   },
   "studentCard": {
-    "lastRecitation": "آخر تسميع",
     "recordRecitation": "تسجيل التسميع"
   },
   "settings": {
-    "darkMode": "الوضع المظلم",
-    "language": "اللغة",
-    "logout": "تسجيل الخروج",
     "settings": "الإعدادات"
   },
   "logout": {
@@ -477,17 +382,7 @@
     "logout": "تسجيل خروج"
   },
   "login": {
-    "backToHome": "العودة إلى الصفحة الرئيسية",
-    "loginTitle": "تسجيل الدخول",
-    "phonePlaceholder": "09XXXXXXXX",
-    "invalidPhone": "رقم الموبايل غير صحيح",
-    "continue": "متابعة",
-    "otpSent": "لقد تم ارسال رمز التحقق الى الرقم",
-    "resend": "إعادة إرسال",
-    "confirm": "تأكيد",
     "title": "تسجيل الدخول",
-    "otpTitle": "لقد تم إرسال رمز التحقق إلى الرقم",
-    "home": "العودة إلى الصفحة الرئيسية",
     "name": "اسم المستخدم أو البريد الإلكتروني",
     "namePlaceholder": "أدخل اسم المستخدم أو البريد الإلكتروني",
     "password": "كلمة المرور",
@@ -530,29 +425,18 @@
     "pointsValue": "نقطة",
     "pointsValue_few": "نقاط",
     "prayedToday": "صلّى اليوم",
-    "sortByPrayers": "عدد الصلوات",
-    "sortByStreak": "أطول سلسلة",
     "topThree": "منصة الأوائل",
     "rank": "المركز {{rank}}",
     "emptyBoard": "ابدأوا التسجيل اليوم لتظهر لوحة الأوائل.",
-    "error": "تعذر تحميل لوحة رجال الفجر.",
-    "retry": "إعادة المحاولة",
     "tabs": {
-      "fajr": "صلاة الفجر",
-      "points": "النقاط",
-      "recitation": "التسميع",
-      "attendance": "الحضور"
+      "fajr": "صلاة الفجر"
     },
     "tvPoints": "لوحة النقاط",
     "tvFajr": "رجال الفجر 🕌",
-    "tvTop": "أبطال الفجر",
-    "recitationPages": "{{count}} صفحة تسميع",
     "awqafExams": "{{count}} سبر ناجح",
     "awqafExams_few": "{{count}} سبور ناجحة",
     "todayCard": {
-      "label": "صلاة الفجر اليوم",
-      "text": "صلى الفجر اليوم: {{prayed}} من {{total}} طالباً",
-      "percent": "{{percent}}%"
+      "label": "صلاة الفجر اليوم"
     }
   },
   "state": {
@@ -560,7 +444,6 @@
     "error": "حدث خطأ",
     "retry": "إعادة المحاولة",
     "empty": "لا توجد بيانات",
-    "connecting": "جارٍ الاتصال بالخادم…",
     "serverHint": "تأكد من تشغيل الخادم: npm run api",
     "saving": "جارٍ الحفظ…",
     "deleting": "جارٍ الحذف…",
@@ -571,7 +454,6 @@
   "halaqaGroups": {
     "empty": "لا توجد حلقات بعد"
   },
-  "copyright": "جميع الحقوق محفوظة",
   "roles": {
     "SUPER_ADMIN": "سوبر أدمن",
     "ADMIN": "مدير",
@@ -621,7 +503,6 @@
     "portalCopyFailed": "تعذّر نسخ الرابط من هذا المتصفح"
   },
   "mosqueSettings": {
-    "navTitle": "إعدادات الجامع",
     "title": "إعدادات الجامع",
     "subtitle": "تعديل اسم الجامع وشعاره الظاهر للطلاب.",
     "name": "اسم الجامع",
@@ -650,8 +531,7 @@
       "save": "حفظ نقاط الأنشطة",
       "saving": "جارٍ حفظ النقاط…",
       "saved": "تم حفظ تخصيص نقاط الأنشطة",
-      "saveError": "تعذّر حفظ تخصيص النقاط",
-      "loadError": "تعذّر تحميل تخصيص النقاط"
+      "saveError": "تعذّر حفظ تخصيص النقاط"
     },
     "board": {
       "title": "التحكم برابط صفحة الطلاب",
@@ -680,7 +560,6 @@
     }
   },
   "mosquesPage": {
-    "navTitle": "إدارة الجوامع",
     "title": "إدارة الجوامع",
     "openManagement": "فتح إدارة الجوامع",
     "subtitle": "إدارة اشتراكات الجوامع وحساباتها ونطاق التصفح.",
@@ -720,15 +599,11 @@
     "studentAdded": "تمت إضافة الطالب بنجاح",
     "studentUpdated": "تم حفظ تعديلات الطالب بنجاح",
     "studentDeleted": "تم حذف الطالب بنجاح",
-    "pointsAdded": "تمت إضافة النقاط بنجاح",
-    "pointsDeducted": "تم حسم النقاط بنجاح",
     "studentsTransferred": "نُقل {{count}} من الطلاب إلى {{halaqa}}",
     "studentArchived": "تمت أرشفة {{name}} — سجلاته التاريخية محفوظة",
     "studentRestored": "أُعيد {{name}} إلى الدورة الجارية"
   },
   "staff": {
-    "department": "القسم",
-    "noDepartment": "كل الأقسام (مدير عام)",
     "departmentLocked": "أقسام الحساب تُسنَد تلقائياً من نطاق حسابك",
     "allDepartments": "كل الأقسام",
     "title": "إدارة الكادر",
@@ -826,8 +701,6 @@
     "deactivateWithStudents": "فيها {{count}} طالباً فعّالاً — اختر حلقة يُنقلون إليها قبل التعطيل.",
     "chooseTarget": "اختر حلقة الوجهة",
     "noTargetHalaqa": "لا توجد حلقة أخرى فعّالة لنقل الطلاب إليها. أضف حلقة أولاً.",
-    "stage": "المرحلة الدراسية",
-    "noStage": "بلا مرحلة",
     "reorderHint": "اسحب البطاقة من المقبض لترتيب الحلقات، أو استعمل السهمين. الترتيب ينعكس في كل قوائم الموقع.",
     "dragHandle": "اسحب لإعادة الترتيب",
     "moveUp": "تحريك لأعلى",
@@ -837,11 +710,6 @@
     "resetOrder": "تراجع",
     "orderSaved": "تم حفظ الترتيب",
     "orderDirty": "الترتيب لم يُحفظ بعد"
-  },
-  "halaqaStages": {
-    "primary": "ابتدائي",
-    "middle_high": "إعدادي وثانوي",
-    "intensive": "مكثفة"
   },
   "departments": {
     "PRIMARY": "ابتدائي",
@@ -1013,7 +881,6 @@
     "submit": "نقل"
   },
   "studentStatuses": {
-    "active": "نشط",
     "archived": "مؤرشف"
   },
   "assignmentGroups": {

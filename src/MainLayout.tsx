@@ -71,7 +71,7 @@ const MainLayout = () => {
 
   return (
     <div
-      className={`app-bg flex min-h-screen flex-col ${showDemoBanner || showSwitcher ? "pt-12" : ""}`}
+      className={`app-bg flex min-h-screen flex-col ${showDemoBanner ? "pt-[var(--demo-height,3rem)]" : showSwitcher ? "pt-12" : ""}`}
     >
       {showDemoBanner && <DemoBanner />}
       <Navbar />

@@ -260,7 +260,6 @@ const post = <T>(path: string, body?: unknown, query?: Query) => request<T>("POS
 const patch = <T>(path: string, body?: unknown, query?: Query) => request<T>("PATCH", path, body, query);
 const put = <T>(path: string, body?: unknown, query?: Query) => request<T>("PUT", path, body, query);
 const del = <T>(path: string, query?: Query) => request<T>("DELETE", path, undefined, query);
-export const api = { get, post, put, patch, delete: del };
 
 async function supabaseRequest(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",

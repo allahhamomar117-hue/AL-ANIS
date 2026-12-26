@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isDemoMode } from "../demo/demoStore";
 
 let client: SupabaseClient | undefined;
 
@@ -14,6 +15,8 @@ export function getSupabase(): SupabaseClient {
   client ??= createClient(url, key, {
     global: {
       fetch: (input, init) => {
+        // A client initialized on the login screen may still schedule background refreshes.
+        if (isDemoMode()) return Promise.reject(new DOMException("Demo mode", "AbortError"));
         const deadline = AbortSignal.timeout(20_000);
         const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
         return fetch(input, { ...init, signal: signal ? AbortSignal.any([signal, deadline]) : deadline });

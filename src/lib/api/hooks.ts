@@ -221,15 +221,6 @@ export function useSetStudentStatus() {
   });
 }
 
-export function useTransferStudent() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, halaqaId }: { id: number; halaqaId: number }) =>
-      studentsApi.transfer(id, halaqaId),
-    onSuccess: (_res, vars) => invalidateStudent(qc, vars.id),
-  });
-}
-
 /** النقل الجماعي — يبطل قوائم الطلاب والحلقات وتفاصيل كل طالب مَنقول. */
 export function useBulkTransferStudents() {
   const qc = useQueryClient();
@@ -323,15 +314,6 @@ export function useSetUserPassword() {
   });
 }
 
-/** تعطيل حساب (بلا حذف). */
-export function useDeactivateUser() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => usersApi.deactivate(id),
-    onSuccess: () => invalidateStaff(qc),
-  });
-}
-
 /**
  * حذف نهائي لحساب كادر — لا رجعة فيه.
  *
@@ -347,16 +329,6 @@ export function useDeleteUser() {
       void qc.invalidateQueries({ queryKey: qk.attendance.all });
       void qc.invalidateQueries({ queryKey: qk.reports.all });
     },
-  });
-}
-
-/** إسناد حلقات إلى مستخدم. */
-export function useAssignHalaqat() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ userId, halaqaIds }: { userId: number; halaqaIds: number[] }) =>
-      usersApi.assignHalaqat(userId, halaqaIds),
-    onSuccess: () => invalidateStaff(qc),
   });
 }
 

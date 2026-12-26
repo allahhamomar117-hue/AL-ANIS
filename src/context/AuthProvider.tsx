@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     null,
   );
   useEffect(() => {
-    if (!supabaseConfigured) return;
+    if (!supabaseConfigured || demo.isDemoMode) return;
     let active = true;
     const supabase = getSupabase();
 
@@ -78,7 +78,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       data.subscription.unsubscribe();
     };
-  }, []);
+  }, [demo.isDemoMode]);
+
+  useEffect(() => {
+    if (!demo.data) return;
+    void queryClient.invalidateQueries({ queryKey: qk.fajr.leaderboard() });
+    void queryClient.invalidateQueries({ queryKey: qk.statistics.all });
+  }, [demo.data, queryClient]);
 
   const session = useQuery({
     queryKey: [...qk.auth.me, token],
@@ -134,6 +140,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     exitDemoMode();
+    if (demo.isDemoMode) {
+      queryClient.clear();
+      return;
+    }
     setSelectedMosqueId(null);
     setSelectedMosqueState(null);
     setMosqueOverride(null);
@@ -142,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     localStorage.removeItem("canResend");
     queryClient.clear();
-  }, [queryClient, token]);
+  }, [queryClient, token, demo.isDemoMode]);
 
   const sessionUser = demo.isDemoMode ? getDemoUser() : (session.data ?? null);
   const isSuperAdminSession = sessionUser?.role === "SUPER_ADMIN";
@@ -155,7 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       : null;
   const activeMosque = selectedMosque ?? sessionUser?.mosque ?? null;
   const displayedMosque =
-    mosqueOverride?.id === activeMosque?.id ? mosqueOverride : activeMosque;
+    !demo.isDemoMode && mosqueOverride?.id === activeMosque?.id ? mosqueOverride : activeMosque;
   // ثابت المرجع بين الرسمات ما لم يتغيّر مصدره، فلا يُعاد بناء قيمة السياق بلا داعٍ
   const user = useMemo(
     () =>
@@ -182,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updateMosque = useCallback(
     (mosque: PublicMosque) => {
+      if (demo.isDemoMode) return;
       setMosqueOverride(mosque);
       queryClient.setQueryData<{
         data: (PublicMosque & { studentCount: number; userCount: number })[];
@@ -196,7 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           },
       );
     },
-    [queryClient],
+    [queryClient, demo.isDemoMode],
   );
 
   const value = useMemo<AuthContextValue>(

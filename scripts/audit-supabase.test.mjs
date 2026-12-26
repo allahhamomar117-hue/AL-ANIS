@@ -81,5 +81,4 @@ test("RPC named arguments and literal PostgREST projections match migrations", (
     visit(source);
   }
   assert.ok(calls > 0 && selects > 0);
-  console.log({ calls, selects });
 });

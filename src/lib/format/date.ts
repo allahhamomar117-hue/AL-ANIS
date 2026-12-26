@@ -10,7 +10,7 @@
  *
  * ملاحظة مهمة: لا تُدمج تاريخاً ووقتاً في نص واحد يدوياً داخل واجهة RTL.
  * سلسلة مثل "2026-08-20 01:54" يقلبها محرك الاتجاه فتُقرأ "01:54 2026-08-20"،
- * وهي العلّة التي كانت في لوحة آخر النشاطات. استعمل formatDateTime أو
+ * وهي العلّة التي كانت في لوحة آخر النشاطات. عند عرضهما معاً
  * اعرض كلاً منهما في عنصر مستقل.
  */
 
@@ -73,26 +73,11 @@ export function formatShortDate(value: Date | string | null | undefined, lang?: 
 }
 
 /** `01:54 م` — الوقت وحده. */
-export function formatTime(value: Date | string | null | undefined, lang?: string): string {
+function formatTime(value: Date | string | null | undefined, lang?: string): string {
   const date = value == null ? null : toDate(value);
   if (!date) return "—";
 
   return new Intl.DateTimeFormat(localeOf(lang), {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  }).format(date);
-}
-
-/** `20 أغسطس 2026، 01:54 م` — بترتيب تتكفّل به Intl فلا ينقلب في RTL. */
-export function formatDateTime(value: Date | string | null | undefined, lang?: string): string {
-  const date = value == null ? null : toDate(value);
-  if (!date) return "—";
-
-  return new Intl.DateTimeFormat(localeOf(lang), {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,

@@ -160,7 +160,7 @@ function StaffNavbar() {
   const [dailyReport, setDailyReport] = useState(false);
   const mosqueSlug = me?.mosque.slug ?? "al-anis";
   const copyStudentPortal = async () => {
-    const url = `${window.location.origin}/${lang ?? "ar"}/m/${mosqueSlug}/students`;
+    const url = `${window.location.origin}/${lang ?? "ar"}/m/${mosqueSlug}/students${demoMode ? "?demo=true" : ""}`;
     try {
       await navigator.clipboard.writeText(url);
       notify(t("navbar.portalCopied"));
@@ -277,7 +277,7 @@ function StaffNavbar() {
     <>
       {/* ===== الشريط العلوي ===== */}
       <div
-        className={`fixed ${demoMode ? "top-12" : "top-0"} left-0 z-50 flex h-16 w-full items-center gap-1.5 px-2
+        className={`fixed ${demoMode ? "top-[var(--demo-height,3rem)]" : "top-0"} left-0 z-50 flex h-16 w-full items-center gap-1.5 px-2
           bg-white/95 backdrop-blur-md dark:bg-dark lg:px-3 xl:gap-2 xl:px-4 2xl:px-8
           border-b border-gray-200 dark:border-gray-700 shadow-sm ${
             isArabic ? "rtl" : "ltr"

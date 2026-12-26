@@ -2,7 +2,6 @@
 
 export const qk = {
   auth: {
-    session: ["auth", "session"] as const,
     me: ["auth", "me"] as const,
   },
   halaqat: {
@@ -26,8 +25,6 @@ export const qk = {
     all: ["fajr"] as const,
     attendance: (date: string, halaqaId?: number) =>
       ["fajr", "attendance", date, halaqaId ?? null] as const,
-    attendanceScoped: (date: string, scope: string) =>
-      ["fajr", "attendance", date, "scope", scope] as const,
     leaderboard: (date?: string) => ["fajr", "leaderboard", date ?? null] as const,
   },
   assignments: {
@@ -58,7 +55,6 @@ export const qk = {
   awqaf: {
     all: ["awqaf"] as const,
     list: (params?: unknown) => ["awqaf", "list", params ?? null] as const,
-    detail: (id: number) => ["awqaf", "detail", id] as const,
   },
   users: {
     all: ["users"] as const,

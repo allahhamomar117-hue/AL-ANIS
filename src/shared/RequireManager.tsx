@@ -5,9 +5,7 @@ import { useAuth } from "../context/authContext";
 import { LoadingState } from "./QueryState";
 
 /**
- * يحمي مسارات إدارة الحسابات: المدير (ADMIN) وحده.
- * المشرف يمرّ من RequireAdmin لصفحات البيانات، لكنه يُمنع هنا —
- * الخادم يرفض بـ403 على أي حال، وهذا يجنّب المستخدم صفحة أخطاء.
+ * يحمي مسارات إدارة الحسابات ويعيد من لا يملك صلاحيتها إلى الرئيسية.
  */
 export default function RequireManager({ children }: { children: ReactNode }) {
   const { canManageUsers, isLoading } = useAuth();

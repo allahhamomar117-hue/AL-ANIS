@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Monitor, RotateCcw, ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -24,6 +24,22 @@ export default function DemoBanner() {
   const navigate = useNavigate();
   const { lang = "ar" } = useParams();
   const queryClient = useQueryClient();
+  const banner = useRef<HTMLElement>(null);
+
+  // On narrow screens the role buttons wrap onto a second line.
+  useLayoutEffect(() => {
+    const element = banner.current;
+    const layout = element?.parentElement;
+    if (!element || !layout) return;
+    const measure = () => layout.style.setProperty("--demo-height", `${element.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      layout.style.removeProperty("--demo-height");
+    };
+  }, []);
 
   if (!demo.isDemoMode) return null;
 
@@ -52,6 +68,7 @@ export default function DemoBanner() {
 
   return (
     <aside
+      ref={banner}
       dir={i18n.dir()}
       className="fixed inset-x-0 top-0 z-60 min-h-12 border-b border-amber-300/70 bg-amber-50/95 text-slate-800 shadow-sm backdrop-blur-md dark:border-amber-200/15 dark:bg-slate-950/95 dark:text-slate-100"
       aria-label={t("demo.bannerLabel")}

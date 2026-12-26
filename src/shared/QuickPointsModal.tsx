@@ -13,16 +13,8 @@ import {
   useAllActiveStudents,
 } from "../lib/api/hooks";
 import { qk } from "../lib/api/queryKeys";
-import type { PointsOperation } from "../lib/pointsReasons";
 
-type Operation = PointsOperation;
-
-/*
- * الأسباب الجاهزة خرجت إلى lib/pointsReasons.ts لتشاركها نافذةُ إضافة
- * النقاط — كانت هنا نصوصاً عربية ثابتة، فانحرف عنها ملفُّ الترجمة الذي
- * تقرأ منه تلك النافذة. والترجمة تعمل الآن لأن كل مفتاح يُستدعى مفرداً
- * بلا returnObjects — وهو ما كان يُفشلها.
- */
+type Operation = "add" | "deduct";
 
 /**
  * المقادير الجاهزة لكل عملية.
