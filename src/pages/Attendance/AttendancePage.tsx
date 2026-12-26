@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { FaArrowLeft, FaCalendarAlt, FaUserCheck } from "react-icons/fa";
+import { useParams } from "react-router-dom";
+import { Check, UserCheck, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { attendanceApi } from "../../lib/api";
@@ -12,11 +12,11 @@ import { useToast } from "../../shared/toast/toastContext";
 import { todayLocal } from "../../lib/format/date";
 import { useCurrentHalaqa } from "../../lib/api/useCurrentHalaqa";
 import Avatar from "../../shared/Avatar";
+import HalaqaSheetHeader from "../../shared/HalaqaSheetHeader";
 
 export default function AttendancePage() {
   const { t } = useTranslation();
   const params = useParams();
-  const navigate = useNavigate();
 
   const halaqaId = Number(params.id);
 
@@ -42,62 +42,17 @@ export default function AttendancePage() {
   });
 
   return (
-    <div className="min-h-screen bg-white dark:bg-dark-light p-6 pt-20 md:pt-24 rtl transition-colors duration-300">
-      {/* العنوان + زر العودة */}
-      <div className="flex items-center justify-between mb-2">
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-white">
-          {t("attendancePage.title")}
-        </h1>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => navigate(backTo)}
-            className="flex items-center gap-1
-            bg-gray-200 dark:bg-dark
-            hover:bg-gray-300 dark:hover:bg-dark-dark
-            text-gray-700 dark:text-white
-            px-2 py-1 sm:px-4 sm:py-2 rounded-lg
-            font-semibold text-sm sm:text-base
-            shadow transition cursor-pointer"
-          >
-            <FaArrowLeft />
-            <span>
-              {isTeacher ? t("common.backHome") : t("attendancePage.back")}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      <p className="text-gray-500 dark:text-gray-300 mb-6">
-        {t("attendancePage.halaqaLabel")}:{" "}
-        <span className="font-semibold text-gray-800 dark:text-white">
-          {sheet.data?.halaqa.name ?? "…"}
-        </span>
-      </p>
-
-      {/* التاريخ */}
-      <div className="bg-white dark:bg-dark rounded-xl p-4 mb-4 flex items-center justify-between shadow transition-colors duration-300">
-        <div className="flex items-center gap-2 text-gray-700 dark:text-gray-200">
-          <FaCalendarAlt className="text-primary" />
-          <span>{t("attendancePage.date")}:</span>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="border dark:border-gray-600
-            bg-white dark:bg-dark-light
-            text-gray-800 dark:text-white
-            rounded-md px-2 py-1 text-sm
-            focus:outline-none focus:ring-2 focus:ring-primary"
-          />
-        </div>
-
-        {sheet.data?.recorded && (
-          <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
-            {t("attendancePage.recordedNotice")}
-          </span>
-        )}
-      </div>
+    <div className="mx-auto max-w-6xl px-3 pt-20 pb-6 sm:px-6 md:pt-24">
+      <HalaqaSheetHeader
+        title={t("attendancePage.title")}
+        backTo={backTo}
+        backLabel={isTeacher ? t("common.backHome") : t("attendancePage.back")}
+        halaqaName={sheet.data?.halaqa.name}
+        dateLabel={t("attendancePage.date")}
+        date={date}
+        onDateChange={setDate}
+        notice={sheet.data?.recorded ? t("attendancePage.recordedNotice") : undefined}
+      />
 
       {sheet.isPending ? (
         <LoadingState />
@@ -126,7 +81,7 @@ function AttendanceSheetForm({
   halaqaId: number;
   date: string;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { notify } = useToast();
 
@@ -191,89 +146,84 @@ function AttendanceSheetForm({
     setSaved(false);
   };
 
-  const switchTextClass =
-    i18n.language === "en" ? "text-[10px]" : "text-[12px]";
-
   const presentCount = Object.values(statuses).filter(
     (s) => s === "present" || s === "late",
   ).length;
 
   return (
     <>
-      {/* الطلاب */}
-      <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
-        <h2 className="font-bold text-gray-800 dark:text-white">
-          {t("attendancePage.studentsList")}{" "}
-          <span className="text-sm font-medium text-primary">
-            ({presentCount}/{sheet.students.length})
+      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="flex items-center gap-2 font-bold text-gray-900 dark:text-white">
+          {t("attendancePage.studentsList")}
+          <span dir="ltr" className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm tabular-nums text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
+            {presentCount}/{sheet.students.length}
           </span>
         </h2>
 
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2 text-sm font-semibold">
           <button
             onClick={() => setAll("present")}
-            className="text-xs px-3 py-1.5 rounded-lg bg-primary-light text-primary-dark font-semibold hover:bg-primary hover:text-white transition"
+            className="min-h-11 cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50 px-2
+              text-emerald-800 transition-colors hover:bg-emerald-100 sm:px-4 dark:border-emerald-700/60
+              dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900"
           >
             {t("attendancePage.markAll")}
           </button>
           <button
             onClick={() => setAll("absent")}
-            className="text-xs px-3 py-1.5 rounded-lg bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 font-semibold hover:bg-red-200 transition"
+            className="min-h-11 cursor-pointer rounded-xl border border-red-200 bg-red-50 px-2
+              text-red-800 transition-colors hover:bg-red-100 sm:px-4 dark:border-red-700/60
+              dark:bg-red-950 dark:text-red-300 dark:hover:bg-red-900"
           >
             {t("attendancePage.clearAll")}
           </button>
         </div>
       </div>
 
-      {sheet.students.map((student, index) => {
-        const status = statuses[student.id] ?? "absent";
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        {sheet.students.map((student, index) => {
+          const status = statuses[student.id] ?? "absent";
 
-        return (
-          <div
-            key={student.id}
-            className="bg-white dark:bg-dark rounded-xl p-4 flex items-center justify-between shadow mb-3 transition-colors duration-300"
-          >
-            <div className="flex items-center gap-3">
-              {/* الترتيب صغيراً فوق الصورة: الصورة أسرع في التعرّف على الطالب */}
+          return (
+            <div
+              key={student.id}
+              className="flex items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3
+                shadow-sm sm:gap-3 sm:p-4 dark:border-white/10 dark:bg-dark"
+            >
               <div className="relative shrink-0">
-                <Avatar
-                  name={student.name}
-                  url={student.avatarUrl}
-                  className="size-10"
-                />
-                <span
-                  className="absolute -top-1 -start-1 flex size-5 items-center justify-center rounded-full
-                    bg-primary-light text-[10px] font-bold text-primary-dark ring-2 ring-white dark:ring-dark"
-                >
+                <Avatar name={student.name} url={student.avatarUrl} className="size-10 sm:size-11" />
+                <span className="absolute -start-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full
+                  bg-emerald-100 px-1 text-[11px] font-bold text-emerald-900 ring-2 ring-white
+                  dark:bg-emerald-900 dark:text-emerald-100 dark:ring-dark">
                   {index + 1}
                 </span>
               </div>
-              <div className="min-w-0">
-                <span className="block truncate text-gray-800 dark:text-white">
+              <div className="min-w-0 flex-1 wrap-anywhere">
+                <p className="text-[15px] font-bold leading-snug text-gray-900 min-[360px]:text-base dark:text-white">
                   {student.name}
-                </span>
-                <span className="block text-xs text-gray-400">
+                </p>
+                <bdi dir="ltr" className="text-[13px] tabular-nums text-gray-600 dark:text-gray-300">
                   #{student.code}
-                </span>
+                </bdi>
               </div>
-            </div>
 
-            <StatusSwitch
-              present={status === "present" || status === "late"}
-              textClass={switchTextClass}
-              onToggle={() =>
-                toggleStatus(
-                  student.id,
-                  status === "present" ? "absent" : "present",
-                )
-              }
-            />
-          </div>
-        );
-      })}
+              <StatusSwitch
+                name={student.name}
+                present={status === "present" || status === "late"}
+                onToggle={() =>
+                  toggleStatus(
+                    student.id,
+                    status === "present" ? "absent" : "present",
+                  )
+                }
+              />
+            </div>
+          );
+        })}
+      </div>
 
       {sheet.students.length === 0 && (
-        <p className="text-center text-gray-400 dark:text-gray-500 py-6">
+        <p className="py-6 text-center text-gray-600 dark:text-gray-300">
           {t("allStudents.noStudents")}
         </p>
       )}
@@ -284,65 +234,68 @@ function AttendanceSheetForm({
         </p>
       )}
 
-      {/* حفظ */}
-      <button
-        onClick={() => save.mutate()}
-        disabled={save.isPending || sheet.students.length === 0}
-        className="mt-6 w-full bg-primary hover:bg-primary-dark cursor-pointer
-        text-white py-4 rounded-xl flex items-center justify-center gap-2 font-medium transition disabled:opacity-50"
-      >
-        <FaUserCheck />
-        {save.isPending ? t("attendancePage.saving") : t("attendancePage.save")}
-      </button>
+      <footer className="mt-4 flex flex-col items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3
+        shadow-sm sm:flex-row sm:gap-4 sm:p-4 dark:border-white/10 dark:bg-dark">
+        <button
+          onClick={() => save.mutate()}
+          disabled={save.isPending || sheet.students.length === 0}
+          className="flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl
+            bg-emerald-700 px-4 font-bold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed
+            disabled:opacity-50 sm:w-auto sm:min-w-48 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300"
+        >
+          <UserCheck aria-hidden="true" className="size-5" />
+          {save.isPending ? t("attendancePage.saving") : t("attendancePage.save")}
+        </button>
 
-      {saved && (
-        <p className="mt-2 text-center text-sm font-bold text-primary">
-          {t("attendancePage.saved")}
-        </p>
-      )}
-
-      <p className="text-center text-xs text-gray-400 dark:text-gray-500 mt-2">
-        {t("attendancePage.notice")}
-      </p>
+        <div className="text-center text-sm leading-relaxed text-pretty sm:text-start">
+          {saved && (
+            <p role="status" className="font-bold text-emerald-700 dark:text-emerald-300">
+              {t("attendancePage.saved")}
+            </p>
+          )}
+          <p className="text-gray-600 dark:text-gray-300">{t("attendancePage.notice")}</p>
+        </div>
+      </footer>
     </>
   );
 }
 
 /** مفتاح حاضر/غائب. */
 function StatusSwitch({
+  name,
   present,
-  textClass,
   onToggle,
 }: {
+  name: string;
   present: boolean;
-  textClass: string;
   onToggle: () => void;
 }) {
   const { t } = useTranslation();
+  const Icon = present ? Check : X;
 
   return (
-    <label className="relative inline-flex items-center cursor-pointer w-20 h-8">
+    <label className="relative inline-flex shrink-0 cursor-pointer">
       <input
         type="checkbox"
-        className="sr-only"
+        className="peer sr-only"
+        aria-label={`${name} — ${t("common.present")}`}
         checked={present}
         onChange={onToggle}
       />
-
-      <div
-        className={`absolute inset-0 rounded-full transition-colors duration-300 shadow-inner ${
-          present ? "bg-primary" : "bg-red-500"
-        }`}
-      />
-
-      <div
-        className={`absolute top-1 left-1 w-10 h-6 rounded-full bg-white shadow-md
-        flex items-center justify-center font-bold transition-transform duration-300 transform ${textClass} ${
-          present ? "translate-x-8 text-primary" : "translate-x-0 text-red-500"
-        }`}
+      <span
+        className={`inline-flex min-h-11 min-w-22 items-center gap-1 rounded-full p-1.5 text-[13px] font-bold sm:min-w-24
+          text-white transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2
+          peer-focus-visible:outline-emerald-600 ${
+            present ? "bg-emerald-700" : "flex-row-reverse bg-red-700"
+          }`}
       >
-        {present ? t("common.present") : t("common.absent")}
-      </div>
+        <span className={`grid size-7 place-items-center rounded-full bg-white sm:size-8 ${present ? "text-emerald-700" : "text-red-700"}`}>
+          <Icon aria-hidden="true" className="size-5" strokeWidth={3} />
+        </span>
+        <span className="flex-1 px-1 text-center whitespace-nowrap">
+          {present ? t("common.present") : t("common.absent")}
+        </span>
+      </span>
     </label>
   );
 }

@@ -1,91 +1,57 @@
-import React from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { PenLine } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FaBookOpen, FaPenAlt } from "react-icons/fa";
+import type { HalaqaStudent } from "../lib/api/types";
 import Avatar from "./Avatar";
 
-export interface Student {
-  id: string;
-  name: string;
-  avatarUrl?: string;
-  /** نص آخر تسميع جاهزاً للعرض (تاريخ · رقم الصفحة). */
-  lastRecitation: string;
-  /** لا تسميع سابق: يُعرض النص بالرمادي بدل الكهرماني. */
-  hasRecitation?: boolean;
-}
-
 interface Props {
-  student: Student;
-  groupId: string;
+  student: HalaqaStudent;
+  to: string;
   onSelect?: (id: string) => void;
 }
 
-/**
- * سطر طالب مدمج في قائمة اختيار التسميع.
- *
- * صُمّم للجوال: ارتفاع السطر ~76px بدل بطاقة بارتفاع ~300px،
- * فتظهر عشرة طلاب في الشاشة بدل واحد.
- */
-const StudentCard: React.FC<Props> = ({ student, groupId, onSelect }) => {
-  const navigate = useNavigate();
-  const params = useParams();
+export default function StudentCard({ student, to, onSelect }: Props) {
   const { t } = useTranslation();
 
-  /** الزر داخل السطر، فنمنع تكرار التنقّل عند تصاعد الحدث إلى السطر. */
-  const handleSelectStudent = (event?: React.MouseEvent) => {
-    event?.stopPropagation();
-
-    if (onSelect) onSelect(student.id);
-
-    const lang = params?.lang || "ar";
-    navigate(`/${lang}/recitation-groups/${groupId}/students/${student.id}`);
-  };
-
   return (
-    <div
-      onClick={handleSelectStudent}
-      className="flex min-h-[76px] items-center gap-4 rounded-xl border border-gray-100 bg-white px-4 py-3.5 shadow-sm
-        transition hover:border-emerald-200 hover:shadow active:scale-[0.99] cursor-pointer
-        dark:border-gray-700 dark:bg-dark-light dark:hover:border-emerald-700"
+    <Link
+      to={to}
+      onClick={() => onSelect?.(String(student.id))}
+      className="group flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm
+        transition-colors hover:border-emerald-400 focus-visible:outline-2 focus-visible:outline-emerald-600
+        sm:flex-row sm:items-center sm:p-4 dark:border-white/10 dark:bg-dark dark:hover:border-emerald-600"
     >
-      {/* صورة الطالب أو الحرفان الأولان */}
-      <Avatar
-        name={student.name}
-        url={student.avatarUrl}
-        className="size-12"
-        textClassName="text-base"
-      />
-
-      {/* الاسم وإلى جانبه آخر تسميع — ينزل سطراً عند ضيق الشاشة */}
-      <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <h3 className="truncate text-base md:text-lg font-bold leading-tight text-gray-800 dark:text-white">
-          {student.name}
-        </h3>
-        <p
-          className={`flex items-center gap-1.5 text-xs md:text-sm leading-tight ${
-            student.hasRecitation
-              ? "text-amber-600 dark:text-amber-400"
-              : "text-gray-400 dark:text-gray-500"
-          }`}
-        >
-          <FaBookOpen className="shrink-0 text-sm opacity-70" />
-          <span className="truncate">{student.lastRecitation}</span>
-        </p>
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+        <Avatar name={student.name} url={student.avatarUrl} className="size-10 sm:size-11" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-bold leading-snug wrap-anywhere text-gray-900 dark:text-white">
+            {student.name}
+          </h2>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5 text-gray-600 dark:text-gray-300">
+            {student.lastRecitation ? (
+              <>
+                <span className="inline-flex flex-wrap items-center gap-1">
+                  {t("studentCard.lastRecitation")}
+                  <time dir="ltr" dateTime={student.lastRecitation} className="font-medium tabular-nums">
+                    {student.lastRecitation}
+                  </time>
+                </span>
+                <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                  {t("recitationRegistration.pageNumber")} {student.lastPage ?? t("common.none")}
+                </span>
+              </>
+            ) : (
+              t("studentCard.noRecitation")
+            )}
+          </div>
+        </div>
       </div>
-
-      {/* زر التسجيل — مضغوط على الجوال، بنصّه الكامل على الشاشات الأوسع */}
-      <button
-        onClick={handleSelectStudent}
-        aria-label={t("studentCard.recordRecitation")}
-        className="flex h-11 shrink-0 items-center gap-2 rounded-lg bg-emerald-500 px-4 text-sm font-bold
-          text-white shadow-sm transition hover:bg-emerald-600 active:scale-95
-          dark:bg-emerald-600 dark:hover:bg-emerald-700"
-      >
-        <FaPenAlt className="text-sm" />
-        <span className="whitespace-nowrap">{t("studentCard.recordRecitation")}</span>
-      </button>
-    </div>
+      <span className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-700
+        px-3 text-sm font-bold text-white transition-colors group-hover:bg-emerald-800
+        dark:bg-emerald-400 dark:text-emerald-950 dark:group-hover:bg-emerald-300">
+        <PenLine aria-hidden="true" className="size-4" />
+        {t("studentCard.recordRecitation")}
+      </span>
+    </Link>
   );
-};
-
-export default StudentCard;
+}

@@ -159,7 +159,8 @@
   "recitationPage": {
     "title": "Select Student",
     "back": "Back to Halaqas",
-    "halaqaName": "✨ {{halaqa}}"
+    "studentCount": "Students: {{count}}",
+    "date": "Recitation date"
   },
   "recitationRecords": {
     "title": "Quran Recitation Records",
@@ -371,6 +372,8 @@
     "students": "students"
   },
   "studentCard": {
+    "lastRecitation": "Last recitation",
+    "noRecitation": "No previous recitation",
     "recordRecitation": "Record Recitation"
   },
   "settings": {

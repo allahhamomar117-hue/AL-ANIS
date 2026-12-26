@@ -16,8 +16,9 @@ import { useStudent } from "../../lib/api/hooks";
 import Avatar from "../../shared/Avatar";
 import { ErrorState, LoadingState } from "../../shared/QueryState";
 import { SURAHS } from "../../lib/quran/surahs";
-import { formatDate, todayLocal } from "../../lib/format/date";
+import { formatDate } from "../../lib/format/date";
 import { useToast } from "../../shared/toast/toastContext";
+import { useRecitationDate } from "./useRecitationDate";
 
 /* ================= TYPES ================= */
 type RecitationType = "full" | "more" | "surah";
@@ -36,13 +37,14 @@ export default function RecitationRegistration() {
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const { studentId: studentIdParam, groupId, lang = "ar" } = useParams();
+  const { date } = useRecitationDate();
 
   const studentId = Number(studentIdParam);
   const halaqaId = Number(groupId);
 
   /** رجوع صريح إلى قائمة طلاب الحلقة — أوثق من navigate(-1). */
   const backToList = () =>
-    groupId ? navigate(`/${lang}/recitation-groups/${groupId}`) : navigate(-1);
+    groupId ? navigate(`/${lang}/recitation-groups/${groupId}?date=${date}`) : navigate(-1);
 
   const [inputMode, setInputMode] = useState<InputMode>("page");
   const [surahNumber, setSurahNumber] = useState<number | "">("");
@@ -73,9 +75,7 @@ export default function RecitationRegistration() {
             }),
         rating,
         notes: notes.trim() || null,
-        // نرسل تاريخ جهاز المستخدم صراحةً: القيمة الافتراضية في الخادم
-        // تتبع منطقة الخادم وقد تختلف عن منطقة المدرّس
-        recitedAt: todayLocal(),
+        recitedAt: date,
       }),
     onSuccess: ({ data: recitation }) => {
       void queryClient.invalidateQueries({ queryKey: qk.recitations.all });
@@ -143,7 +143,6 @@ export default function RecitationRegistration() {
   }
 
   const data = student.data.data;
-  const today = formatDate(new Date(), i18n.language);
 
   const numeric = (value: string) => (value === "" ? "" : Number(value));
   const inputClass =
@@ -161,11 +160,14 @@ export default function RecitationRegistration() {
           <Avatar name={data.name} url={data.avatarUrl} className="size-11" />
 
           <div className="min-w-0 flex-1">
-            <h2 className="truncate font-bold leading-tight text-gray-800 dark:text-white">
+            <h2 className="font-bold leading-snug wrap-anywhere text-gray-800 dark:text-white">
               {data.name}
             </h2>
-            <p className="truncate text-[11px] leading-tight text-gray-500 dark:text-gray-400">
-              {data.halaqa || t("common.none")} · {today}
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600 dark:text-gray-300">
+              <span className="wrap-anywhere">{data.halaqa || t("common.none")}</span>
+              <time dateTime={date} className="font-semibold text-emerald-700 dark:text-emerald-300">
+                {formatDate(date, i18n.language)}
+              </time>
             </p>
           </div>
         </div>

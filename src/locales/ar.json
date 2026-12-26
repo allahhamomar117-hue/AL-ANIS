@@ -159,7 +159,8 @@
   "recitationPage": {
     "title": "اختيار الطالب",
     "back": "العودة إلى الحلقات",
-    "halaqaName": "✨ {{halaqa}}"
+    "studentCount": "عدد الطلاب: {{count}}",
+    "date": "تاريخ التسميع"
   },
   "recitationRecords": {
     "title": "سجل تسميع القرآن",
@@ -371,6 +372,8 @@
     "students": "طالب"
   },
   "studentCard": {
+    "lastRecitation": "آخر تسميع",
+    "noRecitation": "لا يوجد تسميع سابق",
     "recordRecitation": "تسجيل التسميع"
   },
   "settings": {
