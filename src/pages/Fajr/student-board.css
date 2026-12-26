@@ -79,6 +79,7 @@
   padding: 22px 5% 22px 39%;
   color: #ffdf99;
 }
+.daily-verse:only-child { grid-column: 1 / -1 }
 .daily-verse::before, .daily-verse::after {
   content: "";
   position: absolute;
@@ -146,6 +147,7 @@
   white-space: nowrap;
   line-height: 1.5;
 }
+.board-spotlight:only-child { flex: 1; margin-top: 0 }
 .spotlight-portrait {
   flex: none;
   width: 44px;

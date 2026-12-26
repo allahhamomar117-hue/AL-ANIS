@@ -41,6 +41,7 @@ function DailyVerse() {
 }
 
 interface Props {
+  showFajrProgress: boolean;
   meta: FajrLeaderboardData["meta"];
   leader: Student | undefined;
   onSelect: (id: number) => void;
@@ -71,45 +72,55 @@ function Spotlight({ leader, onSelect }: Pick<Props, "leader" | "onSelect">) {
   );
 }
 
-export default function BoardHighlights({ meta, leader, onSelect, onFilter }: Props) {
+function FajrProgress({ meta, onFilter }: Pick<Props, "meta" | "onFilter">) {
   const { t } = useTranslation();
   const { fajrTodayCount: prayed, totalStudentsCount: total } = meta;
   const percent = total > 0 ? Math.min(100, Math.round((prayed / total) * 100)) : 0;
   return (
+    <>
+      <button
+        className="today-summary"
+        title={prayed ? t("publicBoard.showToday") : undefined}
+        onClick={onFilter}
+        disabled={!prayed}
+        aria-controls="student-list"
+        aria-label={`${t("publicBoard.showToday")} · ${prayed} / ${total}`}
+      >
+        <span className="today-title">
+          <Sunrise size={21} />
+          {t("publicBoard.today")}
+          {prayed > 0 && <ChevronLeft size={16} className="board-arrow" />}
+        </span>
+        <span className="today-count">
+          <strong>{formatNumber(prayed)}</strong>{" "}
+          {t("publicBoard.of", { total: formatNumber(total) })}
+        </span>
+        <b dir="ltr">{percent}%</b>
+      </button>
+      <div
+        className="today-track"
+        role="progressbar"
+        aria-label={t("fajr.todayCard.label")}
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div style={{ width: `${percent}%` }} />
+      </div>
+    </>
+  );
+}
+
+export default function BoardHighlights({ showFajrProgress, meta, leader, onSelect, onFilter }: Props) {
+  return (
     <div className="board-highlights">
       <DailyVerse />
-      <section className="today-card">
-        <button
-          className="today-summary"
-          title={prayed ? t("publicBoard.showToday") : undefined}
-          onClick={onFilter}
-          disabled={!prayed}
-          aria-controls="student-list"
-          aria-label={`${t("publicBoard.showToday")} · ${prayed} / ${total}`}
-        >
-          <span className="today-title">
-            <Sunrise size={21} />
-            {t("publicBoard.today")}
-            {prayed > 0 && <ChevronLeft size={16} className="board-arrow" />}
-          </span>
-          <span className="today-count">
-            <strong>{formatNumber(prayed)}</strong>{" "}
-            {t("publicBoard.of", { total: formatNumber(total) })}
-          </span>
-          <b dir="ltr">{percent}%</b>
-        </button>
-        <div
-          className="today-track"
-          role="progressbar"
-          aria-label={t("fajr.todayCard.label")}
-          aria-valuenow={percent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <div style={{ width: `${percent}%` }} />
-        </div>
-        <Spotlight leader={leader} onSelect={onSelect} />
-      </section>
+      {(showFajrProgress || leader) && (
+        <section className="today-card">
+          {showFajrProgress && <FajrProgress meta={meta} onFilter={onFilter} />}
+          <Spotlight leader={leader} onSelect={onSelect} />
+        </section>
+      )}
     </div>
   );
 }

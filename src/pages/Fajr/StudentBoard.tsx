@@ -136,7 +136,7 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
   const [sort, setSort] = useState<FajrSort>("prayers");
   const [selection, setSelection] = useState<{ id: number; tab: BoardTab } | null>(null);
   const [query, setQuery] = useState("");
-  const [onlyToday, setOnlyToday] = useState(false);
+  const [filterToday, setFilterToday] = useState(false);
   const [limit, setLimit] = useState(pageSize);
   const list = useRef<HTMLElement>(null);
 
@@ -148,6 +148,8 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
   const select = useCallback((id: number) => setSelection({ id, tab }), [tab]);
   const detailRanking = selection?.tab === "points" ? pointsRanking : students;
   const selected = selection && detailRanking.find((student) => student.id === selection.id);
+  const isFajr = tab === "fajr";
+  const onlyToday = isFajr && filterToday;
   const term = searchKey(query);
   const results =
     term || onlyToday
@@ -158,7 +160,7 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
         )
       : students.slice(3);
   const showToday = () => {
-    setOnlyToday(true);
+    setFilterToday(true);
     setQuery("");
     setLimit(pageSize);
     requestAnimationFrame(() =>
@@ -179,6 +181,7 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
         </p>
       )}
       <BoardHighlights
+        showFajrProgress={isFajr}
         meta={board.meta}
         leader={pointsRanking[0]}
         onSelect={(id) => setSelection({ id, tab: "points" })}
@@ -191,7 +194,7 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
           </button>
         ))}
       </nav>
-      {tab === "fajr" && (
+      {isFajr && (
         <div className="board-sorts">
           {(["prayers", "streak"] as const).map((key) => (
             <button key={key} aria-pressed={sort === key} onClick={() => setSort(key)}>
@@ -235,7 +238,7 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
               <button
                 className="board-action today-filter"
                 aria-label={t("publicBoard.all")}
-                onClick={() => setOnlyToday(false)}
+                onClick={() => setFilterToday(false)}
               >
                 {t("publicBoard.todayList")} <X size={16} />
               </button>
