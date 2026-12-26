@@ -10,6 +10,7 @@ import { qk } from "../../lib/api/queryKeys";
 import { useAuth } from "../../context/authContext";
 import Avatar from "../../shared/Avatar";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/QueryState";
+import { useToast } from "../../shared/toast/toastContext";
 
 import { compareStudents } from "../../lib/studentOrder";
 
@@ -20,6 +21,7 @@ function localToday(): string {
 
 export default function FajrAttendancePage() {
   const { t } = useTranslation();
+  const { notify } = useToast();
   const queryClient = useQueryClient();
   const [date, setDate] = useState(localToday);
   const [halaqaId, setHalaqaId] = useState("");
@@ -32,15 +34,10 @@ export default function FajrAttendancePage() {
     queryFn: () => fajrApi.attendance(date, undefined, "mosque"),
   });
   const toggle = useMutation({
-    mutationFn: (change: { studentId: number; prayed: boolean }) =>
-      fajrApi.toggle(
-        change.studentId,
-        date,
-        change.prayed,
-        "mosque",
-      ),
-    onSuccess: (_result, change) => {
-      const key = attendanceKey;
+    mutationFn: (change: { studentId: number; date: string; prayed: boolean }) =>
+      fajrApi.toggle(change.studentId, change.date, change.prayed, "mosque"),
+    onMutate: () => attendanceKey,
+    onSuccess: ({ data: change }, _variables, key) => {
       queryClient.setQueryData<Awaited<ReturnType<typeof fajrApi.attendance>>>(
         key,
         (previous) => {
@@ -61,7 +58,11 @@ export default function FajrAttendancePage() {
         },
       );
       void queryClient.invalidateQueries({ queryKey: qk.fajr.all });
+      void queryClient.invalidateQueries({ queryKey: qk.students.all });
+      void queryClient.invalidateQueries({ queryKey: qk.halaqat.all, refetchType: "none" });
+      void queryClient.invalidateQueries({ queryKey: qk.reports.all });
     },
+    onError: () => notify(t("fajr.saveError"), "error"),
   });
 
   const fetchedStudents = useMemo(
@@ -179,6 +180,7 @@ export default function FajrAttendancePage() {
                 onToggle={() =>
                   toggle.mutate({
                     studentId: student.id,
+                    date,
                     prayed: !student.prayed,
                   })
                 }
@@ -200,6 +202,7 @@ function FajrStudentRow({
   busy: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <li className="flex min-h-17 items-center gap-3 py-2.5">
       <Avatar
@@ -216,7 +219,8 @@ function FajrStudentRow({
       <button
         type="button"
         onClick={onToggle}
-        disabled={busy || student.canEdit === false}
+        disabled={busy || !student.canEdit}
+        aria-label={t("fajr.attendanceFor", { name: student.name })}
         aria-pressed={student.prayed}
         className={`grid size-11 shrink-0 place-items-center rounded-lg border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:opacity-60 ${student.prayed ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-300/25 dark:bg-emerald-300/10 dark:text-emerald-200" : "border-slate-200 bg-white text-slate-400 hover:border-amber-300 hover:text-amber-700 dark:border-white/10 dark:bg-slate-900 dark:text-slate-500"}`}
       >

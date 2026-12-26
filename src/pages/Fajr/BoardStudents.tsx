@@ -1,6 +1,5 @@
 import { memo, useLayoutEffect, useRef } from "react";
 import {
-  Award,
   BadgeCheck,
   BookOpen,
   CalendarCheck,
@@ -8,8 +7,6 @@ import {
   CircleCheck,
   Crown,
   Flame,
-  Medal,
-  ShieldCheck,
   Star,
   Sunrise,
   X,
@@ -67,26 +64,6 @@ function Score({ student, tab, sort }: ScoreProps) {
           <span>{label}</span>
         </>
       )}
-    </span>
-  );
-}
-
-const achievements = [
-  [40, "rankMedal", Medal],
-  [20, "rankHero", Award],
-  [7, "rankKnight", ShieldCheck],
-  [3, "rankInitiate", Sunrise],
-] as const;
-
-function Badge({ student }: { student: Student }) {
-  const { t } = useTranslation();
-  const badge = achievements.find(([threshold]) => student.totalFajr >= threshold);
-  if (!badge) return null;
-  const [threshold, style, Icon] = badge;
-  return (
-    <span className={`fajr-badge ${style}`}>
-      <Icon size={15} />
-      {t("publicBoard.prayerBadge", { count: threshold })}
     </span>
   );
 }
@@ -165,7 +142,6 @@ export const StudentRow = memo(function StudentRow({
         <strong dir="auto">{student.name}</strong>
         <span dir="auto">{student.halaqa}</span>
       </span>
-      <Badge student={student} />
       {tab === "fajr" && (
         <span className="row-detail">
           {sort === "streak"
@@ -241,14 +217,11 @@ export function StudentDetails({
             <dd dir="ltr">{formatNumber(student.awqaf_count)}</dd>
           </div>
         </dl>
-        <div className="detail-badges">
-          <Badge student={student} />
-          {student.prayedToday && (
-            <span className="fajr-badge rankInitiate">
-              <CircleCheck size={15} /> {t("publicBoard.today")}
-            </span>
-          )}
-        </div>
+        {student.prayedToday && (
+          <span className="fajr-badge">
+            <CircleCheck size={15} /> {t("publicBoard.today")}
+          </span>
+        )}
       </div>
     </dialog>
   );

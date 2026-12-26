@@ -127,8 +127,8 @@ export async function handleDemoApiRequest(
   const user = getDemoUser();
 
   const isProtectedFajrRequest =
-    (path === "/fajr" && method === "GET") ||
-    (path === "/fajr/toggle" && method === "POST");
+    (cleanPath === "/fajr" && method === "GET") ||
+    (cleanPath === "/fajr/toggle" && method === "POST");
   if (
     isProtectedFajrRequest &&
     user?.role !== "SUPER_ADMIN" &&
@@ -168,16 +168,17 @@ export async function handleDemoApiRequest(
     };
   }
 
+  const isFajrStudent = (student: Student) =>
+    student.status === "active" && student.isActive === 1 &&
+    (student.mosqueId ?? 1) === user?.mosqueId;
   if (cleanPath === "/fajr" && method === "GET") {
     const snapshot = getDemoSnapshot().data;
     const date = queryString(query, "date", localToday());
     const halaqaId = numberOf(query.halaqaId);
-    const teacherHalaqat = user?.role === "TEACHER" ? new Set(user.halaqat.map((halaqa) => halaqa.id)) : null;
     const orders = new Map(snapshot.halaqat.map((h) => [h.id, h.sortOrder]));
     const data = snapshot.students
-      .filter((student) => student.status === "active" && student.isActive === 1)
+      .filter(isFajrStudent)
       .filter((student) => !halaqaId || student.halaqaId === halaqaId)
-      .filter((student) => !teacherHalaqat || (student.halaqaId !== null && teacherHalaqat.has(student.halaqaId)))
       .map((student) => ({
         id: student.id,
         name: student.name,
@@ -186,6 +187,7 @@ export async function handleDemoApiRequest(
         halaqaId: student.halaqaId ?? 0,
         halaqa: student.halaqa,
         halaqaSortOrder: orders.get(student.halaqaId ?? 0) ?? 0,
+        canEdit: true,
         prayed: snapshot.fajrAttendance.some((entry) => entry.studentId === student.id && entry.date === date),
       }));
     return { data, meta: { date, total: data.length, prayedCount: data.filter((student) => student.prayed).length } };
@@ -198,16 +200,18 @@ export async function handleDemoApiRequest(
       (entry) => entry.studentId === studentId && entry.date === date,
     );
     updateDemoData((data) => {
+      const student = findStudent(data, studentId);
+      if (!student || !isFajrStudent(student)) throw new DemoApiError("الطالب غير متاح في هذا الجامع");
       if (prayed && !existing) {
         const attendanceId = nextId(data.fajrAttendance.map((entry) => entry.id));
-        const student = findStudent(data, studentId);
-        if (!student) return;
+        const reward = data.mosqueSettings?.fajrPerPrayer ?? DEMO_FAJR_POINTS_PER_PRAYER;
         data.fajrAttendance.push({ id: attendanceId, studentId, date, recordedBy: getDemoUser()?.id ?? 1 });
-        student.points += DEMO_FAJR_POINTS_PER_PRAYER;
+        if (!reward) return;
+        student.points += reward;
         data.pointTransactions.unshift({
           id: nextId(data.pointTransactions.map((transaction) => transaction.id)),
           studentId,
-          delta: DEMO_FAJR_POINTS_PER_PRAYER,
+          delta: reward,
           reason: `حضور صلاة الفجر ${date}`,
           kind: "fajr",
           referenceId: attendanceId,
@@ -215,11 +219,10 @@ export async function handleDemoApiRequest(
           createdBy: getDemoUser()?.name ?? "زائر",
         });
       } else if (!prayed && existing) {
-        const student = findStudent(data, studentId);
         const bonus = data.pointTransactions.find(
           (transaction) => transaction.kind === "fajr" && transaction.referenceId === existing.id,
         );
-        if (student && bonus) student.points -= bonus.delta;
+        if (bonus) student.points -= bonus.delta;
         data.pointTransactions = data.pointTransactions.filter(
           (transaction) => transaction.kind !== "fajr" || transaction.referenceId !== existing.id,
         );

@@ -1092,47 +1092,13 @@ async function fajrAttendance(date: string, query: Query, mosqueId: number | nul
 }
 
 async function toggleFajr(body: DbRow, mosqueId: number | null): Promise<unknown> {
-  const db = getSupabase();
-  const studentId = number(body.studentId);
-  const date = text(body.date, today());
-  const user = await currentProfile();
-  let studentQuery = db.from("students").select("mosque_id").eq("id", studentId);
-  if (mosqueId !== null) studentQuery = studentQuery.eq("mosque_id", mosqueId);
-  const student = asRow(await checked(studentQuery.single()));
-  let previousQuery = db.from("fajr_attendance").select("id").eq("student_id", studentId).eq("date", date);
-  if (mosqueId !== null) previousQuery = previousQuery.eq("mosque_id", mosqueId);
-  const previous = await checked(previousQuery.maybeSingle());
-  if (body.prayed === true && !previous) {
-    const fajrRow = asRow(await checked(db.from("fajr_attendance").insert({
-      student_id: studentId, mosque_id: mosqueId ?? number(student.mosque_id), date, recorded_by: number(user.id),
-    }).select("id").single()));
-    const mosque = asRow(await checked(db.from("mosques").select("points_fajr_prayer").eq("id", number(student.mosque_id)).single()));
-    const delta = number(mosque.points_fajr_prayer);
-    try {
-      await recordPoints({
-        studentId, mosqueId: mosqueId ?? number(student.mosque_id), createdBy: number(user.id),
-        delta, reason: `حضور صلاة الفجر ${date}`, kind: "fajr",
-        referenceId: number(fajrRow.id),
-      });
-    } catch (error) {
-      const { error: cleanupError } = await db.from("fajr_attendance")
-        .delete().eq("id", number(fajrRow.id));
-      if (cleanupError) {
-        throw new AggregateError(
-          [error, cleanupError],
-          "Could not complete or roll back the Fajr attendance update.",
-        );
-      }
-      throw error;
-    }
-  } else if (body.prayed !== true && previous) {
-    const fajrId = number(asRow(previous).id);
-    await revertPoints("fajr", fajrId, mosqueId, studentId);
-    let removeFajr = db.from("fajr_attendance").delete().eq("id", fajrId);
-    if (mosqueId !== null) removeFajr = removeFajr.eq("mosque_id", mosqueId);
-    await checked(removeFajr);
-  }
-  return { data: { studentId, date, prayed: body.prayed === true } };
+  const data = await checked(getSupabase().rpc("rpc_set_fajr", {
+    p_mosque_id: mosqueId,
+    p_student_id: body.studentId,
+    p_date: body.date,
+    p_prayed: body.prayed,
+  }));
+  return { data };
 }
 
 async function fajrLeaderboard(date: string, query: Query, mosqueId: number | null): Promise<unknown> {

@@ -313,7 +313,7 @@ export interface FajrAttendanceStudent {
   halaqa: string;
   halaqaSortOrder: number;
   prayed: boolean;
-  canEdit?: boolean;
+  canEdit: boolean;
 }
 
 export interface FajrLeaderboardRow {
@@ -325,7 +325,6 @@ export interface FajrLeaderboardRow {
   totalFajr: number;
   currentStreak: number;
   prayedToday: boolean;
-  rankTitle: string;
   recitationPages: number;
   recitationCount: number;
   assignmentCount: number;

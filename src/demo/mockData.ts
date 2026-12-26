@@ -359,7 +359,6 @@ export function createDemoFajrLeaderboard(
         totalFajr,
         currentStreak: streak,
         prayedToday,
-        rankTitle: totalFajr >= 40 ? "وسام رجال الفجر 👑" : totalFajr >= 20 ? "بطل الفجر" : totalFajr >= 7 ? "فارس الفجر" : totalFajr >= 3 ? "مبادر الفجر" : "",
         recitationPages: Math.max(0, 72 - student.id),
         recitationCount: Math.max(0, 32 - student.id % 12),
         assignmentCount: Math.max(0, 8 - student.id % 5),
