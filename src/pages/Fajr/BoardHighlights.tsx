@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { BookOpen, ChevronLeft, Flame, Sunrise, Trophy } from "lucide-react";
+import { BookOpen, ChevronLeft, Crown, Sunrise } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { todayLocal } from "../../lib/format/date";
 import type { FajrLeaderboardData } from "../../lib/api";
+import Avatar from "../../shared/Avatar";
 import { formatNumber, type Student } from "./boardRanking";
 
 const verses = [
@@ -39,43 +40,40 @@ function DailyVerse() {
   );
 }
 
-function Spotlight({ students, onSelect }: { students: Student[]; onSelect: (id: number) => void }) {
-  const { t } = useTranslation();
-  // Use the original order to keep the winner consistent as tabs change.
-  const star = students.reduce<Student | undefined>(
-    (best, row) =>
-      !best ||
-      row.currentStreak > best.currentStreak ||
-      (row.currentStreak === best.currentStreak && row.points > best.points)
-        ? row
-        : best,
-    undefined,
-  );
-  if (!star || (star.currentStreak <= 0 && star.points <= 0)) return null;
-  const streak = star.currentStreak > 0;
-  return (
-    <button className="board-spotlight" onClick={() => onSelect(star.id)} aria-haspopup="dialog">
-      <span className="spotlight-icon">{streak ? <Flame size={19} /> : <Trophy size={18} />}</span>
-      <span>{t(streak ? "publicBoard.longest" : "publicBoard.highest")}</span>
-      <strong dir="auto">{star.name}</strong>
-      <b>
-        {streak
-          ? t("common.days", { count: star.currentStreak })
-          : `${formatNumber(star.points)} ${t("fajr.pointsValue", { count: star.points })}`}
-      </b>
-    </button>
-  );
-}
-
 interface Props {
-  board: FajrLeaderboardData;
+  meta: FajrLeaderboardData["meta"];
+  leader: Student | undefined;
   onSelect: (id: number) => void;
   onFilter: () => void;
 }
 
-export default function BoardHighlights({ board, onSelect, onFilter }: Props) {
+function Spotlight({ leader, onSelect }: Pick<Props, "leader" | "onSelect">) {
   const { t } = useTranslation();
-  const { fajrTodayCount: prayed, totalStudentsCount: total } = board.meta;
+  if (!leader) return null;
+  return (
+    <button className="board-spotlight" onClick={() => onSelect(leader.id)} aria-haspopup="dialog">
+      <span className="spotlight-portrait" aria-hidden="true">
+        <Avatar key={leader.avatarUrl} name={leader.name} url={leader.avatarUrl} className="rank-avatar" />
+      </span>
+      <span className="spotlight-student">
+        <strong dir="auto">{leader.name}</strong>
+        <span dir="auto">{leader.halaqa}</span>
+      </span>
+      <span className="spotlight-result">
+        <span className="spotlight-title">
+          <Crown size={15} aria-hidden /> {t("publicBoard.courseLeader")}
+        </span>
+        <span>
+          <b dir="ltr">{formatNumber(leader.points)}</b> {t("fajr.pointsValue", { count: leader.points })}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+export default function BoardHighlights({ meta, leader, onSelect, onFilter }: Props) {
+  const { t } = useTranslation();
+  const { fajrTodayCount: prayed, totalStudentsCount: total } = meta;
   const percent = total > 0 ? Math.min(100, Math.round((prayed / total) * 100)) : 0;
   return (
     <div className="board-highlights">
@@ -110,7 +108,7 @@ export default function BoardHighlights({ board, onSelect, onFilter }: Props) {
         >
           <div style={{ width: `${percent}%` }} />
         </div>
-        <Spotlight students={board.data} onSelect={onSelect} />
+        <Spotlight leader={leader} onSelect={onSelect} />
       </section>
     </div>
   );

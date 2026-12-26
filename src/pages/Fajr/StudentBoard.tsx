@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -134,14 +134,20 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
   const { t } = useTranslation();
   const [tab, setTab] = useState<BoardTab>("points");
   const [sort, setSort] = useState<FajrSort>("prayers");
-  const [selectedId, select] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{ id: number; tab: BoardTab } | null>(null);
   const [query, setQuery] = useState("");
   const [onlyToday, setOnlyToday] = useState(false);
   const [limit, setLimit] = useState(pageSize);
   const list = useRef<HTMLElement>(null);
 
-  const students = useMemo(() => rankStudents(board.data, tab, sort), [board.data, tab, sort]);
-  const selected = selectedId === null ? undefined : students.find((s) => s.id === selectedId);
+  const pointsRanking = useMemo(() => rankStudents(board.data, "points", "prayers"), [board.data]);
+  const students = useMemo(
+    () => (tab === "points" ? pointsRanking : rankStudents(board.data, tab, sort)),
+    [board.data, pointsRanking, tab, sort],
+  );
+  const select = useCallback((id: number) => setSelection({ id, tab }), [tab]);
+  const detailRanking = selection?.tab === "points" ? pointsRanking : students;
+  const selected = selection && detailRanking.find((student) => student.id === selection.id);
   const term = searchKey(query);
   const results =
     term || onlyToday
@@ -172,7 +178,12 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
           {t("publicBoard.refreshError")}
         </p>
       )}
-      <BoardHighlights board={board} onSelect={select} onFilter={showToday} />
+      <BoardHighlights
+        meta={board.meta}
+        leader={pointsRanking[0]}
+        onSelect={(id) => setSelection({ id, tab: "points" })}
+        onFilter={showToday}
+      />
       <nav className="board-tabs" aria-label={t("publicBoard.category")}>
         {tabs.map(([key, Icon, label]) => (
           <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
@@ -244,7 +255,12 @@ function Ranking({ board, stale }: { board: FajrLeaderboardData; stale: boolean 
         </>
       )}
       {selected && (
-        <StudentDetails student={selected} tab={tab} sort={sort} onDismiss={() => select(null)} />
+        <StudentDetails
+          student={selected}
+          tab={selection.tab}
+          sort={sort}
+          onDismiss={() => setSelection(null)}
+        />
       )}
     </div>
   );
