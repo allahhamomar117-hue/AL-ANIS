@@ -4,7 +4,6 @@ import {
   BookOpen,
   CalendarCheck,
   ChevronLeft,
-  CircleCheck,
   Crown,
   Flame,
   Star,
@@ -68,6 +67,11 @@ function Score({ student, tab, sort }: ScoreProps) {
   );
 }
 
+function PrayedTodayBadge() {
+  const { t } = useTranslation();
+  return <span className="fajr-badge">{t("fajr.prayedToday")}</span>;
+}
+
 function Portrait({ student }: { student: Student }) {
   const { t } = useTranslation();
   return (
@@ -107,9 +111,7 @@ export function Podium({
             {student.halaqa}
           </span>
           <Score student={student} tab={tab} sort={sort} />
-          {tab === "fajr" && student.prayedToday && (
-            <CircleCheck className="podium-today" size={17} aria-label={t("publicBoard.today")} />
-          )}
+          {tab === "fajr" && student.prayedToday && <PrayedTodayBadge />}
         </button>
       ))}
     </section>
@@ -136,11 +138,11 @@ export const StudentRow = memo(function StudentRow({
       </span>
       <span className="row-portrait" data-color={student.id % 4}>
         <Avatar name={student.name} url={student.avatarUrl} className="rank-avatar" />
-        {student.prayedToday && <CircleCheck size={16} aria-label={t("publicBoard.today")} />}
       </span>
       <span className="row-person">
         <strong dir="auto">{student.name}</strong>
-        <span dir="auto">{student.halaqa}</span>
+        <span className="row-group" dir="auto">{student.halaqa}</span>
+        {student.prayedToday && <PrayedTodayBadge />}
       </span>
       {tab === "fajr" && (
         <span className="row-detail">
@@ -217,11 +219,7 @@ export function StudentDetails({
             <dd dir="ltr">{formatNumber(student.awqaf_count)}</dd>
           </div>
         </dl>
-        {student.prayedToday && (
-          <span className="fajr-badge">
-            <CircleCheck size={15} /> {t("publicBoard.today")}
-          </span>
-        )}
+        {student.prayedToday && <PrayedTodayBadge />}
       </div>
     </dialog>
   );

@@ -345,7 +345,14 @@
   border-radius: 50px;
   background: color-mix(in srgb, var(--metal) 19%, transparent);
 }
-.podium-today { position: absolute; top: calc(var(--lift) + 14px); inset-inline-end: 14px; color: var(--aqua) }
+.honor-podium:has(.fajr-badge) { padding-bottom: 10px }
+.honor-podium:has(.fajr-badge) .board-score { margin-bottom: 5px }
+.podium-place .fajr-badge {
+  position: absolute;
+  bottom: 0;
+  transform: translateY(50%);
+  box-shadow: 0 0 0 2px var(--surface);
+}
 
 #student-list { scroll-margin-top: 16px }
 .rank-tools { justify-content: space-between; margin: 0 0 14px }
@@ -383,31 +390,29 @@
   animation: dawn-rise .42s ease-out backwards;
 }
 .rank-index { font-weight: 800; text-align: center; font-size: 17px; color: var(--soft) }
-.row-portrait { position: relative; width: 100%; aspect-ratio: 1 }
-.row-portrait svg { position: absolute; inset-inline-end: -2px; bottom: -1px; color: white; fill: #059669; border-radius: 50%; background: #059669 }
+.row-portrait { width: 100%; aspect-ratio: 1 }
 .row-portrait[data-color="1"] .rank-avatar { color: #455897; background: #e3e9ff }
 .row-portrait[data-color="2"] .rank-avatar { color: #835089; background: #f4e5ff }
 .row-portrait[data-color="3"] .rank-avatar { color: #945411; background: #fff0d6 }
-.row-person { display: grid; min-width: 0 }
-.row-person strong, .row-person span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+.row-person { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; min-width: 0 }
+.row-person strong, .row-group { white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
 .row-person strong { font-size: 17px; font-weight: 800 }
-.row-person span, .row-detail, .rank-row .board-arrow { color: var(--soft); font-size: 13px }
+.row-group { flex-basis: 100%; order: 1; text-align: match-parent }
+.row-group, .row-detail, .rank-row .board-arrow { color: var(--soft); font-size: 13px }
 .rank-row .board-score { min-width: 120px; justify-content: end }
 .rank-row .board-score svg { color: var(--aqua) }
 .fajr-badge {
-  margin-top: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--aqua);
-  background: var(--wash);
-  border-radius: 9px;
-  padding: 5px 10px;
+  color: #17633e;
+  background: #e9f8ef;
+  border-radius: 999px;
+  padding: 2px 9px;
   font-size: 12px;
-  line-height: 1.5;
-  font-weight: 800;
+  line-height: 1.6;
+  font-weight: 700;
   white-space: nowrap;
 }
+.dark .fajr-badge { color: #9de8bc; background: #163e31 }
+.details-body .fajr-badge { margin-top: 14px; padding: 4px 12px; font-size: 13px }
 .board-action { margin: 18px auto; border-radius: 12px; font-weight: 800; padding: 10px 22px }
 .today-filter { margin-inline: 0 auto; font-size: 14px }
 .board-warning, .board-empty { color: var(--soft); text-align: center; padding: 24px 0 }
@@ -550,7 +555,7 @@ html:has(.student-details[open]) { overflow: hidden }
   .podium-plate::before { opacity: .09 }
   .podium-name { font-size: clamp(13px, 3.6vw, 16px); min-height: 3.1em; align-content: center }
   .podium-group { font-size: 11px }
-  .podium-today { width: 13px; height: 13px; top: calc(var(--lift) + 7px); inset-inline-end: 5px }
+  .fajr-badge { font-size: 11px; padding: 1px 7px }
   .rank-tools { gap: 9px; flex-wrap: wrap; margin-bottom: 10px }
   .rank-tools h2 { font-size: 16px; gap: 6px }
   .rank-tools h2 span { padding: 1px 6px; font-size: 12px }
@@ -564,7 +569,8 @@ html:has(.student-details[open]) { overflow: hidden }
     border-radius: 16px;
   }
   .rank-index { font-size: 15px }
-  .row-person span { font-size: 11px }
+  .row-group { font-size: 11px; order: 0 }
+  .row-person .fajr-badge { margin-top: 3px }
   .rank-row .board-score { font-size: 11px; gap: 4px }
   .rank-row .board-arrow { width: 14px }
   .rank-row .board-score svg { display: none }
