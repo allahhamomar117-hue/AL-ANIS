@@ -1,5 +1,6 @@
 import AppLoading, { LoadingRedirect } from "./shared/AppLoading";
-import { lazy, Suspense, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useSyncExternalStore, type ReactNode } from "react";
+import { lazyWithTimeout as lazy } from "./shared/lazyWithTimeout";
 import { Routes, Route, useParams } from "react-router-dom";
 
 import ProtectedRoute from "./shared/ProtectedRoute";

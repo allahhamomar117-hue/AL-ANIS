@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/authContext";
+import { LoadTimeoutError } from "../lib/loadTimeout";
 import { ErrorState } from "./QueryState";
 
 /**
@@ -23,18 +24,21 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
   if (error || !user) {
     const status = (error as { status?: number } | null)?.status;
     const unauthorized = status === 401 || status === 403;
+    const timedOut = error instanceof LoadTimeoutError;
 
-    // بلا رمز أصلاً، أو الرمز مرفوض: إلى الدخول.
-    // أما تعذّر الوصول للخادم مع وجود رمز فلا يُخرج المستخدم من جلسته.
-    if (unauthorized || !hasSession) {
+    // انتهاء مهلة استعادة الجلسة لا يعني أن المستخدم سجّل الخروج.
+    if (unauthorized || (!hasSession && !timedOut)) {
       return <LoadingRedirect to="/login" replace state={{ from: location.pathname }} />;
     }
 
-    // خطأ اتصال وليس مصادقة: لا نطرد المستخدم من الجلسة
+    // A timed-out Supabase initialization or shared profile read may still be
+    // pending. Start a fresh client on retry without clearing the saved session.
     return (
       <div className="min-h-screen bg-white dark:bg-dark-light">
-        <ErrorState error={error} onRetry={refresh} />
-        <p className="pb-10 text-center text-xs text-gray-400">{t("state.serverHint")}</p>
+        <ErrorState
+          error={timedOut ? error : new Error(t("state.sessionError"))}
+          onRetry={timedOut ? () => window.location.reload() : refresh}
+        />
       </div>
     );
   }

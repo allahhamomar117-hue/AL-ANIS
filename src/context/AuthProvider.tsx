@@ -23,6 +23,7 @@ import {
   subscribeDemoStore,
 } from "../demo/demoStore";
 import { getSupabase } from "../lib/supabase";
+import { LOAD_TIMEOUT_MS, LoadTimeoutError } from "../lib/loadTimeout";
 
 const supabaseConfigured = Boolean(
   import.meta.env.VITE_SUPABASE_URL?.trim() &&
@@ -61,9 +62,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const timeout = window.setTimeout(() => {
       if (!active) return;
-      setAuthError(new Error("انتهت مهلة استعادة الجلسة"));
+      setAuthError(new LoadTimeoutError());
       setAuthReady(true);
-    }, 25_000);
+    }, LOAD_TIMEOUT_MS);
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
       window.clearTimeout(timeout);
@@ -178,7 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         : sessionUser,
     [sessionUser, displayedMosque],
   );
-  const { isPending, isError, error, refetch } = session;
+  const { isPending, error, refetch } = session;
 
   const selectMosque = useCallback(
     (id: MosqueSelection) => {
@@ -244,16 +245,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading:
         !demo.isDemoMode &&
         supabaseConfigured &&
+        !authError &&
         (!authReady || (Boolean(token) && isPending)),
       error: demo.isDemoMode
         ? null
-        : token
-          ? isError
-            ? error
-            : authError
-          : supabaseConfigured
-            ? new ApiError(401, "يجب تسجيل الدخول")
-            : new Error("Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."),
+        : authError ?? (token ? error : new ApiError(401, "يجب تسجيل الدخول")),
       login,
       logout,
       refresh: () => void refetch(),
@@ -269,7 +265,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authError,
       demo.isDemoMode,
       isPending,
-      isError,
       error,
       refetch,
       login,

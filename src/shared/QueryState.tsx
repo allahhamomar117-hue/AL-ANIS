@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { LoadTimeoutError } from "../lib/loadTimeout";
 
 export { default as LoadingState } from "./AppLoading";
 
@@ -11,7 +12,9 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   const { t } = useTranslation();
-  const message = error instanceof Error ? error.message : t("state.error");
+  const message = error instanceof LoadTimeoutError
+    ? t("state.loadTimeout")
+    : error instanceof Error ? error.message : t("state.error");
 
   /*
    * 403 ليس عطلاً بل حدّ صلاحيات: يقع حين يُفتح رابط لطالب خارج نطاق

@@ -12,6 +12,7 @@ import { currentMosqueId } from "@/lib/api";
 
 import { isDemoMode } from "@/demo/demoStore";
 import { getSupabase } from "@/lib/supabase";
+import { withLoadTimeout } from "@/lib/loadTimeout";
 
 type NewRecord<T extends { id: TribeRecordId }> = Omit<T, "id">;
 type RecordChanges<T extends { id: TribeRecordId }> = Partial<NewRecord<T>>;
@@ -105,11 +106,15 @@ async function request<T>(
   return data as T;
 }
 
+function getRows<T>(table: string, params: Record<string, string> = {}, mosqueId?: number) {
+  return withLoadTimeout(request<T[]>(table, "GET", params, undefined, mosqueId));
+}
+
 function createTableService<T extends { id: TribeRecordId }>(table: string) {
   return {
-    list: (mosqueId?: number) => request<T[]>(table, "GET", {}, undefined, mosqueId),
+    list: (mosqueId?: number) => getRows<T>(table, {}, mosqueId),
     get: async (id: TribeRecordId) => {
-      const rows = await request<T[]>(table, "GET", { id: `eq.${id}` });
+      const rows = await getRows<T>(table, { id: `eq.${id}` });
       return rows[0] ?? null;
     },
     create: async (record: NewRecord<T>) => {
@@ -130,7 +135,7 @@ export const badgesService = createTableService<Badge>("badges");
 const tribeBadgesService = createTableService<TribeBadge>("tribe_badges");
 export const tribeFlagSettingsService = {
   get: async () => {
-    const rows = await request<TribeFlagSettings[]>("tribe_flag_settings", "GET", {
+    const rows = await getRows<TribeFlagSettings>("tribe_flag_settings", {
       id: "eq.1",
     });
     if (!rows[0]) throw new Error("Tribe flag settings (id=1) were not found.");
@@ -169,7 +174,7 @@ export const tribeStudentsService = {
     });
     if (error) throw error;
   },
-  list: () => request<TribeStudent[]>("tribe_students", "GET"),
+  list: () => getRows<TribeStudent>("tribe_students"),
   assign: async (studentId: number, tribeId: TribeRecordId) => {
     const rows = await request<TribeStudent[]>(
       "tribe_students",
@@ -225,7 +230,7 @@ export async function awardBadgeToTribe(
   const [tribe, badge, existingAwards] = await Promise.all([
     tribesService.get(tribeId),
     badgesService.get(badgeId),
-    request<TribeBadge[]>("tribe_badges", "GET", {
+    getRows<TribeBadge>("tribe_badges", {
       tribe_id: `eq.${tribeId}`,
       badge_id: `eq.${badgeId}`,
       limit: "1",

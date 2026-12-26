@@ -6,6 +6,7 @@ import { compareStudentNames } from "../studentOrder";
 import { ApiError, getSelectedMosqueId } from "./client";
 import { isDemoMode } from "../../demo/demoStore";
 import { getSupabase, signInWithIdentifier } from "../supabase";
+import { withLoadTimeout } from "../loadTimeout";
 import { uploadImageToCloudinary } from "../cloudinary";
 import { JUZ_AMMA_SURAH_DATA } from "../surahData";
 import { todayLocal as today } from "../format/date";
@@ -111,7 +112,8 @@ async function currentProfile(): Promise<DbRow> {
   const key = data.session.access_token;
   const pending = profileReads.get(key);
   if (pending) return pending;
-  const request = loadProfile(data.session.user.id).then((row) => {
+  // Expire the shared promise too, so a retry cannot join a stalled read.
+  const request = withLoadTimeout(loadProfile(data.session.user.id)).then((row) => {
     // Short-lived routing hint only. PostgreSQL rechecks permissions on each request.
     setTimeout(() => profileReads.delete(key), 30_000);
     return row;
@@ -146,7 +148,7 @@ async function currentAuthUser(): Promise<AuthUser> {
   const profile = await currentProfile();
   const pending = pendingAuth.get(profile);
   if (pending) return pending;
-  const request = buildAuthUser(profile).finally(() => pendingAuth.delete(profile));
+  const request = withLoadTimeout(buildAuthUser(profile)).finally(() => pendingAuth.delete(profile));
   pendingAuth.set(profile, request);
   return request;
 }
@@ -255,7 +257,8 @@ async function request<T>(
   return await supabaseRequest(method, path, body, query) as T;
 }
 
-const get = <T>(path: string, query?: Query) => request<T>("GET", path, undefined, query);
+const get = <T>(path: string, query?: Query) =>
+  withLoadTimeout(request<T>("GET", path, undefined, query));
 const post = <T>(path: string, body?: unknown, query?: Query) => request<T>("POST", path, body, query);
 const patch = <T>(path: string, body?: unknown, query?: Query) => request<T>("PATCH", path, body, query);
 const put = <T>(path: string, body?: unknown, query?: Query) => request<T>("PUT", path, body, query);
@@ -1729,12 +1732,7 @@ export const authApi = {
     return { token: data.session.access_token, user: await currentAuthUser() };
   },
 
-  me: async () => {
-    if (isDemoMode()) {
-      return await handleDemoApiRequest("GET", "/auth/me", undefined) as { user: AuthUser };
-    }
-    return { user: await currentAuthUser() };
-  },
+  me: () => get<{ user: AuthUser }>("/auth/me"),
 
   logout: async () => {
     if (isDemoMode()) return;
