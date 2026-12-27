@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -77,30 +78,23 @@ export default function SettingsPage() {
 
   return (
     <div
-      className="min-h-screen bg-emerald-50/40 dark:bg-dark-light pt-20 md:pt-24"
+      className="app-page"
       dir={lang === "ar" ? "rtl" : "ltr"}
     >
       {/* MainLayout يوفّر عنصر main، فنستخدم div لتفادي تداخل معالم الصفحة */}
-      <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 md:px-8">
+      <div className="page-stack mx-auto max-w-3xl">
         {/* ===== العنوان ===== */}
-        <header>
-          <h1 className="mb-1 text-2xl font-bold text-gray-800 dark:text-white md:text-4xl">
-            {t("settingsPage.title")}
-          </h1>
-          <p className="text-sm text-gray-600 dark:text-gray-300 md:text-base">
-            {t("settingsPage.subtitle")}
-          </p>
-        </header>
+        <PageHeader title={t("settingsPage.title")} description={t("settingsPage.subtitle")} />
 
         {/* ===== بطاقة الحساب ===== */}
-        <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-dark">
+        <section className="panel">
           <h2 className="mb-5 text-lg font-bold text-gray-800 dark:text-white">
             {t("settingsPage.account.title")}
           </h2>
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
-              <FaUserCircle className="size-14 shrink-0 text-emerald-500/80 dark:text-emerald-400/80" />
+              <FaUserCircle className="size-14 shrink-0 accent" />
 
               <div className="min-w-0">
                 <p className="truncate text-lg font-bold text-gray-800 dark:text-white">
@@ -133,8 +127,7 @@ export default function SettingsPage() {
             <button
               onClick={() => setConfirmLogout(true)}
               disabled={loggingOut}
-              className="flex items-center justify-center gap-2 rounded-xl bg-red-600 px-6 py-3 font-bold
-                text-white shadow-lg transition hover:bg-red-700 disabled:opacity-60"
+              className="btn-danger"
             >
               <FaSignOutAlt />
               {t("settingsPage.account.logout")}
@@ -143,10 +136,10 @@ export default function SettingsPage() {
         </section>
 
         {isSuperAdmin && (
-          <section className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm dark:border-emerald-900 dark:bg-dark">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+          <section className="panel">
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
+              <div className="flex min-w-0 grow basis-40 items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
                   <FaBuilding />
                 </span>
                 <div>
@@ -160,7 +153,7 @@ export default function SettingsPage() {
               </div>
               <button
                 onClick={() => navigate(`/${lang}/mosques`)}
-                className="shrink-0 rounded-xl bg-emerald-700 px-5 py-2 font-bold text-white transition hover:bg-emerald-800"
+                className="btn-primary shrink-0"
               >
                 {t("mosquesPage.openManagement")}
               </button>
@@ -171,10 +164,10 @@ export default function SettingsPage() {
         {/* ===== إعدادات الجامع (الاسم والشعار) — للمدير والسوبر أدمن ===== */}
         {(isSuperAdmin ||
           (user?.role === "ADMIN" && user.adminScope === "MOSQUE")) && (
-          <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-dark">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-dark-light dark:text-gray-300">
+          <section className="panel">
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
+              <div className="flex min-w-0 grow basis-40 items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-dark-light dark:text-gray-300">
                   <FaCog />
                 </span>
                 <div>
@@ -188,7 +181,7 @@ export default function SettingsPage() {
               </div>
               <button
                 onClick={() => navigate(`/${lang}/mosque-settings`)}
-                className="shrink-0 rounded-xl bg-emerald-600 px-5 py-2 font-bold text-white transition hover:bg-emerald-700"
+                className="btn-primary shrink-0"
               >
                 {t("staff.open")}
               </button>
@@ -198,10 +191,10 @@ export default function SettingsPage() {
 
         {/* ===== إدارة الكادر — تظهر للمدير وحده ===== */}
         {canManageUsers && (
-          <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-dark">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-dark-light dark:text-gray-300">
+          <section className="panel">
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
+              <div className="flex min-w-0 grow basis-40 items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-dark-light dark:text-gray-300">
                   <FaUsersCog />
                 </span>
                 <div>
@@ -216,7 +209,7 @@ export default function SettingsPage() {
 
               <button
                 onClick={() => navigate(`/${lang}/staff`)}
-                className="rounded-xl bg-emerald-600 px-5 py-2 font-bold text-white transition hover:bg-emerald-700"
+                className="btn-primary shrink-0"
               >
                 {t("staff.open")}
               </button>
@@ -226,10 +219,10 @@ export default function SettingsPage() {
 
         {/* ===== إدارة الحلقات — تظهر للمدير وحده ===== */}
         {canManageUsers && (
-          <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-dark">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-dark-light dark:text-gray-300">
+          <section className="panel">
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
+              <div className="flex min-w-0 grow basis-40 items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-dark-light dark:text-gray-300">
                   <FaLayerGroup />
                 </span>
                 <div>
@@ -244,7 +237,7 @@ export default function SettingsPage() {
 
               <button
                 onClick={() => navigate(`/${lang}/halaqat`)}
-                className="rounded-xl bg-emerald-600 px-5 py-2 font-bold text-white transition hover:bg-emerald-700"
+                className="btn-primary shrink-0"
               >
                 {t("staff.open")}
               </button>
@@ -253,7 +246,7 @@ export default function SettingsPage() {
         )}
 
         {/* ===== بطاقة التفضيلات ===== */}
-        <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-dark">
+        <section className="panel">
           <h2 className="mb-5 text-lg font-bold text-gray-800 dark:text-white">
             {t("settingsPage.preferences.title")}
           </h2>
@@ -261,8 +254,8 @@ export default function SettingsPage() {
           <div className="divide-y divide-gray-100 dark:divide-gray-700">
             {/* الوضع الليلي */}
             <div className="flex items-center justify-between gap-4 py-4 first:pt-0">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-dark-light dark:text-gray-300">
+              <div className="flex min-w-0 grow basis-40 items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-dark-light dark:text-gray-300">
                   {darkMode ? <FaMoon /> : <FaSun />}
                 </span>
                 <div>
@@ -282,7 +275,7 @@ export default function SettingsPage() {
                 aria-label={t("settingsPage.preferences.darkMode")}
                 onClick={() => setDarkMode(!darkMode)}
                 className={`relative h-7 w-14 shrink-0 rounded-full transition-colors ${
-                  darkMode ? "bg-emerald-500" : "bg-gray-300 dark:bg-gray-600"
+                  darkMode ? "bg-primary" : "bg-gray-300 dark:bg-gray-600"
                 }`}
               >
                 <span
@@ -295,8 +288,8 @@ export default function SettingsPage() {
 
             {/* اللغة */}
             <div className="flex items-center justify-between gap-4 py-4 last:pb-0">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-dark-light dark:text-gray-300">
+              <div className="flex min-w-0 grow basis-40 items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600 dark:bg-dark-light dark:text-gray-300">
                   <FaGlobe />
                 </span>
                 <div>
@@ -311,8 +304,7 @@ export default function SettingsPage() {
 
               <button
                 onClick={toggleLanguage}
-                className="rounded-xl border border-gray-300 px-5 py-2 font-bold text-gray-700 transition
-                  hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-dark-light"
+                className="btn-secondary"
               >
                 {lang === "ar" ? "English" : "العربية"}
               </button>

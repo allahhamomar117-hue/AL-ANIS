@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FaTrophy } from "react-icons/fa";
@@ -256,57 +257,57 @@ const Reports: React.FC = () => {
         className={`grid w-full min-w-0 items-start ${
           tv
             ? "grid-cols-2 content-start gap-x-2 gap-y-0.5 overflow-hidden px-0.5 py-0 lg:gap-x-4"
-            : "mx-auto max-w-6xl grid-cols-1 gap-3 md:grid-cols-2 md:gap-4"
+            : "grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2"
         }`}
       >
         {list.map((student, i) => (
           <div
             key={`${type}-${student.id}`}
             style={delay(Math.min(i, 20) + 8)}
-            className={`group flex h-fit min-w-0 items-center gap-1.5 self-start rounded-md border bg-white/80 backdrop-blur-sm transition-all duration-300 ${enter} ${
+            className={`group flex h-fit min-w-0 items-center self-start transition-all duration-300 ${enter} ${
               tv
-                ? "h-[clamp(2.1rem,2.8vh,2.7rem) border-slate-200/75 px-1.5 py-0.5 shadow-sm ring-1 ring-slate-200/60 dark:border-white/10 dark:bg-slate-900/75 dark:ring-white/10"
-                : "bg-white px-3 py-2 shadow-sm hover:bg-gray-50 dark:border-gray-700 dark:bg-dark dark:hover:bg-dark-light/20"
+                ? "gap-1.5 rounded-md border bg-white/80 backdrop-blur-sm h-[clamp(2.1rem,2.8vh,2.7rem) border-slate-200/75 px-1.5 py-0.5 shadow-sm ring-1 ring-slate-200/60 dark:border-white/10 dark:bg-slate-900/75 dark:ring-white/10"
+                : "panel gap-2 hover:bg-gray-50 sm:gap-3 dark:hover:bg-dark-light/30"
             }`}
           >
             <div
-              className={`flex shrink-0 items-center justify-center rounded-md bg-slate-100 font-black text-slate-700 shadow-inner dark:bg-slate-700 dark:text-slate-100 ${
+              className={`flex shrink-0 items-center justify-center bg-slate-100 font-black text-slate-700 shadow-inner dark:bg-slate-700 dark:text-slate-100 ${
                 tv
-                  ? "h-7 w-7 text-[10px] lg:h-7 lg:w-7 lg:text-[11px]"
-                  : "size-8 text-sm"
+                  ? "h-7 w-7 rounded-md text-[10px] lg:h-7 lg:w-7 lg:text-[11px]"
+                  : "size-8 rounded-xl text-sm"
               }`}
             >
               #{student.rank}
             </div>
 
-            <div className="flex shrink-0 items-center justify-center rounded-sm bg-white p-0.5 shadow-sm dark:bg-slate-800">
+            <div className={tv ? "flex shrink-0 items-center justify-center rounded-sm bg-white p-0.5 shadow-sm dark:bg-slate-800" : "shrink-0"}>
               <Avatar
                 name={student.name}
                 url={student.avatarUrl}
-                className={`shrink-0 rounded-sm ${tv ? "size-7 lg:size-8" : "size-9"}`}
+                className={tv ? "size-7 rounded-sm lg:size-8" : "size-10"}
               />
             </div>
 
             <div className="min-w-0 flex-1 overflow-hidden">
               <h3
-                className={`truncate font-bold leading-none text-slate-900 dark:text-white ${
-                  tv ? "text-[10px] lg:text-xs" : "text-sm"
+                className={`font-bold text-slate-900 dark:text-white ${
+                  tv ? "truncate text-[10px] leading-none lg:text-xs" : "text-sm leading-snug wrap-anywhere"
                 }`}
               >
                 {student.name}
               </h3>
               <p
-                className={`mt-0 truncate leading-none text-slate-500 dark:text-slate-300 ${
-                  tv ? "text-[8px] lg:text-[9px]" : "text-xs"
+                className={`mt-0 truncate text-slate-500 dark:text-slate-300 ${
+                  tv ? "text-[8px] leading-none lg:text-[9px]" : "text-xs"
                 }`}
               >
                 {student.group}
               </p>
             </div>
 
-            <div className="w-16 shrink-0 text-right lg:w-18">
+            <div className={tv ? "w-16 shrink-0 text-right lg:w-18" : "shrink-0 text-end"}>
               <p
-                className={`truncate font-black leading-none text-emerald-600 dark:text-emerald-300 ${
+                className={`truncate font-black leading-none accent ${
                   tv ? "text-xs lg:text-sm" : "text-lg"
                 }`}
               >
@@ -435,7 +436,7 @@ const Reports: React.FC = () => {
               type="button"
               aria-pressed={tvBoard === "points"}
               onClick={() => setTvBoard("points")}
-              className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition ${tvBoard === "points" ? "bg-emerald-700 text-white dark:bg-emerald-300 dark:text-slate-950" : "text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"}`}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition ${tvBoard === "points" ? "bg-primary text-white" : "text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"}`}
             >
               {t("fajr.tvPoints")}
             </button>
@@ -496,27 +497,18 @@ const Reports: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen dark:bg-dark-light p-4 md:p-8 dir-rtl text-right font-['Cairo'] pt-20 md:pt-24">
+    <div className="app-page page-stack">
       {tvMode && tvOverlay}
 
-      {/* Header */}
-      <div className="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold mb-1 dark:text-white">
-            {t("leaderboard.title")}
-          </h1>
-          <p className="text-gray-500 dark:text-gray-300 mt-1">
-            {t("leaderboard.subtitle")}
-          </p>
-        </div>
-
+      <PageHeader title={t("leaderboard.title")} description={t("leaderboard.subtitle")}>
         <div className="flex items-center gap-2">
           {/* فلترة بالدورة — لمن نطاقه أكثر من دورة واحدة */}
           {departmentOptions.length > 1 ? (
             <select
               value={department}
               onChange={(e) => setDepartment(e.target.value as Department | "")}
-              className="rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark px-4 py-2 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+              className="form-field flex-1 sm:flex-none"
+              aria-label={t("leaderboard.filterDepartment")}
             >
               <option value="">{t("leaderboard.filterDepartment")}</option>
               {departmentOptions.map((d) => (
@@ -537,36 +529,28 @@ const Reports: React.FC = () => {
             onClick={enterTv}
             title={t("leaderboard.tv.enter")}
             aria-label={t("leaderboard.tv.enter")}
-            className="rounded-xl border border-gray-300 bg-white p-2.5 text-gray-600 transition hover:border-emerald-400 hover:text-emerald-500
-              dark:border-gray-600 dark:bg-dark dark:text-gray-300"
+            className="btn-secondary size-11 shrink-0 px-0 sm:px-0"
           >
             <Monitor className="size-5" />
           </button>
         </div>
-      </div>
+      </PageHeader>
 
-      {/* Tabs */}
-      <div className="max-w-6xl mx-auto mb-6 bg-white dark:bg-dark border dark:border-gray-700 rounded-xl p-1 shadow-sm">
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { key: "points", label: t("leaderboard.tabs.points") },
-            { key: "attendance", label: t("leaderboard.tabs.attendance") },
-            { key: "recitation", label: t("leaderboard.tabs.recitation") },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setType(tab.key as LeaderboardType)}
-              className={`w-full px-6 py-3 rounded-lg font-medium transition
-            ${
-              type === tab.key
-                ? "bg-emerald-400 text-white shadow-md"
-                : "text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-dark-light/20"
-            }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      <div className="tab-strip">
+        {[
+          { key: "points", label: t("leaderboard.tabs.points") },
+          { key: "attendance", label: t("leaderboard.tabs.attendance") },
+          { key: "recitation", label: t("leaderboard.tabs.recitation") },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            onClick={() => setType(tab.key as LeaderboardType)}
+            className="filter-tab basis-0"
+            aria-pressed={type === tab.key}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {content(false)}

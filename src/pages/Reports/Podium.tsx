@@ -79,6 +79,7 @@ const SIZES = {
   tv: {
     first: {
       avatar: "size-[clamp(3.25rem,7.8vh,5.8rem)]",
+      initials: "text-3xl",
       crown: "text-[clamp(1.2rem,2.8vh,2.2rem)]",
       name: "text-[clamp(1rem,2.4vh,1.6rem)]",
       value: "text-[clamp(1.5rem,4.4vh,3rem)]",
@@ -87,6 +88,7 @@ const SIZES = {
     },
     other: {
       avatar: "size-[clamp(2.8rem,6.8vh,4.8rem)]",
+      initials: "text-2xl",
       crown: "text-[clamp(1rem,2.2vh,1.7rem)]",
       name: "text-[clamp(0.9rem,2vh,1.4rem)]",
       value: "text-[clamp(1.2rem,3.6vh,2.4rem)]",
@@ -98,7 +100,8 @@ const SIZES = {
   },
   page: {
     first: {
-      avatar: "size-16 md:size-24",
+      avatar: "size-14 min-[360px]:size-16 md:size-24",
+      initials: "text-xl md:text-3xl",
       crown: "text-2xl md:text-4xl",
       name: "text-sm md:text-xl",
       value: "text-2xl md:text-4xl",
@@ -106,7 +109,8 @@ const SIZES = {
       pedestal: "h-12 md:h-16",
     },
     other: {
-      avatar: "size-12 md:size-20",
+      avatar: "size-10 min-[360px]:size-12 md:size-20",
+      initials: "text-base md:text-2xl",
       crown: "text-lg md:text-2xl",
       name: "text-xs md:text-lg",
       value: "text-xl md:text-3xl",
@@ -151,7 +155,7 @@ export default function Podium<T extends PodiumStudent>({
       className={`relative isolate w-full min-h-0 overflow-hidden ${
         tv
           ? "shrink-0 px-[0.75vh] pb-[0.5vh] pt-[0.25vh]"
-          : "mx-auto mb-8 max-w-5xl rounded-3xl border border-amber-200/60 px-2 pt-6 shadow-xl md:px-8 md:pt-10 " +
+          : "rounded-2xl border border-amber-200/60 px-2 pt-5 shadow-sm md:px-6 md:pt-8 " +
             "bg-[radial-gradient(ellipse_at_top,#fffbeb_0%,#ffffff_50%,#f1f5f9_100%)] " +
             "dark:border-white/10 dark:shadow-2xl " +
             "dark:bg-[radial-gradient(ellipse_at_top,#1e293b_0%,#0b1220_55%,#05080f_100%)]"
@@ -224,13 +228,13 @@ export default function Podium<T extends PodiumStudent>({
                           name={student.name}
                           url={student.avatarUrl}
                           className={size.avatar}
-                          textClassName={first ? "text-3xl" : "text-2xl"}
+                          textClassName={size.initials}
                         />
                       </div>
                     </div>
 
                     <h2
-                      className={`mt-1 truncate font-black leading-none text-slate-900 dark:text-white ${size.name}`}
+                      className={`mt-1 font-bold text-slate-900 dark:text-white ${size.name} ${tv ? "truncate leading-none" : "line-clamp-2 leading-snug wrap-anywhere"}`}
                     >
                       {student.name}
                     </h2>
@@ -241,7 +245,7 @@ export default function Podium<T extends PodiumStudent>({
                       {valueOf(student)}
                     </div>
                     <div
-                      className={`mt-0.5 truncate font-bold leading-none text-slate-500 dark:text-white/60 ${sizes.caption}`}
+                      className={`mt-1 font-semibold text-gray-600 dark:text-white/80 ${sizes.caption} ${tv ? "truncate leading-none" : "leading-snug text-balance"}`}
                     >
                       {captionOf(student)}
                     </div>

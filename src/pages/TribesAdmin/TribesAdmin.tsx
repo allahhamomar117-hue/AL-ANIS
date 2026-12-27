@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import { LoadingRedirect } from "../../shared/AppLoading";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -320,23 +321,16 @@ export default function TribesAdmin() {
   return (
     <div
       dir="rtl"
-      className="min-h-screen bg-slate-50 pb-12 pt-20 text-slate-800 dark:bg-dark-light dark:text-gray-100 md:pt-24"
+      className="app-page text-slate-800 dark:text-gray-100"
     >
-      <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 md:px-8 md:py-10">
-        <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 dark:border-gray-700 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="mb-2 flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-400">
-              <Flag size={17} /> نظام القبائل
-            </p>
-            <h1 className="text-2xl font-black tracking-normal md:text-3xl">
-              {isGeneralManager ? "لوحة إدارة القبائل" : "منح درع لقبيلة"}
-            </h1>
-            <p className="mt-2 text-sm text-slate-500 dark:text-gray-400">
-              {isGeneralManager
-                ? "إدارة القبائل والأوسمة وتوزيع الطلاب من مكان واحد."
-                : "اختر قبيلة ودرعاً لتسجيل الإنجاز وإضافة الرايات."}
-            </p>
-          </div>
+      <div className="page-stack">
+        <PageHeader
+          eyebrow={<><Flag size={17} /> نظام القبائل</>}
+          title={isGeneralManager ? "لوحة إدارة القبائل" : "منح درع لقبيلة"}
+          description={isGeneralManager
+            ? "إدارة القبائل والأوسمة وتوزيع الطلاب من مكان واحد."
+            : "اختر قبيلة ودرعاً لتسجيل الإنجاز وإضافة الرايات."}
+        >
           {isGeneralManager && (
             <div className="grid grid-cols-2 gap-2 sm:min-w-64">
               <Stat label="القبائل" value={tribes.length} icon={Flag} />
@@ -347,12 +341,12 @@ export default function TribesAdmin() {
               />
             </div>
           )}
-        </header>
+        </PageHeader>
 
         <nav
           role="tablist"
           aria-label="أقسام إدارة القبائل"
-          className="flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-gray-700"
+          className="tab-strip"
         >
           {visibleTabs.map(({ id, label, icon: Icon }) => (
             <button
@@ -362,11 +356,7 @@ export default function TribesAdmin() {
               aria-selected={activeTab === id}
               aria-controls={`tribes-panel-${id}`}
               onClick={() => setActiveTab(id)}
-              className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition ${
-                activeTab === id
-                  ? "border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300"
-                  : "border-transparent text-slate-500 hover:text-slate-800 dark:text-gray-400 dark:hover:text-white"
-              }`}
+              className="filter-tab"
             >
               <Icon size={17} />
               {label}
@@ -378,12 +368,12 @@ export default function TribesAdmin() {
           id={`tribes-panel-${activeTab}`}
           role="tabpanel"
           aria-labelledby={`tribes-tab-${activeTab}`}
-          className="grid gap-6 xl:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.7fr)]"
+          className="grid gap-3 sm:gap-4 xl:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.7fr)]"
         >
           {activeTab === "tribes" && (
             <>
               <form
-                className="h-fit space-y-4 rounded-lg border border-slate-200 bg-white p-5 dark:border-gray-700 dark:bg-dark"
+                className="h-fit space-y-4 panel"
                 onSubmit={(event) => {
                   event.preventDefault();
                   saveTribe.mutate({
@@ -469,7 +459,7 @@ export default function TribesAdmin() {
                 {saveTribe.isError && <InlineError error={saveTribe.error} />}
               </form>
 
-              <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-gray-700 dark:bg-dark">
+              <div className="surface overflow-hidden">
                 <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-gray-700">
                   <h2 className="font-bold">القبائل المسجلة</h2>
                   <span className="text-sm text-slate-500">
@@ -564,7 +554,7 @@ export default function TribesAdmin() {
           {activeTab === "badges" && (
             <>
               <form
-                className="h-fit space-y-4 rounded-lg border border-slate-200 bg-white p-5 dark:border-gray-700 dark:bg-dark"
+                className="h-fit space-y-4 panel"
                 onSubmit={(event) => {
                   event.preventDefault();
                   saveBadge.mutate({
@@ -643,7 +633,7 @@ export default function TribesAdmin() {
                 {saveBadge.isError && <InlineError error={saveBadge.error} />}
               </form>
 
-              <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-gray-700 dark:bg-dark">
+              <div className="surface overflow-hidden">
                 <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-gray-700">
                   <h2 className="font-bold">الأوسمة والدروع</h2>
                   <span className="text-sm text-slate-500">
@@ -734,7 +724,7 @@ export default function TribesAdmin() {
           )}
 
           {activeTab === "students" && (
-            <div className="xl:col-span-2 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-gray-700 dark:bg-dark">
+            <div className="xl:col-span-2 surface overflow-hidden">
               <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 dark:border-gray-700 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="font-bold">توزيع الطلاب على القبائل</h2>
@@ -750,7 +740,7 @@ export default function TribesAdmin() {
                     tribes.length === 0
                   }
                   onClick={() => saveAssignments.mutate(changedAssignments)}
-                  className="inline-flex items-center justify-center gap-2 rounded-md bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="btn-primary"
                 >
                   {saveAssignments.isPending ? (
                     <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -880,7 +870,7 @@ export default function TribesAdmin() {
           {activeTab === "award" && (
             <div className="xl:col-span-2 grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)]">
               <form
-                className="space-y-5 rounded-lg border border-slate-200 bg-white p-5 dark:border-gray-700 dark:bg-dark"
+                className="space-y-5 panel"
                 onSubmit={(event) => {
                   event.preventDefault();
                   awardBadge.mutate(awardForm);
@@ -969,7 +959,7 @@ export default function TribesAdmin() {
                     badges.length === 0 ||
                     !awardForm.note.trim()
                   }
-                  className="inline-flex items-center justify-center gap-2 rounded-md bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="btn-primary"
                 >
                   <Award size={17} />
                   {awardBadge.isPending
@@ -1001,7 +991,7 @@ export default function TribesAdmin() {
                 />
               ) : (
                 <form
-                  className="max-w-3xl space-y-5 rounded-lg border border-slate-200 bg-white p-5 dark:border-gray-700 dark:bg-dark"
+                  className="max-w-3xl space-y-5 panel"
                   onSubmit={(event) => {
                     event.preventDefault();
                     saveFlagSettings.mutate(settingsChanges);
@@ -1054,7 +1044,7 @@ export default function TribesAdmin() {
                       saveFlagSettings.isPending ||
                       Object.keys(settingsChanges).length === 0
                     }
-                    className="inline-flex items-center justify-center gap-2 rounded-md bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="btn-primary"
                   >
                     <Save size={16} />
                     {saveFlagSettings.isPending
@@ -1071,8 +1061,7 @@ export default function TribesAdmin() {
   );
 }
 
-const inputClass =
-  "w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:border-gray-600 dark:bg-gray-800 dark:text-white";
+const inputClass = "form-field w-full";
 const iconButtonClass =
   "inline-flex size-9 items-center justify-center rounded-md text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-emerald-300";
 
@@ -1086,7 +1075,7 @@ function Stat({
   icon: typeof Flag;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-md border border-slate-200 bg-white px-3 py-2.5 dark:border-gray-700 dark:bg-dark">
+    <div className="panel flex items-center gap-3">
       <span className="flex size-9 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
         <Icon size={17} />
       </span>
@@ -1142,7 +1131,7 @@ function FormActions({
       <button
         type="submit"
         disabled={saving}
-        className="inline-flex flex-1 items-center justify-center gap-2 rounded-md bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-60"
+        className="btn-primary flex-1"
       >
         {editing ? <Save size={16} /> : <Plus size={16} />}
         {saving ? "جارٍ الحفظ..." : editing ? "حفظ التعديلات" : "إضافة"}

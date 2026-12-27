@@ -180,8 +180,7 @@ export default function QuickPointsModal({
     setStudentId("");
   };
 
-  const fieldClass =
-    "w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark-light px-4 py-3 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400";
+  const fieldClass = "form-field w-full";
 
   // عبر بوابة إلى body: شريط التنقّل يستخدم backdrop-blur، وأي عنصر بمرشّح
   // يصبح الحاوية المرجعية لأبنائه fixed، فتُحسب inset-0 داخله بدل الشاشة.
@@ -203,9 +202,9 @@ export default function QuickPointsModal({
         <div className="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1 dark:bg-dark-light">
           <button
             onClick={() => switchOperation("add")}
-            className={`flex items-center justify-center gap-2 rounded-lg py-2 font-bold transition ${
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition ${
               operation === "add"
-                ? "bg-emerald-500 text-white shadow"
+                ? "bg-primary text-white shadow-sm"
                 : "text-gray-600 dark:text-gray-300"
             }`}
           >
@@ -214,7 +213,7 @@ export default function QuickPointsModal({
           </button>
           <button
             onClick={() => switchOperation("deduct")}
-            className={`flex items-center justify-center gap-2 rounded-lg py-2 font-bold transition ${
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition ${
               operation === "deduct"
                 ? "bg-red-500 text-white shadow"
                 : "text-gray-600 dark:text-gray-300"
@@ -314,10 +313,10 @@ export default function QuickPointsModal({
                 key={preset}
                 type="button"
                 onClick={() => setAmount(preset)}
-                className={`flex-1 rounded-lg py-1.5 text-sm font-bold transition ${
+                className={`min-h-11 flex-1 rounded-xl text-sm font-bold transition ${
                   amount === preset
                     ? operation === "add"
-                      ? "bg-emerald-500 text-white shadow"
+                      ? "bg-primary text-white shadow-sm"
                       : "bg-red-500 text-white shadow"
                     : "bg-gray-100 text-gray-700 hover:bg-emerald-100 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-emerald-900/40"
                 }`}
@@ -375,7 +374,7 @@ export default function QuickPointsModal({
                 onClick={() => setReason(preset)}
                 className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
                   reason === preset
-                    ? "bg-emerald-500 text-white shadow"
+                    ? "bg-primary text-white shadow-sm"
                     : "bg-gray-100 text-gray-700 hover:bg-emerald-100 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-emerald-900/40"
                 }`}
               >
@@ -409,7 +408,7 @@ export default function QuickPointsModal({
           <button
             onClick={onClose}
             disabled={pending}
-            className="rounded-xl bg-gray-200 px-4 py-2 text-gray-800 transition hover:bg-gray-300 disabled:opacity-50 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
+            className="btn-secondary"
           >
             {t("quickPoints.close")}
           </button>
@@ -417,11 +416,7 @@ export default function QuickPointsModal({
           <button
             onClick={submit}
             disabled={!valid || pending}
-            className={`rounded-xl px-5 py-2 font-bold text-white transition disabled:opacity-50 ${
-              operation === "add"
-                ? "bg-emerald-600 hover:bg-emerald-700"
-                : "bg-red-600 hover:bg-red-700"
-            }`}
+            className={operation === "add" ? "btn-primary" : "btn-danger"}
           >
             {pending ? t("state.saving") : t("quickPoints.save")}
           </button>

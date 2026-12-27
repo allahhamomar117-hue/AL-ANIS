@@ -54,10 +54,10 @@ export default function PopupAttendanceRecord({ session, onClose }: Props) {
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-dark w-full max-w-sm rounded-xl p-5 shadow-lg transition-colors duration-300 m-4"
+        className="bg-white dark:bg-dark w-full max-w-sm rounded-2xl p-4 shadow-lg transition-colors duration-300 m-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-xl font-bold text-primary text-center mb-1">
+        <h2 className="text-xl font-bold accent text-center mb-1">
           {t("popupAttendance.title")}
         </h2>
 
@@ -73,11 +73,7 @@ export default function PopupAttendanceRecord({ session, onClose }: Props) {
           </label>
           <select
             disabled={available.length === 0}
-            className="w-full border dark:border-gray-600
-            bg-white dark:bg-dark-light
-            text-gray-800 dark:text-white
-            rounded-lg px-3 py-2
-            disabled:bg-gray-100 dark:disabled:bg-dark-dark"
+            className="form-field w-full disabled:bg-gray-100 dark:disabled:bg-dark-dark"
             value={selectedStudent}
             onChange={(e) =>
               setSelectedStudent(
@@ -113,11 +109,7 @@ export default function PopupAttendanceRecord({ session, onClose }: Props) {
           <button
             onClick={onClose}
             disabled={addStudent.isPending}
-            className="flex-1 border dark:border-gray-600
-            rounded-lg py-2
-            text-gray-600 dark:text-gray-300
-            hover:bg-gray-100 dark:hover:bg-dark-dark
-            transition disabled:opacity-50"
+            className="btn-secondary flex-1"
           >
             {t("common.cancel")}
           </button>
@@ -127,8 +119,7 @@ export default function PopupAttendanceRecord({ session, onClose }: Props) {
             onClick={() =>
               selectedStudent !== "" && addStudent.mutate(selectedStudent)
             }
-            className="flex-1 bg-primary text-white rounded-lg py-2
-                       disabled:opacity-50 hover:bg-primary-dark transition"
+            className="btn-primary flex-1"
           >
             {addStudent.isPending
               ? t("popupAttendance.saving")

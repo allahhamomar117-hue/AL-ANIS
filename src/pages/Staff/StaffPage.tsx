@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -53,25 +54,16 @@ export default function StaffPage() {
 
   return (
     <div
-      className="min-h-screen bg-emerald-50/40 pt-20 dark:bg-dark-light md:pt-24"
+      className="app-page"
       dir={lang === "ar" ? "rtl" : "ltr"}
     >
-      <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 md:px-8">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="mb-1 text-2xl font-bold text-gray-800 dark:text-white md:text-4xl">
-              {t("staff.title")}
-            </h1>
-            <p className="text-sm text-gray-600 dark:text-gray-300 md:text-base">
-              {t("staff.subtitle")}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
+      <div className="page-stack">
+        <PageHeader title={t("staff.title")} description={t("staff.subtitle")}>
+          <div className="grid grid-cols-2 gap-2 sm:max-w-[66%] sm:flex sm:flex-wrap sm:justify-end">
             {(isSuperAdmin || user?.role === "ADMIN") && (
               <button
                 onClick={() => setForm({ role: "ADMIN" })}
-                className="flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 font-bold text-white shadow transition hover:bg-amber-700"
+                className="btn-secondary"
               >
                 <FaUserShield />
                 {t("staff.addManager")}
@@ -79,14 +71,14 @@ export default function StaffPage() {
             )}
             <button
               onClick={() => setForm({ role: "TEACHER" })}
-              className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 font-bold text-white shadow transition hover:bg-emerald-700"
+              className="btn-primary"
             >
               <FaUserPlus />
               {t("staff.addTeacher")}
             </button>
             <button
               onClick={() => setForm({ role: "SUPERVISOR" })}
-              className="flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 font-bold text-white shadow transition hover:bg-sky-700"
+              className="btn-secondary"
             >
               <FaUserTie />
               {t("staff.addSupervisor")}
@@ -94,14 +86,13 @@ export default function StaffPage() {
             {/* حساب شاشة العرض في المسجد — لوحة الصدارة وحدها، للقراءة فقط */}
             <button
               onClick={() => setForm({ role: "VIEWER" })}
-              className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 font-bold text-white shadow transition hover:bg-violet-700"
+              className="btn-secondary"
             >
               <FaTv />
               {t("staff.addViewer")}
             </button>
             {/*
-              تعيين مدير دورة — ترقية حسابٍ قائم لا إنشاء حساب، ولونه
-              يطابق رقاقة دور «مدير» في القائمة أسفل الصفحة.
+              تعيين مدير دورة — ترقية حسابٍ قائم لا إنشاء حساب.
 
               للمدير العام وحده: مدير الدورة لا يعيّن نظيراً له على دورته،
               وهذا ليس إخفاءً تجميلياً — كل قائمته كادرُ دورته الواحدة،
@@ -111,14 +102,14 @@ export default function StaffPage() {
             {isSuperAdmin && (
               <button
                 onClick={() => setAssigningManager(true)}
-                className="flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 font-bold text-white shadow transition hover:bg-amber-700"
+                className="btn-secondary"
               >
                 <FaUserShield />
                 {t("staff.addDepartmentManager")}
               </button>
             )}
           </div>
-        </header>
+        </PageHeader>
 
         {staff.isPending ? (
           <LoadingState />
@@ -132,11 +123,11 @@ export default function StaffPage() {
             {t("staff.empty")}
           </p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="page-stack">
             {list.map((member) => (
               <li
                 key={member.id}
-                className="flex flex-col gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-dark sm:flex-row sm:items-center sm:justify-between"
+                className="panel flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -200,7 +191,7 @@ export default function StaffPage() {
                     onClick={() =>
                       setForm({ role: member.role, editing: member })
                     }
-                    className="flex items-center gap-2 rounded-xl bg-gray-100 px-3 py-2 text-sm font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-gray-700"
+                    className="btn-secondary"
                   >
                     <FaEdit />
                     {t("staff.edit")}

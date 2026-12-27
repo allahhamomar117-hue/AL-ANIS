@@ -44,21 +44,21 @@ export default function StudentProfile() {
   const stats = data.stats;
 
   return (
-    <div className="min-h-screen bg-emerald-50/30 dark:bg-dark-light/30 pt-20 md:pt-24" dir="rtl">
-      <main className="max-w-[1000px] mx-auto px-4 md:px-6 py-6 space-y-5">
+    <div className="app-page" dir="rtl">
+      <div className="page-stack">
         {/* ===== Header ===== */}
-        <div className="bg-white dark:bg-dark-light rounded-2xl p-4 md:p-6 flex items-center gap-4 shadow-sm">
+        <div className="panel flex items-center gap-3">
           <Avatar
             name={student.name}
             url={student.avatarUrl}
             className="size-14 md:size-20"
             textClassName="text-lg md:text-2xl"
           />
-          <div className="flex-1 flex flex-col md:flex-row md:justify-between md:items-center">
-            <h1 className="text-lg md:text-2xl font-bold text-emerald-800 dark:text-emerald-400">
+          <div className="flex min-w-0 flex-1 flex-col wrap-anywhere md:flex-row md:items-center md:justify-between">
+            <h1 className="text-lg font-bold text-gray-900 min-[360px]:text-xl sm:text-2xl dark:text-white">
               {student.name}
             </h1>
-            <p className="text-sm md:text-base text-emerald-600 dark:text-emerald-300 mt-1 md:mt-0">
+            <p className="text-sm md:text-base accent mt-1 md:mt-0">
               {student.halaqa || t("common.none")}
             </p>
             <p className="text-gray-400 dark:text-gray-300 text-[11px] md:text-sm mt-1 md:mt-0">
@@ -100,8 +100,8 @@ export default function StudentProfile() {
         </div>
 
         {/* ===== Tabs ===== */}
-        <div className="bg-white dark:bg-dark-light rounded-2xl p-4 shadow-md">
-          <div className="flex gap-2 border-b dark:border-gray-600 mb-4 overflow-x-auto scrollbar-hide">
+        <div className="panel">
+          <div className="tab-strip mb-3">
             <TabButton
               label={t("studentProfile.tabs.info")}
               active={activeTab === "info"}
@@ -133,7 +133,7 @@ export default function StudentProfile() {
             {activeTab === "points" && <PointsTab studentId={studentId} />}
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }
@@ -152,17 +152,17 @@ function StatCard({
   note?: string;
 }) {
   return (
-    <div className="bg-white dark:bg-dark-light rounded-xl p-2 md:p-3 flex gap-2 md:gap-3 items-center text-sm md:text-base shadow hover:shadow-lg transition-shadow">
-      <div className="w-8 h-8 md:w-10 md:h-10 rounded-lg bg-emerald-100 dark:bg-emerald-700 flex items-center justify-center text-emerald-700 dark:text-white text-base md:text-xl">
+    <div className="panel flex flex-col gap-2 text-sm sm:flex-row sm:items-center md:text-base">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-light text-lg accent dark:bg-emerald-950">
         {icon}
       </div>
-      <div className="truncate">
-        <div className="text-xs md:text-sm text-emerald-600 dark:text-emerald-300 truncate">
+      <div className="min-w-0 wrap-anywhere">
+        <div className="text-xs accent md:text-sm">
           {label}
         </div>
-        <div className="font-medium truncate dark:text-white">{value}</div>
+        <div className="font-medium dark:text-white">{value}</div>
         {note && (
-          <div className="truncate text-[10px] md:text-xs text-gray-400 dark:text-gray-500">
+          <div className="text-xs text-gray-600 dark:text-gray-300">
             {note}
           </div>
         )}
@@ -183,12 +183,8 @@ function TabButton({
   return (
     <button
       onClick={onClick}
-      className={`px-3 md:px-4 py-2 text-sm md:text-base font-bold whitespace-nowrap transition-all
-        ${
-          active
-            ? "border-b-4 border-emerald-500 text-emerald-700 dark:text-emerald-400"
-            : "text-gray-500 dark:text-gray-300 hover:text-emerald-600 dark:hover:text-emerald-400"
-        }`}
+      className="filter-tab"
+      aria-pressed={active}
     >
       {label}
     </button>
@@ -277,7 +273,7 @@ function RecitationTab({ studentId }: { studentId: number }) {
             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
               {t("studentProfile.recitation.grade")}:
             </span>
-            <span className="font-bold text-emerald-600 dark:text-emerald-300">
+            <span className="font-bold accent">
               {t(`recitationRegistration.ratings.${row.rating === "needs" ? "average" : row.rating}`)}
             </span>
           </div>

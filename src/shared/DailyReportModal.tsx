@@ -196,7 +196,7 @@ export default function DailyReportModal({ onClose }: { onClose: () => void }) {
           <select
             value={halaqaId}
             onChange={(e) => setHalaqaId(e.target.value === "" ? "" : Number(e.target.value))}
-            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-400 dark:border-gray-600 dark:bg-dark-light dark:text-white"
+            className="form-field w-full"
           >
             <option value="">{t("dailyReport.chooseHalaqa")}</option>
             {halaqat.map((halaqa) => (
@@ -287,7 +287,7 @@ export default function DailyReportModal({ onClose }: { onClose: () => void }) {
                 type="button"
                 onClick={() => void downloadImage(report.data.halaqa.name)}
                 disabled={exporting}
-                className="flex items-center gap-2 rounded-xl border border-gray-300 px-5 py-2.5 font-bold text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-dark-light"
+                className="btn-secondary"
               >
                 {exporting ? <Spinner /> : <FaDownload />}
                 {exporting ? t("dailyReport.preparing") : t("dailyReport.downloadImage")}
@@ -296,7 +296,7 @@ export default function DailyReportModal({ onClose }: { onClose: () => void }) {
                 type="button"
                 onClick={() => void shareOnWhatsApp(report.data.halaqa.name)}
                 disabled={exporting}
-                className="flex items-center gap-2 rounded-xl bg-[#25D366] px-6 py-2.5 font-bold text-white shadow transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn-primary"
               >
                 {exporting ? <Spinner /> : <FaWhatsapp className="text-lg" />}
                 {exporting ? t("dailyReport.preparing") : t("dailyReport.share")}
@@ -408,7 +408,7 @@ function ReportSheet({ data, print }: { data: DailyReport; print?: boolean }) {
             {/* الشريط الأخضر: يسار البطاقة فيزيائياً في الاتجاهين معاً */}
             <span
               aria-hidden
-              className="absolute bottom-4 left-0 top-4 w-1.5 rounded-full bg-emerald-600"
+              className="absolute bottom-4 left-0 top-4 w-1.5 rounded-full bg-primary"
             />
             <div className="shrink-0 rounded-xl border border-gray-200 bg-white p-2">
               <img

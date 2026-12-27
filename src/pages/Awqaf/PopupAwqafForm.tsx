@@ -96,8 +96,7 @@ export default function PopupAwqafForm({
     }
   };
 
-  const fieldClass =
-    "w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark-light px-4 py-3 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400";
+  const fieldClass = "form-field w-full";
   const labelClass =
     "mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-300";
 
@@ -107,7 +106,7 @@ export default function PopupAwqafForm({
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-600 dark:bg-dark"
+        className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl sm:p-6 dark:border-gray-600 dark:bg-dark"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -241,9 +240,9 @@ export default function PopupAwqafForm({
                   aria-pressed={active}
                   aria-label={t("awqaf.juzOption", { number })}
                   title={t("awqaf.juzOption", { number })}
-                  className={`h-10 rounded-lg border text-sm font-bold tabular-nums transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                  className={`h-11 rounded-xl border text-sm font-bold tabular-nums transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
                     active
-                      ? "border-emerald-600 bg-emerald-600 text-white shadow"
+                      ? "border-primary bg-primary text-white shadow"
                       : "border-gray-200 bg-white text-gray-700 hover:border-emerald-300 hover:bg-emerald-50 dark:border-gray-600 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-emerald-900/30"
                   }`}
                 >
@@ -289,7 +288,7 @@ export default function PopupAwqafForm({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-gray-300 px-5 py-2.5 font-bold text-gray-700 transition hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-dark-light"
+            className="btn-secondary"
           >
             {t("common.cancel")}
           </button>
@@ -297,7 +296,7 @@ export default function PopupAwqafForm({
             type="button"
             onClick={() => void submit()}
             disabled={!valid || create.isPending}
-            className="rounded-xl bg-emerald-600 px-6 py-2.5 font-bold text-white shadow transition hover:bg-emerald-700 disabled:opacity-50"
+            className="btn-primary"
           >
             {create.isPending ? t("state.saving") : t("awqaf.save")}
           </button>

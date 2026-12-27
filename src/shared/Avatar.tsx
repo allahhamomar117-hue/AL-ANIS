@@ -41,7 +41,7 @@ export default function Avatar({ name, url, className = "size-10", textClassName
     <div
       aria-label={name}
       className={`${base} flex items-center justify-center bg-emerald-50 font-bold
-        text-emerald-600 dark:bg-emerald-700 dark:text-emerald-50 ${textClassName ?? "text-sm"}`}
+        text-primary dark:bg-primary dark:text-emerald-50 ${textClassName ?? "text-sm"}`}
     >
       {initialsOf(name)}
     </div>

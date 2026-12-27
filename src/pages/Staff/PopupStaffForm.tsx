@@ -256,8 +256,7 @@ export default function PopupStaffForm({
     }
   };
 
-  const fieldClass =
-    "w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark-light px-4 py-3 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400";
+  const fieldClass = "form-field w-full";
 
   return createPortal(
     <div
@@ -265,7 +264,7 @@ export default function PopupStaffForm({
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-600 dark:bg-dark"
+        className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl sm:p-6 dark:border-gray-600 dark:bg-dark"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -294,9 +293,7 @@ export default function PopupStaffForm({
           <label className="mb-1 block text-sm font-semibold text-gray-700 dark:text-gray-300">
             {t("staff.role")}
           </label>
-          <div
-            className={`grid gap-2 rounded-xl bg-gray-100 p-1 dark:bg-dark-light ${canCreateManagers ? "grid-cols-4" : "grid-cols-3"}`}
-          >
+          <div className="tab-strip">
             {(canCreateManagers
               ? (["ADMIN", "TEACHER", "SUPERVISOR", "VIEWER"] as const)
               : (["TEACHER", "SUPERVISOR", "VIEWER"] as const)
@@ -305,11 +302,8 @@ export default function PopupStaffForm({
                 key={option}
                 type="button"
                 onClick={() => setRole(option)}
-                className={`rounded-lg py-2 text-sm font-bold transition ${
-                  role === option
-                    ? "bg-emerald-500 text-white shadow"
-                    : "text-gray-600 dark:text-gray-300"
-                }`}
+                className="filter-tab"
+                aria-pressed={role === option}
               >
                 {t(`roles.${option}`)}
               </button>
@@ -336,7 +330,7 @@ export default function PopupStaffForm({
                   setAdminScope("MOSQUE");
                   setDepartments([...DEPARTMENTS]);
                 }}
-                className="mt-1 accent-emerald-600"
+                className="mt-1 accent-primary"
               />
               <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
                 {t("staff.mosqueAdmin")}
@@ -356,7 +350,7 @@ export default function PopupStaffForm({
                     setDepartments([]);
                   }
                 }}
-                className="mt-1 accent-emerald-600"
+                className="mt-1 accent-primary"
               />
               <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
                 {t("staff.sectionAdmin")}
@@ -466,7 +460,7 @@ export default function PopupStaffForm({
               checked={showTeaching}
               onChange={(event) => setTeachingEnabled(event.target.checked)}
               disabled={showTeaching && hasOutsideAssignedCircle}
-              className="size-4 accent-emerald-600"
+              className="size-4 accent-primary"
             />
             {t("staff.teachesCirclesToo")}
           </label>
@@ -500,11 +494,8 @@ export default function PopupStaffForm({
                       title={
                         locked ? t("staff.outsideTeachingLocked") : undefined
                       }
-                      className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-70 ${
-                        halaqaIds.includes(h.id)
-                          ? "bg-emerald-500 text-white shadow"
-                          : "bg-gray-100 text-gray-700 hover:bg-emerald-100 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-emerald-900/40"
-                      }`}
+                      className="filter-tab max-w-full whitespace-normal wrap-anywhere aria-[pressed=false]:bg-gray-100 dark:aria-[pressed=false]:bg-dark-light"
+                      aria-pressed={halaqaIds.includes(h.id)}
                     >
                       {h.department
                         ? `${h.name} - ${t(`departments.${h.department}`)}`
@@ -532,7 +523,7 @@ export default function PopupStaffForm({
               type="checkbox"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
-              className="size-4 accent-emerald-600"
+              className="size-4 accent-primary"
             />
             {t("staff.accountActive")}
           </label>
@@ -551,7 +542,7 @@ export default function PopupStaffForm({
               type="button"
               onClick={() => setConfirmingDelete(true)}
               disabled={pending}
-              className="me-auto flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
+              className="me-auto btn-danger"
             >
               <FaTrash />
               {t("staff.deleteAccount")}
@@ -562,7 +553,7 @@ export default function PopupStaffForm({
             type="button"
             onClick={onClose}
             disabled={pending}
-            className="rounded-xl bg-gray-200 px-4 py-2 text-gray-800 transition hover:bg-gray-300 disabled:opacity-50 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
+            className="btn-secondary"
           >
             {t("common.cancel")}
           </button>
@@ -570,7 +561,7 @@ export default function PopupStaffForm({
             type="button"
             onClick={() => void submit()}
             disabled={!valid || pending}
-            className="rounded-xl bg-emerald-600 px-5 py-2 font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+            className="btn-primary"
           >
             {pending ? t("state.saving") : t("staff.save")}
           </button>
@@ -608,7 +599,7 @@ export default function PopupStaffForm({
                 type="button"
                 onClick={() => setConfirmingDelete(false)}
                 disabled={deleteUser.isPending}
-                className="rounded-xl bg-gray-200 px-4 py-2 text-gray-800 transition hover:bg-gray-300 disabled:opacity-50 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
+                className="btn-secondary"
               >
                 {t("common.cancel")}
               </button>
@@ -616,7 +607,7 @@ export default function PopupStaffForm({
                 type="button"
                 onClick={() => void remove()}
                 disabled={deleteUser.isPending}
-                className="flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2 font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
+                className="btn-danger"
               >
                 <FaTrash />
                 {deleteUser.isPending

@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Check, Search, Sunrise } from "lucide-react";
@@ -87,35 +88,31 @@ export default function FajrAttendancePage() {
   const progress = total ? (prayedCount / total) * 100 : 0;
 
   return (
-    <div className="min-h-screen px-4 pb-10 pt-20 font-['Cairo'] text-slate-800 dark:text-slate-100 md:px-8 md:pt-24">
-      <div className="mx-auto max-w-5xl">
-        <header className="mb-6 flex flex-col gap-5 border-b border-amber-200/70 pb-6 dark:border-amber-100/10 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="flex items-center gap-2 text-sm font-bold text-amber-700 dark:text-amber-300">
-              <Sunrise className="size-5" /> {t("fajr.managerEyebrow")}
-            </p>
-            <h1 className="mt-2 text-3xl font-black">{t("fajr.title")}</h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {t("fajr.managerSubtitle")}
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:flex">
-            <label className="relative flex h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 dark:border-white/10 dark:bg-slate-900">
-              <CalendarDays className="size-4 shrink-0 text-amber-600 dark:text-amber-300" />
+    <div className="app-page text-gray-800 dark:text-gray-100">
+      <div className="page-stack">
+        <PageHeader
+          title={t("fajr.title")}
+          description={t("fajr.managerSubtitle")}
+          eyebrow={<><Sunrise className="size-5" />{t("fajr.managerEyebrow")}</>}
+        >
+          <div className="grid gap-2 min-[390px]:grid-cols-[1.2fr_1fr] sm:flex">
+            <label className="flex min-w-0 items-center gap-2">
+              <CalendarDays className="size-5 shrink-0 accent" />
               <span className="sr-only">{t("fajr.date")}</span>
               <input
                 aria-label={t("fajr.date")}
                 type="date"
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
-                className="min-w-0 bg-transparent text-sm outline-none"
+                dir="ltr"
+                className="form-field h-11 w-full tabular-nums sm:w-44"
               />
             </label>
             <select
               aria-label={t("fajr.filterHalaqa")}
               value={halaqaId}
               onChange={(event) => setHalaqaId(event.target.value)}
-              className="h-11 min-w-36 rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-white/10 dark:bg-slate-900"
+              className="form-field sm:max-w-44"
             >
               <option value="">{t("fajr.allHalaqat")}</option>
               {halaqaOptions.map((halaqa) => (
@@ -125,10 +122,10 @@ export default function FajrAttendancePage() {
               ))}
             </select>
           </div>
-        </header>
+        </PageHeader>
 
         <section
-          className="mb-5 border-b border-slate-200 pb-5 dark:border-white/10"
+          className="panel"
           aria-label={t("fajr.dailyGoal")}
         >
           <div className="mb-2 flex items-center justify-between gap-3">
@@ -141,21 +138,21 @@ export default function FajrAttendancePage() {
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
             <div
-              className="h-full rounded-full bg-linear-to-r from-amber-300 via-orange-400 to-emerald-500 transition-[width] duration-500"
+              className="h-full rounded-full bg-primary transition-[width] duration-500"
               style={{ width: `${progress}%` }}
             />
           </div>
         </section>
 
-        <div className="mb-4 flex h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 dark:border-white/10 dark:bg-slate-900">
-          <Search className="size-4 text-slate-400" />
+        <div className="relative">
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 accent" />
           <input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t("fajr.search")}
             aria-label={t("fajr.search")}
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
+            className="form-field w-full ps-10"
           />
         </div>
 
@@ -169,7 +166,7 @@ export default function FajrAttendancePage() {
         ) : visibleStudents.length === 0 ? (
           <EmptyState message={t("fajr.noStudents")} />
         ) : (
-          <ul className="divide-y divide-slate-200 dark:divide-white/10">
+          <ul className="card-grid">
             {visibleStudents.map((student) => (
               <FajrStudentRow
                 key={student.id}
@@ -204,7 +201,7 @@ function FajrStudentRow({
 }) {
   const { t } = useTranslation();
   return (
-    <li className="flex min-h-17 items-center gap-3 py-2.5">
+    <li className="panel flex items-center gap-3">
       <Avatar
         name={student.name}
         url={student.avatarUrl}
@@ -222,7 +219,7 @@ function FajrStudentRow({
         disabled={busy || !student.canEdit}
         aria-label={t("fajr.attendanceFor", { name: student.name })}
         aria-pressed={student.prayed}
-        className={`grid size-11 shrink-0 place-items-center rounded-lg border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:opacity-60 ${student.prayed ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-300/25 dark:bg-emerald-300/10 dark:text-emerald-200" : "border-slate-200 bg-white text-slate-400 hover:border-amber-300 hover:text-amber-700 dark:border-white/10 dark:bg-slate-900 dark:text-slate-500"}`}
+        className={`grid size-11 shrink-0 place-items-center rounded-xl border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:focus-visible:outline-emerald-300 disabled:opacity-60 ${student.prayed ? "border-primary bg-primary text-white" : "border-slate-200 bg-white text-slate-400 hover:border-amber-300 hover:text-amber-700 dark:border-white/10 dark:bg-slate-900 dark:text-slate-500"}`}
       >
         {student.prayed ? (
           <Check className="size-5" />

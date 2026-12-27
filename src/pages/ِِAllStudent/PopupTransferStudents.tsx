@@ -30,7 +30,7 @@ export function PopupTransferStudents({
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-dark rounded-2xl p-6 w-11/12 max-w-md shadow-lg border dark:border-gray-600"
+        className="bg-white dark:bg-dark rounded-2xl w-11/12 max-w-md p-4 sm:p-6 shadow-lg border dark:border-gray-600"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-xl font-bold text-emerald-700 dark:text-emerald-400 mb-4 text-center">
@@ -48,7 +48,7 @@ export function PopupTransferStudents({
           value={halaqaId}
           onChange={(e) => setHalaqaId(e.target.value === "" ? "" : Number(e.target.value))}
           disabled={transferring}
-          className="w-full min-h-[48px] mb-6 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark px-4 py-3 text-base text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-50"
+          className="form-field mb-6 w-full disabled:opacity-50"
         >
           <option value="">{t("popupTransferStudents.choose")}</option>
           {halaqat.map((h) => (
@@ -68,14 +68,14 @@ export function PopupTransferStudents({
           <button
             onClick={onClose}
             disabled={transferring}
-            className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600 transition disabled:opacity-50"
+            className="btn-secondary"
           >
             {t("common.cancel")}
           </button>
           <button
             onClick={() => halaqaId !== "" && onTransfer(halaqaId)}
             disabled={transferring || halaqaId === ""}
-            className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold transition disabled:opacity-50"
+            className="btn-primary"
           >
             {transferring ? t("state.loading") : t("popupTransferStudents.submit")}
           </button>

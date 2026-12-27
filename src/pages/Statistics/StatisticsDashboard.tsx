@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -63,19 +64,14 @@ export default function StatisticsDashboard() {
 
   return (
     <div
-      className="min-h-screen bg-emerald-50/40 pt-20 dark:bg-dark-light md:pt-24"
+      className="app-page"
       dir={lang === "ar" ? "rtl" : "ltr"}
     >
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 md:px-8">
-        <header>
-          <h1 className="mb-1 flex items-center gap-2 text-2xl font-bold text-gray-800 dark:text-white md:text-4xl">
-            <FaChartLine className="text-emerald-600 dark:text-emerald-400" />
-            {t("statistics.title")}
-          </h1>
-          <p className="text-sm text-gray-600 dark:text-gray-300 md:text-base">
-            {t("statistics.subtitle")}
-          </p>
-        </header>
+      <div className="page-stack">
+        <PageHeader
+          title={<><FaChartLine className="accent" />{t("statistics.title")}</>}
+          description={t("statistics.subtitle")}
+        />
 
         {isSuperAdmin && (
           <DepartmentTabs value={department} onChange={setDepartment} />
@@ -124,7 +120,7 @@ function DepartmentTabs({
     <div
       role="tablist"
       aria-label={t("statistics.filter.label")}
-      className="flex flex-wrap gap-2 rounded-2xl bg-white p-2 shadow-sm dark:bg-dark"
+      className="tab-strip"
     >
       {options.map((option) => {
         const selected = option.key === value;
@@ -135,11 +131,7 @@ function DepartmentTabs({
             role="tab"
             aria-selected={selected}
             onClick={() => onChange(option.key)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-              selected
-                ? "bg-emerald-600 text-white shadow"
-                : "text-gray-600 hover:bg-emerald-50 dark:text-gray-300 dark:hover:bg-dark-light"
-            }`}
+            className="filter-tab"
           >
             {option.label}
           </button>
@@ -164,7 +156,7 @@ function StatisticsContent({
   return (
     <>
       {/* ===== بطاقات الأرقام الكلّية ===== */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         <StatCard
           icon={FaBookOpen}
           label={t("statistics.cards.pages")}
@@ -229,8 +221,8 @@ function StatCard({
   hint: string;
 }) {
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-dark">
-      <div className="mb-3 flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+    <div className="panel">
+      <div className="mb-3 flex items-center gap-2 accent">
         <Icon className="text-lg" />
         <span className="text-sm font-semibold text-gray-600 dark:text-gray-300">
           {label}
@@ -266,7 +258,7 @@ function ChartPanel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-dark">
+    <section className="panel">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-lg font-bold text-gray-800 dark:text-white">
@@ -328,16 +320,13 @@ function RecitationChart({
   const shown = series.period;
 
   const toggle = (
-    <div className="flex shrink-0 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-dark-light">
+    <div className="tab-strip sm:shrink-0">
       {(["monthly", "daily"] as const).map((option) => (
         <button
           key={option}
           onClick={() => onPeriodChange(option)}
-          className={`rounded-lg px-3 py-1.5 text-sm font-bold transition ${
-            period === option
-              ? "bg-white text-gray-800 shadow dark:bg-dark dark:text-white"
-              : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
-          }`}
+          className="filter-tab"
+          aria-pressed={period === option}
         >
           {t(`statistics.period.${option}`)}
         </button>
@@ -456,16 +445,13 @@ function AttendanceChart({
   const shown = series.period;
 
   const toggle = (
-    <div className="flex shrink-0 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-dark-light">
+    <div className="tab-strip sm:shrink-0">
       {(["monthly", "daily"] as const).map((option) => (
         <button
           key={option}
           onClick={() => onPeriodChange(option)}
-          className={`rounded-lg px-3 py-1.5 text-sm font-bold transition ${
-            period === option
-              ? "bg-white text-gray-800 shadow dark:bg-dark dark:text-white"
-              : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
-          }`}
+          className="filter-tab"
+          aria-pressed={period === option}
         >
           {t(`statistics.period.${option}`)}
         </button>
@@ -601,16 +587,13 @@ function AwqafChart({ stats }: { stats: Stats["awqafStats"] }) {
   }));
 
   const toggle = (
-    <div className="flex shrink-0 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-dark-light">
+    <div className="tab-strip sm:shrink-0">
       {(["month", "year"] as const).map((option) => (
         <button
           key={option}
           onClick={() => setGrain(option)}
-          className={`rounded-lg px-3 py-1.5 text-sm font-bold transition ${
-            grain === option
-              ? "bg-white text-gray-800 shadow dark:bg-dark dark:text-white"
-              : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
-          }`}
+          className="filter-tab"
+          aria-pressed={grain === option}
         >
           {t(`statistics.grain.${option}`)}
         </button>

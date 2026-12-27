@@ -32,8 +32,7 @@ function PopupLogIn({ open, setOpen }: PopupLogInProps) {
         <div className="flex gap-4 mt-6 w-full">
           <button
             onClick={() => navigate("/LogInEnter")}
-            className="flex-1 py-3 text-lg rounded-xl bg-emerald-500 text-white hover:bg-emerald-600 transition
-              flex items-center justify-center gap-3"
+            className="btn-primary flex-1"
           >
             <FaSignInAlt className="text-xl" />
             تسجيل الدخول
@@ -41,8 +40,7 @@ function PopupLogIn({ open, setOpen }: PopupLogInProps) {
 
           <button
             onClick={() => setOpen(false)}
-            className="flex-1 py-3 text-lg rounded-xl border border-gray-300 hover:bg-gray-200
-             dark:hover:bg-zinc-800 transition"
+            className="btn-secondary flex-1"
           >
             إلغاء
           </button>

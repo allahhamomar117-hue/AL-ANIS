@@ -54,10 +54,7 @@ export function PopupDeleteStudent({
           <button
             onClick={onClose}
             disabled={deleting}
-            className="px-4 py-2
-            bg-gray-200 dark:bg-gray-700
-            text-gray-800 dark:text-white
-            rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600 transition disabled:opacity-50"
+            className="btn-secondary"
           >
             {t("popupDeleteStudent.cancel")}
           </button>
@@ -65,9 +62,7 @@ export function PopupDeleteStudent({
           <button
             onClick={onDelete}
             disabled={deleting}
-            className="px-4 py-2
-            bg-red-600 text-white
-            rounded-xl hover:bg-red-700 transition disabled:opacity-50"
+            className="btn-danger"
           >
             {deleting ? t("popupDeleteStudent.deleting") : t("popupDeleteStudent.delete")}
           </button>

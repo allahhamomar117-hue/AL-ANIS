@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
@@ -133,24 +134,16 @@ export default function MosquesPage() {
 
   return (
     <div
-      className="min-h-screen bg-emerald-50/40 pt-20 dark:bg-dark-light md:pt-24"
+      className="app-page"
       dir={lang === "ar" ? "rtl" : "ltr"}
     >
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 md:px-8">
-        <header className="flex flex-wrap items-end justify-between gap-4 border-b border-emerald-900/10 pb-5 dark:border-gray-700">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              {t("mosquesPage.title")}
-            </h1>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-              {t("mosquesPage.subtitle")}
-            </p>
-          </div>
+      <div className="page-stack">
+        <PageHeader title={t("mosquesPage.title")} description={t("mosquesPage.subtitle")}>
           <div className="flex flex-wrap gap-2">
             {activeMosque?.slug !== "al-anis" && (
               <button
                 onClick={backToAnis}
-                className="flex items-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-bold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-dark dark:text-gray-100"
+                className="btn-secondary"
               >
                 <FaExchangeAlt />
                 {t("mosquesPage.backToAnis")}
@@ -158,15 +151,15 @@ export default function MosquesPage() {
             )}
             <button
               onClick={() => setDialogOpen(true)}
-              className="flex items-center gap-2 rounded-md bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800"
+              className="btn-primary"
             >
               <FaPlus />
               {t("mosquesPage.add")}
             </button>
           </div>
-        </header>
+        </PageHeader>
 
-        <div className="overflow-x-auto border-y border-gray-200 dark:border-gray-700">
+        <div className="surface overflow-x-auto">
           <table className="w-full min-w-190 border-collapse text-start text-sm">
             <thead className="bg-gray-100 text-xs uppercase text-gray-600 dark:bg-dark dark:text-gray-300">
               <tr>
@@ -229,7 +222,7 @@ export default function MosquesPage() {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => manageMosque(mosque)}
-                        className="whitespace-nowrap rounded-md bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                        className="btn-primary whitespace-nowrap"
                       >
                         {t("mosquesPage.manage")}
                       </button>
@@ -311,7 +304,7 @@ export default function MosquesPage() {
                   }
                   required
                   maxLength={160}
-                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-600 dark:bg-dark-light"
+                  className="form-field w-full"
                 />
               </label>
               <label className="space-y-1.5">
@@ -331,7 +324,7 @@ export default function MosquesPage() {
                   required
                   pattern="[a-z0-9]+(-[a-z0-9]+)*"
                   dir="ltr"
-                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-600 dark:bg-dark-light"
+                  className="form-field w-full"
                 />
               </label>
               <div className="space-y-1.5">
@@ -375,7 +368,7 @@ export default function MosquesPage() {
                   }
                   required
                   maxLength={160}
-                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-600 dark:bg-dark-light"
+                  className="form-field w-full"
                 />
               </label>
               <label className="space-y-1.5 sm:col-span-2">
@@ -393,21 +386,21 @@ export default function MosquesPage() {
                   maxLength={200}
                   autoComplete="new-password"
                   dir="ltr"
-                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-600 dark:bg-dark-light"
+                  className="form-field w-full"
                 />
               </label>
               <footer className="flex justify-end gap-2 border-t border-gray-200 pt-4 sm:col-span-2 dark:border-gray-700">
                 <button
                   type="button"
                   onClick={() => setDialogOpen(false)}
-                  className="rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold dark:border-gray-600"
+                  className="btn-secondary"
                 >
                   {t("common.cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={working || logoBusy}
-                  className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  className="btn-primary"
                 >
                   {working
                     ? t("mosquesPage.creating")

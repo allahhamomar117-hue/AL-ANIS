@@ -105,7 +105,7 @@ export default function DepartmentsField({
                 type="checkbox"
                 checked={checked}
                 onChange={() => toggle(dept)}
-                className="size-4 shrink-0 accent-emerald-600"
+                className="size-4 shrink-0 accent-primary"
               />
               <span className="text-sm font-semibold text-gray-800 dark:text-white">
                 {t(`departments.${dept}`)}

@@ -28,14 +28,14 @@ export default function Dashboard() {
   });
 
   return (
-    <div className="min-h-screen bg-white dark:bg-dark-light px-4 pb-6 md:p-6 rtl transition-colors duration-300 pt-20 md:pt-24">
+    <div className="app-page page-stack">
       {/* ===== Top Stats — تُحجب عن المشرف ===== */}
       {isPending ? (
         <LoadingState />
       ) : isError ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : isSupervisor ? null : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-6">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <StatCard
             title={t("dashboard.stats.halaqas.title")}
             value={`${data.halaqat ?? 0} ${t("dashboard.stats.halaqas.unit")}`}
@@ -64,7 +64,7 @@ export default function Dashboard() {
       )}
 
       {/* ===== Recent Activities ===== */}
-      <div className="bg-white dark:bg-dark rounded-xl p-6 shadow-sm transition-colors duration-300">
+      <div className="panel">
         <h3 className="text-xl font-bold mb-4 text-gray-800 dark:text-white">
           {t("dashboard.recentActivities.title")}
         </h3>
@@ -100,7 +100,7 @@ export default function Dashboard() {
                   c >= (data?.recentActivity.length ?? 0) ? ACTIVITIES_STEP : c + ACTIVITIES_STEP
                 )
               }
-              className="px-4 py-2 text-sm font-semibold rounded-lg text-primary hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200"
+              className="btn-secondary"
             >
               {visibleCount >= (data?.recentActivity.length ?? 0)
                 ? t("dashboard.recentActivities.showLess")
@@ -128,16 +128,14 @@ function StatCard({
 }) {
   return (
     <div
-      className="bg-white dark:bg-dark rounded-xl p-6 shadow-sm
-                 flex justify-between items-center
-                 transition-colors duration-300"
+      className="panel flex flex-col-reverse justify-between gap-2 sm:flex-row sm:items-center"
     >
       <div>
         <p className="text-gray-500 dark:text-gray-400 text-sm">{title}</p>
         <h2 className="text-lg font-bold text-gray-800 dark:text-white">{value}</h2>
-        <span className="text-primary text-sm">{note}</span>
+        <span className="accent text-sm">{note}</span>
       </div>
-      <div className="text-4xl text-primary">{icon}</div>
+      <div className="text-2xl accent sm:text-3xl">{icon}</div>
     </div>
   );
 }
@@ -156,19 +154,18 @@ function Activity({
   time: string;
 }) {
   return (
-    <div className="flex items-start gap-4 mb-6 last:mb-0">
+    <div className="mb-4 flex items-start gap-3 last:mb-0">
       <div
         className="w-10 h-10 flex items-center justify-center shrink-0
-                   rounded-full bg-primary-light
-                   text-primary-dark"
+                   rounded-full bg-primary-light text-primary-dark dark:bg-emerald-950 dark:text-emerald-300"
       >
         {icon}
       </div>
 
-      <div className="flex-1">
-        <div className="flex justify-between gap-2">
+      <div className="min-w-0 flex-1 wrap-anywhere">
+        <div className="flex flex-wrap justify-between gap-2">
           <h4 className="font-semibold text-gray-800 dark:text-white">{title}</h4>
-          <span className="text-sm text-gray-400 dark:text-gray-500 whitespace-nowrap">
+          <span className="whitespace-nowrap text-xs text-gray-600 dark:text-gray-300">
             {time}
           </span>
         </div>

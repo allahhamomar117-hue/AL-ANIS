@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -164,50 +165,37 @@ export default function AwqafExams() {
     }
   };
 
-  const chipClass = (active: boolean) =>
-    `rounded-xl px-4 py-2 text-sm font-bold transition ${
-      active
-        ? "bg-emerald-600 text-white shadow"
-        : "bg-white text-gray-700 hover:bg-gray-100 dark:bg-dark dark:text-gray-200 dark:hover:bg-gray-700"
-    }`;
-
   return (
     <div
-      className="min-h-screen bg-emerald-50/40 pt-20 dark:bg-dark-light md:pt-24"
+      className="app-page"
       dir={lang === "ar" ? "rtl" : "ltr"}
     >
-      <div className="mx-auto max-w-5xl space-y-6 px-4 py-10 md:px-8">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="mb-1 flex items-center gap-2 text-2xl font-bold text-gray-800 dark:text-white md:text-4xl">
-              <FaCertificate className="text-emerald-600 dark:text-emerald-400" />
-              {t("awqaf.title")}
-            </h1>
-            <p className="text-sm text-gray-600 dark:text-gray-300 md:text-base">
-              {t("awqaf.subtitle")}
-            </p>
-          </div>
-
+      <div className="page-stack">
+        <PageHeader
+          title={<><FaCertificate className="accent" />{t("awqaf.title")}</>}
+          description={t("awqaf.subtitle")}
+        >
           {!isAllMosques && (
             <button
               onClick={() => setAdding(true)}
-              className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 font-bold text-white shadow transition hover:bg-emerald-700"
+              className="btn-primary"
             >
               <FaPlus />
               {t("awqaf.add")}
             </button>
           )}
-        </header>
+        </PageHeader>
 
         {/* ===== الفلاتر ===== */}
-        <div className="space-y-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-dark">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-gray-600 dark:text-gray-300">
-              {t("awqaf.filterStatus")}
-            </span>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <span id="awqaf-filter" className="text-sm font-semibold text-gray-600 dark:text-gray-300">
+            {t("awqaf.filterStatus")}
+          </span>
+          <div role="group" aria-labelledby="awqaf-filter" className="tab-strip">
             <button
               onClick={() => setStatus("")}
-              className={chipClass(status === "")}
+              className="filter-tab"
+              aria-pressed={status === ""}
             >
               {t("awqaf.all")}
             </button>
@@ -215,7 +203,8 @@ export default function AwqafExams() {
               <button
                 key={option}
                 onClick={() => setStatus(option)}
-                className={chipClass(status === option)}
+                className="filter-tab"
+                aria-pressed={status === option}
               >
                 {t(`awqafStatuses.${option}`)}
               </button>
@@ -234,7 +223,7 @@ export default function AwqafExams() {
         ) : groups.length === 0 ? (
           <EmptyState message={t("awqaf.empty")} icon="🎓" />
         ) : (
-          <div className="space-y-4">
+          <div className="page-stack">
             {groups.map((group) => (
               <MonthSection
                 key={group.month}
@@ -279,7 +268,7 @@ export default function AwqafExams() {
               <button
                 type="button"
                 onClick={() => setDeleting(null)}
-                className="rounded-xl border border-gray-300 px-5 py-2.5 font-bold text-gray-700 transition hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-dark-light"
+                className="btn-secondary"
               >
                 {t("common.cancel")}
               </button>
@@ -287,7 +276,7 @@ export default function AwqafExams() {
                 type="button"
                 onClick={() => void confirmDelete(deleting)}
                 disabled={remove.isPending}
-                className="rounded-xl bg-red-600 px-6 py-2.5 font-bold text-white shadow transition hover:bg-red-700 disabled:opacity-50"
+                className="btn-danger"
               >
                 {remove.isPending ? t("state.deleting") : t("common.delete")}
               </button>
@@ -330,7 +319,7 @@ function MonthSection({
   const panelId = `awqaf-month-${group.month}`;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-700 dark:bg-dark">
+    <section className="surface overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
@@ -341,7 +330,7 @@ function MonthSection({
             ? t("awqaf.collapseHint", { month: label })
             : t("awqaf.expandHint", { month: label })
         }
-        className={`flex w-full items-center gap-3 px-4 py-4 text-start transition hover:bg-emerald-50/60 dark:hover:bg-dark-light ${
+        className={`flex w-full items-center gap-2 p-3 text-start sm:gap-3 sm:p-4 transition hover:bg-emerald-50/60 dark:hover:bg-dark-light ${
           open ? "bg-emerald-50/40 dark:bg-dark-light/50" : ""
         }`}
       >
@@ -356,7 +345,7 @@ function MonthSection({
           }`}
         />
 
-        <span className="flex-1 truncate font-bold text-gray-800 dark:text-white">
+        <span className="min-w-0 flex-1 wrap-anywhere font-bold text-gray-800 dark:text-white">
           {t("awqaf.sectionTitle", { month: label })}
         </span>
 
@@ -385,7 +374,7 @@ function MonthSection({
             <button
               type="button"
               onClick={onToggle}
-              className="flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-sm font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-dark-light dark:text-gray-200 dark:hover:bg-gray-700"
+              className="btn-secondary"
             >
               <FaChevronDown className="rotate-180 text-xs" />
               {t("awqaf.collapseSection")}
@@ -421,8 +410,8 @@ function RecordsTable({
 
   return (
     <div className="overflow-x-auto border-t border-gray-100 dark:border-gray-700">
-      <table className="w-full min-w-180 text-sm">
-        <thead className="bg-gray-50 text-gray-600 dark:bg-dark-light dark:text-gray-300">
+      <table className="block w-full text-sm md:table">
+        <thead className="bg-gray-50 text-gray-600 max-md:sr-only dark:bg-dark-light dark:text-gray-300">
           <tr>
             <th className="px-4 py-3 text-start font-bold">
               {t("awqaf.student")}
@@ -443,22 +432,21 @@ function RecordsTable({
             )}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="block md:table-row-group">
           {records.map((record) => (
             <tr
               key={record.id}
-              className="border-t border-gray-100 dark:border-gray-700"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-gray-100 p-3 first:border-t-0 md:table-row dark:border-gray-700"
             >
-              <td className="px-4 py-3">
-                <div className="flex items-center gap-3">
+              <td className="md:px-4 md:py-3">
+                <div className="flex items-center gap-2">
                   <Avatar
                     name={record.studentName}
                     url={record.studentAvatarUrl}
-                    className="size-9"
-                    textClassName="text-xs"
+                    className="size-10"
                   />
                   <div className="min-w-0">
-                    <p className="truncate font-bold text-gray-800 dark:text-white">
+                    <p className="wrap-anywhere font-bold text-gray-800 dark:text-white">
                       {record.studentName}
                     </p>
                     <p className="truncate text-xs text-gray-500 dark:text-gray-400">
@@ -468,7 +456,7 @@ function RecordsTable({
                 </div>
               </td>
 
-              <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
+              <td className="col-span-2 wrap-anywhere text-gray-700 md:px-4 md:py-3 dark:text-gray-300">
                 {record.halaqa || t("common.none")}
                 {readOnly && record.mosqueName && (
                   <p className="text-xs font-bold text-sky-700 dark:text-sky-300">
@@ -481,9 +469,10 @@ function RecordsTable({
                * الأجزاء شاراتٌ في صفّ واحد مع مجموع نقاطها: النتيجة تنطبق
                * عليها كلها دفعةً واحدة، فلا معنى لصفّ مستقلّ لكل جزء.
                */}
-              <td className="px-4 py-3">
+              <td className="col-span-2 md:px-4 md:py-3">
+                <span className="mb-1 block text-xs text-gray-600 md:hidden dark:text-gray-300">{t("awqaf.juzList")}</span>
                 {record.juzList.length ? (
-                  <div className="flex max-w-56 flex-wrap items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1 md:max-w-56">
                     {record.juzList.map((number) => (
                       <span
                         key={number}
@@ -511,9 +500,9 @@ function RecordsTable({
                 )}
               </td>
 
-              <td className="px-4 py-3">
+              <td className="col-start-2 row-start-1 md:px-4 md:py-3">
                 <span
-                  className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLES[record.status]}`}
+                  className={`inline-block rounded-full px-2 py-1 text-xs font-bold whitespace-nowrap ${STATUS_STYLES[record.status]}`}
                 >
                   {t(`awqafStatuses.${record.status}`)}
                 </span>
@@ -526,14 +515,14 @@ function RecordsTable({
                * بلا حذف السجل.
                */}
               {!readOnly && (
-                <td className="px-4 py-3">
+                <td className="col-span-2 md:px-4 md:py-3">
                   <div className="flex flex-wrap gap-2">
                     {record.status !== "passed" && (
                       <button
                         onClick={() => onSetStatus(record, "passed")}
                         disabled={pending}
                         title={t("awqaf.markPassed")}
-                        className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/20 dark:text-emerald-300"
+                        className="btn-primary grow"
                       >
                         <FaCheck />
                         {t("awqafStatuses.passed")}
@@ -545,7 +534,7 @@ function RecordsTable({
                         onClick={() => onSetStatus(record, "failed")}
                         disabled={pending}
                         title={t("awqaf.markFailed")}
-                        className="flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-50 dark:bg-red-900/20 dark:text-red-400"
+                        className="btn-danger grow whitespace-nowrap"
                       >
                         <FaTimes />
                         {t("awqafStatuses.failed")}
@@ -557,7 +546,7 @@ function RecordsTable({
                         onClick={() => onSetStatus(record, "nominated")}
                         disabled={pending}
                         title={t("awqaf.markNominated")}
-                        className="flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 disabled:opacity-50 dark:bg-dark-light dark:text-gray-200"
+                        className="btn-secondary grow"
                       >
                         <FaUndo />
                         {t("awqafStatuses.nominated")}
@@ -567,7 +556,8 @@ function RecordsTable({
                     <button
                       onClick={() => onDelete(record)}
                       title={t("common.delete")}
-                      className="flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-600 transition hover:bg-red-100 hover:text-red-700 dark:bg-dark-light dark:text-gray-300"
+                      aria-label={t("common.delete")}
+                      className="btn-secondary size-11 px-0 hover:text-red-700 sm:px-0 dark:hover:text-red-300"
                     >
                       <FaTrashAlt />
                     </button>

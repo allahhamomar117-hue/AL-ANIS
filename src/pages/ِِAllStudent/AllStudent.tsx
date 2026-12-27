@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import { useEffect, useState } from "react";
 import {
   MdVisibility,
@@ -202,13 +203,6 @@ export default function AllStudent() {
     }
   };
 
-  const chipClass = (active: boolean) =>
-    `whitespace-nowrap min-h-[40px] px-4 py-2 rounded-full text-sm font-bold transition active:scale-95 ${
-      active
-        ? "bg-emerald-500 text-white"
-        : "bg-white dark:bg-dark border dark:border-gray-600 text-emerald-700 dark:text-white hover:bg-emerald-50 dark:hover:bg-dark-light"
-    }`;
-
   const renderBody = () => {
     if (studentsQuery.isPending) return <LoadingState />;
     if (studentsQuery.isError) {
@@ -226,7 +220,7 @@ export default function AllStudent() {
     return (
       <>
         {/* ===== DESKTOP TABLE ===== */}
-        <div className="hidden md:block bg-white dark:bg-dark rounded-2xl border dark:border-gray-600 overflow-hidden">
+        <div className="surface hidden overflow-x-auto md:block">
           <table className="w-full text-right">
             <thead>
               <tr className="bg-emerald-50 dark:bg-dark-light text-emerald-700 dark:text-white text-sm border-b dark:border-gray-600">
@@ -238,7 +232,7 @@ export default function AllStudent() {
                       onChange={toggleAllVisible}
                       aria-label={t("allStudents.selectAll")}
                       title={t("allStudents.selectAll")}
-                      className="size-5 accent-emerald-500 cursor-pointer"
+                      className="size-5 shrink-0 cursor-pointer accent-primary dark:scheme-dark"
                     />
                   </th>
                 )}
@@ -267,7 +261,7 @@ export default function AllStudent() {
                         checked={selection.has(s.id)}
                         onChange={() => toggleStudent(s.id)}
                         aria-label={`${t("allStudents.select")} ${s.name}`}
-                        className="size-5 accent-emerald-500 cursor-pointer"
+                        className="size-5 shrink-0 cursor-pointer accent-primary dark:scheme-dark"
                       />
                     </td>
                   )}
@@ -285,7 +279,7 @@ export default function AllStudent() {
                           </span>
                           {s.status === "archived" && <ArchivedBadge />}
                         </div>
-                        <div className="text-xs text-emerald-700/70 dark:text-gray-400">
+                        <div className="text-xs text-gray-600 dark:text-gray-300">
                           #{s.code}
                           {isAllMosques && s.mosqueName && (
                             <MosqueTag name={s.mosqueName} />
@@ -314,36 +308,35 @@ export default function AllStudent() {
         </div>
 
         {/* ===== MOBILE CARDS ===== */}
-        <div className="md:hidden space-y-5">
+        <div className="page-stack md:hidden">
           {students.map((s) => (
             <div
               key={s.id}
-              className="bg-white dark:bg-dark rounded-2xl border dark:border-gray-600 shadow-sm p-4"
+              className="panel"
             >
-              <div className="flex items-center gap-3 pb-3 border-b dark:border-gray-700">
+              <div className="flex items-center gap-2 border-b border-gray-200 pb-3 dark:border-gray-700">
                 {canManageStudents && (
                   <input
                     type="checkbox"
                     checked={selection.has(s.id)}
                     onChange={() => toggleStudent(s.id)}
                     aria-label={`${t("allStudents.select")} ${s.name}`}
-                    className="size-5 accent-emerald-500 cursor-pointer"
+                    className="size-5 shrink-0 cursor-pointer accent-primary dark:scheme-dark"
                   />
                 )}
                 <Avatar
                   name={s.name}
                   url={s.avatarUrl}
-                  className="size-12"
-                  textClassName="text-lg"
+                  className="size-10 sm:size-11"
                 />
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1 wrap-anywhere">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-gray-800 dark:text-white">
                       {s.name}
                     </span>
                     {s.status === "archived" && <ArchivedBadge />}
                   </div>
-                  <div className="text-xs text-emerald-700/70 dark:text-gray-400">
+                  <div className="text-xs text-gray-600 dark:text-gray-300">
                     {t("allStudents.studentNumber")} {s.code}
                     {isAllMosques && s.mosqueName && (
                       <MosqueTag name={s.mosqueName} />
@@ -376,17 +369,14 @@ export default function AllStudent() {
 
   return (
     <div
-      className="bg-emerald-50/40 dark:bg-dark-light min-h-screen pt-20 md:pt-24"
+      className="app-page"
       dir={i18n.language === "ar" ? "rtl" : "ltr"}
     >
-      <main className="max-w-[1200px] mx-auto px-4 md:px-10 pb-10 space-y-6 md:space-y-8">
-        {/* ===== HEADER ===== */}
-        <div className="flex flex-col md:flex-row justify-between gap-4 items-start md:items-center">
-          <div>
-            <h1 className="mb-2 text-2xl font-bold text-gray-800 dark:text-white md:text-4xl">
-              {t("allStudents.title")}
-            </h1>
-            <p className="text-gray-600 dark:text-gray-300 text-sm md:text-base">
+      <div className="page-stack">
+        <PageHeader
+          title={t("allStudents.title")}
+          description={
+            <>
               {canAddStudents
                 ? t("allStudents.subtitle")
                 : (current.halaqaName ?? t("allStudents.readOnlySubtitle"))}
@@ -395,20 +385,19 @@ export default function AllStudent() {
                   ({t("allStudents.total")}: {total})
                 </span>
               )}
-            </p>
-          </div>
-
+            </>
+          }
+        >
           {canAddStudents && (
             <button
               onClick={() => openPopup("addStudent")}
-              className="flex w-full md:w-auto min-h-[48px] items-center justify-center gap-2 bg-emerald-400
-                hover:bg-emerald-500 active:scale-[0.98] text-white px-5 py-3 rounded-xl font-bold shadow-lg transition"
+              className="btn-primary"
             >
               {t("allStudents.addStudentButton")}
               <IoPersonAdd />
             </button>
           )}
-        </div>
+        </PageHeader>
 
         {/* ===== SEARCH ===== */}
         <div className="relative">
@@ -417,18 +406,20 @@ export default function AllStudent() {
             value={search}
             onChange={(e) => { setOffset(0); setSearch(e.target.value); }}
             placeholder={t("allStudents.searchPlaceholder")}
-            className="w-full min-h-[48px] rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark px-4 py-3 text-base text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            aria-label={t("allStudents.searchPlaceholder")}
+            className="form-field w-full"
           />
         </div>
 
         {/* ===== فلتر طور الطالب — للمدير وحده (هو من يؤرشف) ===== */}
         {canAddStudents && (
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
+          <div className="tab-strip">
             {(["active", "archived", "all"] as const).map((option) => (
               <button
                 key={option}
                 onClick={() => { setOffset(0); setStatusFilter(option); }}
-                className={chipClass(statusFilter === option)}
+                className="filter-tab"
+                aria-pressed={statusFilter === option}
               >
                 {t(`allStudents.statusFilter.${option}`)}
               </button>
@@ -438,10 +429,11 @@ export default function AllStudent() {
 
         {/* ===== FILTER (SCROLLABLE) — للمشرف فقط ===== */}
         {current.showHalaqaPicker && !isAllMosques && (
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
+          <div className="tab-strip">
             <button
               onClick={() => { setOffset(0); setSelectedHalaqa("all"); }}
-              className={chipClass(selectedHalaqa === "all")}
+              className="filter-tab"
+              aria-pressed={selectedHalaqa === "all"}
             >
               {t("allStudents.allStudents")}
             </button>
@@ -450,7 +442,8 @@ export default function AllStudent() {
               <button
                 key={h.id}
                 onClick={() => { setOffset(0); setSelectedHalaqa(h.id); }}
-                className={chipClass(selectedHalaqa === h.id)}
+                className="filter-tab"
+                aria-pressed={selectedHalaqa === h.id}
               >
                 {h.name}
               </button>
@@ -467,13 +460,13 @@ export default function AllStudent() {
             <div className="flex gap-3">
               <button
                 onClick={() => setSelection(new Set())}
-                className="min-h-[44px] px-4 rounded-xl bg-white dark:bg-dark-light border dark:border-gray-600 text-gray-700 dark:text-white font-bold transition active:scale-95"
+                className="btn-secondary"
               >
                 {t("common.cancel")}
               </button>
               <button
                 onClick={() => setPopup("transfer")}
-                className="flex min-h-[44px] items-center justify-center gap-2 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold shadow transition active:scale-95"
+                className="btn-primary"
               >
                 <MdSwapHoriz className="text-xl" />
                 {t("allStudents.transferSelected", {
@@ -486,19 +479,19 @@ export default function AllStudent() {
 
         {renderBody()}
         {(offset > 0 || total > pageSize) && (
-          <nav className="flex items-center justify-center gap-6 py-5">
-            <button disabled={!offset} className="disabled:opacity-40"
+          <nav className="flex items-center justify-center gap-3 py-3 text-gray-700 dark:text-gray-200">
+            <button disabled={!offset} className="btn-secondary"
               onClick={() => setOffset(Math.max(0, offset - pageSize))}>
               {i18n.language === "ar" ? "السابق" : "Previous"}
             </button>
             <span>{1 + offset / pageSize} / {Math.max(1, Math.ceil(total / pageSize))}</span>
-            <button disabled={offset + pageSize >= total} className="disabled:opacity-40"
+            <button disabled={offset + pageSize >= total} className="btn-secondary"
               onClick={() => setOffset(offset + pageSize)}>
               {i18n.language === "ar" ? "التالي" : "Next"}
             </button>
           </nav>
         )}
-      </main>
+      </div>
 
       {/* ===== POPUPS ===== */}
       {popup === "edit" && activeStudent && canManageStudents && (
@@ -581,12 +574,12 @@ function ActionButtons({
    */
   const button = small
     ? "h-11 flex-1 basis-0 min-w-0 max-w-[96px]"
-    : "size-10 shrink-0";
+    : "size-11 shrink-0";
   const row = small
     ? "flex flex-row flex-nowrap items-center justify-center gap-3"
     : "flex flex-row flex-nowrap items-center gap-2";
   const base =
-    "rounded-xl flex items-center justify-center active:scale-95 transition";
+    "flex cursor-pointer items-center justify-center rounded-xl transition active:scale-95";
 
   return (
     <div className={row}>
@@ -594,7 +587,7 @@ function ActionButtons({
         onClick={onView}
         aria-label={t("allStudents.actions")}
         title={t("allStudents.actions")}
-        className={`${button} ${base} bg-slate-100 dark:bg-gray-700`}
+        className={`${button} ${base} bg-slate-100 dark:bg-white/10`}
       >
         <MdVisibility className="text-xl text-gray-800 dark:text-white" />
       </button>
@@ -605,9 +598,9 @@ function ActionButtons({
             onClick={() => onPopup("edit", student)}
             aria-label={t("allStudents.editStudent")}
             title={t("allStudents.editStudent")}
-            className={`${button} ${base} bg-blue-100 dark:bg-blue-700`}
+            className={`${button} ${base} bg-blue-50 dark:bg-blue-400/10`}
           >
-            <MdEdit className="text-xl text-blue-800 dark:text-white" />
+            <MdEdit className="text-xl text-blue-800 dark:text-blue-300" />
           </button>
 
           {/*
@@ -630,14 +623,14 @@ function ActionButtons({
             }
             className={`${button} ${base} disabled:opacity-50 ${
               student.status === "archived"
-                ? "bg-emerald-100 dark:bg-emerald-700"
-                : "bg-amber-100 dark:bg-amber-700"
+                ? "bg-primary-light dark:bg-emerald-400/10"
+                : "bg-amber-50 dark:bg-amber-400/10"
             }`}
           >
             {student.status === "archived" ? (
-              <MdUnarchive className="text-xl text-emerald-800 dark:text-white" />
+              <MdUnarchive className="text-xl text-primary-dark dark:text-emerald-300" />
             ) : (
-              <MdArchive className="text-xl text-amber-800 dark:text-white" />
+              <MdArchive className="text-xl text-amber-800 dark:text-amber-300" />
             )}
           </button>
 
@@ -645,9 +638,9 @@ function ActionButtons({
             onClick={() => onPopup("delete", student)}
             aria-label={t("allStudents.deleteStudent")}
             title={t("allStudents.deleteStudent")}
-            className={`${button} ${base} bg-red-100 dark:bg-red-700`}
+            className={`${button} ${base} bg-red-50 dark:bg-red-400/10`}
           >
-            <MdDelete className="text-xl text-red-800 dark:text-white" />
+            <MdDelete className="text-xl text-red-800 dark:text-red-300" />
           </button>
         </>
       )}

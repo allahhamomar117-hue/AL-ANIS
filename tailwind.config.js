@@ -9,10 +9,11 @@ export default {
       },
       colors: {
         primary: {
-          light: "#4ADE80",
-          DEFAULT: "#16A34A",
-          dark: "#166534",
+          light: "var(--color-emerald-50)",
+          DEFAULT: "var(--color-emerald-700)",
+          dark: "var(--color-emerald-800)",
         },
+        "status-negative": "#aa404a",
         white: {
           light: "#F9FAFB",
           DEFAULT: "#FFFFFF",

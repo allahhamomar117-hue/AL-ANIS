@@ -17,9 +17,8 @@ export default function StudentCard({ student, to, onSelect }: Props) {
     <Link
       to={to}
       onClick={() => onSelect?.(String(student.id))}
-      className="group flex min-w-0 flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm
-        transition-colors hover:border-emerald-400 focus-visible:outline-2 focus-visible:outline-emerald-600
-        sm:flex-row sm:items-center sm:p-4 dark:border-white/10 dark:bg-dark dark:hover:border-emerald-600"
+      className="panel group flex flex-col gap-3 transition-colors hover:border-primary focus-visible:outline-2
+        focus-visible:outline-primary sm:flex-row sm:items-center dark:hover:border-emerald-400 dark:focus-visible:outline-emerald-300"
     >
       <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
         <Avatar name={student.name} url={student.avatarUrl} className="size-10 sm:size-11" />
@@ -46,9 +45,7 @@ export default function StudentCard({ student, to, onSelect }: Props) {
           </div>
         </div>
       </div>
-      <span className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-700
-        px-3 text-sm font-bold text-white transition-colors group-hover:bg-emerald-800
-        dark:bg-emerald-400 dark:text-emerald-950 dark:group-hover:bg-emerald-300">
+      <span className="btn-primary shrink-0 group-hover:bg-primary-dark">
         <PenLine aria-hidden="true" className="size-4" />
         {t("studentCard.recordRecitation")}
       </span>

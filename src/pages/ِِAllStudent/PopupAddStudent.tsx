@@ -115,8 +115,7 @@ export function PopupAddStudent({
     onClose();
   };
 
-  const inputClass =
-    "w-full border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark-light text-gray-800 dark:text-white rounded-xl p-3 text-right focus:outline-none focus:ring-2 focus:ring-emerald-500";
+  const inputClass = "form-field w-full";
 
   return (
     <div
@@ -124,7 +123,7 @@ export function PopupAddStudent({
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-dark rounded-2xl p-6 w-11/12 max-w-md space-y-4 shadow-lg border dark:border-gray-600 max-h-[90vh] overflow-y-auto"
+        className="bg-white dark:bg-dark rounded-2xl w-11/12 max-w-md p-4 sm:p-6 space-y-4 shadow-lg border dark:border-gray-600 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-xl font-bold text-emerald-700 dark:text-emerald-400 text-center">
@@ -274,7 +273,7 @@ export function PopupAddStudent({
           <button
             onClick={onClose}
             disabled={createStudent.isPending}
-            className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600 transition disabled:opacity-50"
+            className="btn-secondary"
           >
             {t("popupAddStudent.cancel")}
           </button>
@@ -283,7 +282,7 @@ export function PopupAddStudent({
             onClick={handleAdd}
             // نقصُ الحلقة لا يعطّل الزرّ — handleAdd يردّ عليه بتنبيه
             disabled={(!valid && !halaqaMissing) || createStudent.isPending}
-            className="px-4 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition disabled:opacity-50"
+            className="btn-primary"
           >
             {createStudent.isPending
               ? t("popupAddStudent.saving")

@@ -93,10 +93,10 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={onClose}>
       <div
-        className="bg-white dark:bg-dark rounded-2xl p-6 w-11/12 max-w-md space-y-3 shadow-lg border dark:border-gray-600 max-h-[90vh] overflow-y-auto"
+        className="bg-white dark:bg-dark rounded-2xl w-11/12 max-w-md p-4 sm:p-6 space-y-3 shadow-lg border dark:border-gray-600 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-xl font-bold text-emerald-500 mb-2 text-center">
+        <h2 className="text-xl font-bold accent mb-2 text-center">
           {t("popupEditStudent.title")}
         </h2>
 
@@ -115,7 +115,7 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
               onClick={() => fileInput.current?.click()}
               aria-label={t("popupEditStudent.changePhoto")}
               className="absolute bottom-0 end-0 flex size-8 items-center justify-center rounded-full
-                bg-emerald-500 text-white shadow-md transition hover:bg-emerald-600 active:scale-95"
+                bg-primary text-white shadow-sm transition hover:bg-primary-dark active:scale-95"
             >
               <FaCamera className="text-xs" />
             </button>
@@ -226,14 +226,14 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
           <button
             onClick={onClose}
             disabled={saving}
-            className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600 transition disabled:opacity-50"
+            className="btn-secondary"
           >
             {t("popupEditStudent.cancel")}
           </button>
           <button
             onClick={handleSave}
             disabled={!name.trim() || !phonesOk || saving}
-            className="px-4 py-2 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition disabled:opacity-50"
+            className="btn-primary"
           >
             {uploadAvatar.isPending
               ? t("popupEditStudent.photoUploading")
@@ -247,8 +247,7 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
   );
 }
 
-const FIELD_CLASS =
-  "w-full border border-gray-300 dark:border-gray-600 rounded-xl p-3 text-right dark:text-white bg-white dark:bg-dark focus:outline-none focus:ring-2 focus:ring-emerald-400";
+const FIELD_CLASS = "form-field w-full";
 
 /* ===== Reusable Input Component ===== */
 function InputField({

@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -70,20 +71,22 @@ export default function AssignmentsRecords() {
   });
 
   return (
-    <div className="rtl min-h-screen bg-white p-4 pt-20 transition-colors duration-300 dark:bg-dark-light md:pt-24">
-      <div className="mx-auto max-w-md space-y-6">
-        <h1 className="text-center text-2xl font-bold text-primary">
-          {t("assignmentsRecords.title")}
-        </h1>
+    <div className="app-page">
+      <div className="page-stack mx-auto max-w-3xl">
+        <PageHeader
+          title={t("assignmentsRecords.title")}
+          back={{
+            to: current.isTeacher ? ".." : "../assignments-groups",
+            label: current.isTeacher ? t("common.backHome") : t("attendancePage.back"),
+          }}
+        />
 
         {/* فلترة بالحلقة — للمشرف والمدير فقط */}
         {current.showHalaqaPicker && (
           <select
             value={halaqaId}
             onChange={(e) => setHalaqaId(e.target.value === "" ? "" : Number(e.target.value))}
-            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2 text-gray-800
-              focus:outline-none focus:ring-2 focus:ring-primary dark:border-gray-600
-              dark:bg-dark dark:text-white"
+            className="form-field w-full"
           >
             <option value="">{t("assignmentsRecords.selectHalaqa")}</option>
             {halaqat.map((h) => (
@@ -104,16 +107,15 @@ export default function AssignmentsRecords() {
           records.data.map((record) => (
             <div
               key={record.id}
-              className="overflow-hidden rounded-xl border border-primary-light bg-white shadow-sm
-                transition-colors duration-300 dark:border-gray-600 dark:bg-dark"
+              className="surface overflow-hidden"
             >
               {/* رأس التاريخ */}
-              <div className="flex items-center justify-between gap-2 bg-primary-light px-4 py-3 dark:bg-dark-dark">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-primary-light p-3 sm:p-4 dark:bg-emerald-950/50">
                 <div className="min-w-0">
-                  <p className="font-semibold text-primary-dark dark:text-primary">
+                  <p className="font-semibold accent">
                     📅 {t("assignmentsRecords.date")} {formatDate(record.date, i18n.language)}
                   </p>
-                  <p className="truncate text-xs text-primary-dark/70 dark:text-primary/70">
+                  <p className="truncate text-xs accent">
                     {record.halaqa}
                   </p>
                 </div>
@@ -125,7 +127,7 @@ export default function AssignmentsRecords() {
                         `/${lang}/assignments-groups/${record.halaqaId}?date=${record.date}`
                       )
                     }
-                    className="rounded-lg bg-primary px-3 py-1 text-sm text-white transition hover:bg-primary-dark"
+                    className="btn-primary shrink-0"
                   >
                     {t("assignmentsRecords.edit")}
                   </button>
@@ -133,8 +135,7 @@ export default function AssignmentsRecords() {
                   <button
                     onClick={() => setPendingDelete({ id: record.id, date: record.date })}
                     disabled={remove.isPending}
-                    className="rounded-lg border border-red-500 px-3 py-1 text-sm text-red-600
-                      transition hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-900/30"
+                    className="btn-danger shrink-0"
                   >
                     {t("common.delete")}
                   </button>
@@ -154,9 +155,9 @@ export default function AssignmentsRecords() {
                       <p className="truncate font-medium text-gray-800 dark:text-white">
                         {student.name}
                       </p>
-                      <span className="text-xs text-gray-400">#{student.code}</span>
+                      <bdi dir="ltr" className="text-xs text-gray-600 dark:text-gray-300">#{student.code}</bdi>
                     </div>
-                    <span className="shrink-0 text-sm text-primary">
+                    <span className="shrink-0 text-sm accent">
                       ✔ {t("assignmentsPage.done")}
                     </span>
                   </div>

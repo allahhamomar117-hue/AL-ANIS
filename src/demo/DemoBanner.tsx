@@ -70,7 +70,7 @@ export default function DemoBanner() {
     <aside
       ref={banner}
       dir={i18n.dir()}
-      className="fixed inset-x-0 top-0 z-60 min-h-12 border-b border-amber-300/70 bg-amber-50/95 text-slate-800 shadow-sm backdrop-blur-md dark:border-amber-200/15 dark:bg-slate-950/95 dark:text-slate-100"
+      className="fixed inset-x-0 top-0 z-50 min-h-12 border-b border-amber-300/70 bg-amber-50/95 text-slate-800 shadow-sm backdrop-blur-md dark:border-amber-200/15 dark:bg-slate-950/95 dark:text-slate-100"
       aria-label={t("demo.bannerLabel")}
     >
       <div className="mx-auto flex min-h-12 max-w-screen-2xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 md:px-5">
@@ -88,7 +88,7 @@ export default function DemoBanner() {
               onClick={() => switchRole(role)}
               className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 md:text-sm ${
                 demo.demoRole === role
-                  ? "bg-emerald-700 text-white dark:bg-emerald-400 dark:text-slate-950"
+                  ? "bg-primary text-white"
                   : "bg-white/80 text-slate-700 hover:bg-white dark:bg-white/8 dark:text-slate-200 dark:hover:bg-white/15"
               }`}
             >

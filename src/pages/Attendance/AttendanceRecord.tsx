@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -68,18 +69,22 @@ export default function AttendanceRecord() {
   });
 
   return (
-    <div className="min-h-screen bg-white dark:bg-dark-light p-4 pt-20 md:pt-24 rtl transition-colors duration-300">
-      <div className="max-w-md mx-auto space-y-6">
-        <h1 className="text-2xl font-bold text-primary text-center">
-          {t("attendanceRecord.title")}
-        </h1>
+    <div className="app-page">
+      <div className="page-stack mx-auto max-w-3xl">
+        <PageHeader
+          title={t("attendanceRecord.title")}
+          back={{
+            to: current.isTeacher ? ".." : "../attendance-groups",
+            label: current.isTeacher ? t("common.backHome") : t("attendancePage.back"),
+          }}
+        />
 
         {/* فلترة بالحلقة — للمشرف فقط */}
         {current.showHalaqaPicker && (
         <select
           value={halaqaId}
           onChange={(e) => setHalaqaId(e.target.value === "" ? "" : Number(e.target.value))}
-          className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark px-4 py-2 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
+          className="form-field w-full"
         >
           <option value="">{t("attendanceRecord.selectHalaqa")}</option>
           {halaqat.map((h) => (
@@ -108,15 +113,15 @@ export default function AttendanceRecord() {
           sessions.data.map((session) => (
             <div
               key={session.id}
-              className="border border-primary-light dark:border-gray-600 rounded-xl overflow-hidden shadow-sm bg-white dark:bg-dark transition-colors duration-300"
+              className="surface overflow-hidden"
             >
               {/* رأس التاريخ */}
-              <div className="bg-primary-light dark:bg-dark-dark px-4 py-3 flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-primary-light p-3 sm:p-4 dark:bg-emerald-950/50">
                 <div>
-                  <p className="font-semibold text-primary-dark dark:text-primary">
+                  <p className="font-semibold accent">
                     📅 {t("attendanceRecord.date")} {formatDate(session.date, i18n.language)}
                   </p>
-                  <p className="text-xs text-primary-dark/70 dark:text-primary/70">
+                  <p className="text-xs accent">
                     {session.halaqa}
                   </p>
                 </div>
@@ -124,7 +129,7 @@ export default function AttendanceRecord() {
                 <div className="flex shrink-0 items-center gap-2">
                   <button
                     onClick={() => setActiveSession(session.id)}
-                    className="text-sm px-3 py-1 rounded-lg bg-primary text-white hover:bg-primary-dark transition"
+                    className="btn-primary shrink-0"
                   >
                     {t("attendanceRecord.addStudent")}
                   </button>
@@ -139,8 +144,7 @@ export default function AttendanceRecord() {
                     disabled={removeSession.isPending}
                     title={t("attendanceRecord.deleteSession")}
                     aria-label={t("attendanceRecord.deleteSession")}
-                    className="rounded-lg border border-red-500 p-2 text-red-600 transition
-                      hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-900/30"
+                    className="btn-danger shrink-0"
                   >
                     <FaTrashAlt className="text-sm" />
                   </button>
@@ -161,7 +165,7 @@ export default function AttendanceRecord() {
                           {student.name}
                         </p>
                         <span
-                          className={`text-sm ${present ? "text-primary" : "text-red-500"}`}
+                          className={`text-sm ${present ? "accent" : "text-red-700 dark:text-red-300"}`}
                         >
                           {present ? `✔ ${t("common.present")}` : `✖ ${t("common.absent")}`}
                         </span>
@@ -175,9 +179,7 @@ export default function AttendanceRecord() {
                           })
                         }
                         disabled={removeStudent.isPending}
-                        className="text-sm px-3 py-1 rounded-lg
-                        border border-red-500 text-red-600
-                        hover:bg-red-50 dark:hover:bg-red-900/30 transition disabled:opacity-50"
+                        className="btn-danger shrink-0"
                       >
                         {t("common.delete")}
                       </button>

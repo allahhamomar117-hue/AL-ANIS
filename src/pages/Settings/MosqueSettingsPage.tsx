@@ -1,3 +1,4 @@
+import PageHeader from "../../shared/PageHeader";
 import { ErrorState, LoadingState } from "../../shared/QueryState";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
@@ -211,30 +212,23 @@ export default function MosqueSettingsPage() {
 
   return (
     <div
-      className="min-h-screen bg-emerald-50/40 pt-20 dark:bg-dark-light md:pt-24"
+      className="app-page"
       dir={lang === "ar" ? "rtl" : "ltr"}
     >
-      <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 md:px-8">
-        <header className="border-b border-emerald-900/10 pb-5 dark:border-gray-700">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {t("mosqueSettings.title")}
-          </h1>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-            {t("mosqueSettings.subtitle")}
-          </p>
-        </header>
+      <div className="page-stack mx-auto max-w-3xl">
+        <PageHeader title={t("mosqueSettings.title")} description={t("mosqueSettings.subtitle")} />
 
-        <form onSubmit={save} className="space-y-7">
-          <section className="grid gap-6 sm:grid-cols-[160px_1fr]">
+        <form onSubmit={save} className="panel page-stack">
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-[160px_minmax(0,1fr)]">
             <div className="flex flex-col items-center gap-3">
-              <div className="flex size-36 items-center justify-center overflow-hidden border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-dark">
+              <div className="flex size-36 items-center justify-center overflow-hidden rounded-2xl border border-gray-200 bg-white p-3">
                 <img
                   src={assetUrl(logoUrl) ?? logo}
                   alt={name || mosque.name}
                   className="max-h-full max-w-full object-contain"
                 />
               </div>
-              <label className="flex cursor-pointer items-center gap-2 rounded-md border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-white dark:border-gray-600 dark:text-gray-200 dark:hover:bg-dark">
+              <label className="btn-secondary">
                 <FaImage />
                 {processingImage
                   ? t("mosqueSettings.processing")
@@ -267,10 +261,10 @@ export default function MosqueSettingsPage() {
                   onChange={(event) => setName(event.target.value)}
                   required
                   maxLength={160}
-                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-gray-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:border-gray-600 dark:bg-dark dark:text-white"
+                  className="form-field w-full"
                 />
               </label>
-              <div className="border-s-2 border-emerald-600 ps-4 text-sm text-gray-600 dark:text-gray-300">
+              <div className="border-s-2 border-primary ps-4 text-sm text-gray-600 dark:text-gray-300">
                 <p className="font-semibold text-gray-800 dark:text-gray-100">
                   {t("mosqueSettings.preview")}
                 </p>
@@ -292,7 +286,7 @@ export default function MosqueSettingsPage() {
             <button
               type="submit"
               disabled={saving || processingImage || !name.trim()}
-              className="flex items-center gap-2 rounded-md bg-emerald-700 px-5 py-2.5 font-bold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-primary"
             >
               <FaSave />
               {saving ? t("mosqueSettings.saving") : t("mosqueSettings.save")}
@@ -302,7 +296,7 @@ export default function MosqueSettingsPage() {
 
         {Boolean(settingsError) && <ErrorState error={settingsError} onRetry={() => setRetry(retry + 1)} />}
         {canEditPoints && settings && (
-          <section className="space-y-5 border-t border-gray-200 pt-7 dark:border-gray-700">
+          <section className="panel space-y-4">
             <header>
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                 {t("mosqueSettings.points.title")}
@@ -311,7 +305,7 @@ export default function MosqueSettingsPage() {
                 {t("mosqueSettings.points.subtitle")}
               </p>
             </header>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {POINT_FIELDS.map(({ key, label }) => (
                 <label key={key} className="block space-y-2">
                   <span className="text-sm font-bold text-gray-800 dark:text-gray-100">
@@ -333,7 +327,7 @@ export default function MosqueSettingsPage() {
                           : current,
                       )
                     }
-                    className="w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-gray-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:border-gray-600 dark:bg-dark dark:text-white"
+                    className="form-field w-full"
                   />
                 </label>
               ))}
@@ -343,7 +337,7 @@ export default function MosqueSettingsPage() {
                 type="button"
                 onClick={() => void savePointSettings()}
                 disabled={savingPoints}
-                className="flex items-center gap-2 rounded-md bg-emerald-700 px-5 py-2.5 font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+                className="btn-primary"
               >
                 <FaSave />
                 {savingPoints
@@ -355,7 +349,7 @@ export default function MosqueSettingsPage() {
         )}
 
         {canEditPoints && settings && (
-          <section className="space-y-5 border-t border-gray-200 pt-7 dark:border-gray-700">
+          <section className="panel space-y-4">
             <header>
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                 {t("mosqueSettings.board.title")}
@@ -373,7 +367,7 @@ export default function MosqueSettingsPage() {
                   studentBoardEnabled: !settings.studentBoardEnabled,
                 })
               }
-              className={`flex min-h-12 w-full items-center justify-between gap-4 rounded-md border px-4 py-3 text-start font-bold transition ${
+              className={`flex min-h-11 w-full items-center justify-between gap-4 rounded-xl border px-4 py-2 text-start font-bold transition ${
                 settings.studentBoardEnabled
                   ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200"
                   : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
@@ -402,7 +396,7 @@ export default function MosqueSettingsPage() {
                 }
                 maxLength={500}
                 rows={3}
-                className="w-full resize-y rounded-md border border-gray-300 bg-white px-3 py-2.5 text-gray-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:border-gray-600 dark:bg-dark dark:text-white"
+                className="form-field w-full resize-y"
               />
             </label>
             <div className="flex justify-end border-t border-gray-200 pt-4 dark:border-gray-700">
@@ -412,7 +406,7 @@ export default function MosqueSettingsPage() {
                 disabled={
                   savingBoard || !settings.studentBoardPausedMessage.trim()
                 }
-                className="flex items-center gap-2 rounded-md bg-emerald-700 px-5 py-2.5 font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+                className="btn-primary"
               >
                 <FaSave />
                 {savingBoard
@@ -424,13 +418,13 @@ export default function MosqueSettingsPage() {
         )}
 
         {canEditPoints && settings && (
-          <section className="space-y-5 border-t border-gray-200 pt-7 dark:border-gray-700">
+          <section className="panel space-y-4">
             <header>
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                 {t("mosqueSettings.quickReasons.title")}
               </h2>
             </header>
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {(
                 [
                   ["quickAddReasons", "addTitle", "addPlaceholder"],
@@ -441,7 +435,7 @@ export default function MosqueSettingsPage() {
                   ],
                 ] as const
               ).map(([key, title, placeholder]) => (
-                <div key={key} className="space-y-3">
+                <div key={key} className="min-w-0 space-y-3">
                   <h3 className="font-bold text-gray-800 dark:text-gray-100">
                     {t(`mosqueSettings.quickReasons.${title}`)}
                   </h3>
@@ -464,14 +458,14 @@ export default function MosqueSettingsPage() {
                         `mosqueSettings.quickReasons.${placeholder}`,
                       )}
                       maxLength={120}
-                      className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:border-gray-600 dark:bg-dark dark:text-white"
+                      className="form-field min-w-0 flex-1"
                     />
                     <button
                       type="button"
                       onClick={() => addQuickReason(key)}
                       disabled={!quickReasonDrafts[key].trim()}
                       aria-label={t("mosqueSettings.quickReasons.add")}
-                      className="flex items-center gap-2 rounded-md bg-emerald-700 px-3 py-2 font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                      className="btn-primary"
                     >
                       <FaPlus />
                       <span>{t("mosqueSettings.quickReasons.add")}</span>
@@ -494,7 +488,7 @@ export default function MosqueSettingsPage() {
                           }
                           maxLength={120}
                           aria-label={`${t(`mosqueSettings.quickReasons.${title}`)} ${index + 1}`}
-                          className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:border-gray-600 dark:bg-dark dark:text-white"
+                          className="form-field min-w-0 flex-1"
                         />
                         <button
                           type="button"
@@ -509,7 +503,7 @@ export default function MosqueSettingsPage() {
                           aria-label={t(
                             "mosqueSettings.quickReasons.remove",
                           )}
-                          className="flex size-10 shrink-0 items-center justify-center rounded-md border border-red-200 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/30"
+                          className="btn-danger size-11 shrink-0 px-0 sm:px-0"
                         >
                           <FaTrash />
                         </button>
@@ -530,7 +524,7 @@ export default function MosqueSettingsPage() {
                     ...settings.quickDeductReasons,
                   ].some((reason) => !reason.trim())
                 }
-                className="flex items-center gap-2 rounded-md bg-emerald-700 px-5 py-2.5 font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+                className="btn-primary"
               >
                 <FaSave />
                 {savingQuickReasons

@@ -32,7 +32,7 @@ export default function MosqueSwitcher({ topClass }: { topClass: string }) {
               event.target.value === "all" ? "all" : Number(event.target.value),
             )
           }
-          className="h-9 min-w-0 max-w-64 rounded-lg border border-emerald-900/15 bg-white px-2 font-bold text-gray-800 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:bg-dark dark:text-white"
+          className="form-field max-w-64 text-sm font-semibold"
         >
           <option value="all">{t("mosqueSwitcher.allMosques")}</option>
           {/* قبل وصول القائمة: الجامع الحالي وحده، كي لا يظهر «جميع الجوامع» مختاراً خطأً */}
@@ -67,7 +67,7 @@ export function AllMosquesNotice() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 pt-28 pb-10 md:pt-32">
-      <section className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm dark:border-emerald-900 dark:bg-dark">
+      <section className="panel">
         <p className="mb-4 font-semibold text-gray-800 dark:text-white">
           {t("mosqueSwitcher.allModeNotice")}
         </p>

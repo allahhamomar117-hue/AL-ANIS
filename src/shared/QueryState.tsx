@@ -34,7 +34,7 @@ export function ErrorState({
         </p>
         <button
           onClick={() => window.history.back()}
-          className="mt-2 rounded-xl bg-emerald-600 px-5 py-2 font-bold text-white transition hover:bg-emerald-700"
+          className="btn-primary mt-2"
         >
           {t("state.goBack")}
         </button>
@@ -50,7 +50,7 @@ export function ErrorState({
       {onRetry && (
         <button
           onClick={onRetry}
-          className="mt-2 rounded-xl bg-emerald-500 px-5 py-2 font-bold text-white transition hover:bg-emerald-600"
+          className="btn-primary mt-2"
         >
           {t("state.retry")}
         </button>

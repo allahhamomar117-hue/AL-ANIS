@@ -89,8 +89,7 @@ export default function PopupRecitationRegistration({ onClose }: Props) {
     (recitationType !== "more" ||
       (typeof toPage === "number" && toPage >= pageNumber));
 
-  const fieldClass =
-    "w-full rounded-full border dark:border-gray-600 bg-white dark:bg-dark-light text-gray-800 dark:text-white px-4 py-2 focus:ring-2 focus:ring-primary outline-none";
+  const fieldClass = "form-field w-full";
 
   const numeric = (value: string) => (value === "" ? "" : Number(value));
 
@@ -103,7 +102,7 @@ export default function PopupRecitationRegistration({ onClose }: Props) {
         className="bg-white dark:bg-dark rounded-2xl w-full max-w-md sm:p-6 p-4 max-h-[90vh] overflow-y-auto transition-colors duration-300"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-xl font-bold mb-4 text-center text-primary">
+        <h2 className="text-xl font-bold mb-4 text-center accent">
           {t("popupRecitation.title")}
         </h2>
 
@@ -265,9 +264,7 @@ export default function PopupRecitationRegistration({ onClose }: Props) {
           <button
             onClick={onClose}
             disabled={create.isPending}
-            className="px-4 py-2 rounded-full border dark:border-gray-600
-            text-gray-700 dark:text-gray-300
-            hover:bg-gray-50 dark:hover:bg-dark-light transition disabled:opacity-50"
+            className="btn-secondary"
           >
             {t("popupRecitation.cancel")}
           </button>
@@ -275,8 +272,7 @@ export default function PopupRecitationRegistration({ onClose }: Props) {
           <button
             onClick={() => create.mutate()}
             disabled={!valid || create.isPending}
-            className="px-4 py-2 rounded-full bg-primary text-white
-            hover:bg-primary-dark transition disabled:opacity-50"
+            className="btn-primary"
           >
             {create.isPending
               ? t("popupRecitation.saving")
@@ -301,12 +297,8 @@ function Button({
   return (
     <button
       onClick={onClick}
-      className={`px-4 py-2 rounded-full border text-sm transition flex items-center justify-center gap-1
-      ${
-        active
-          ? "bg-primary/10 border-primary text-primary shadow-inner"
-          : "bg-gray-50 dark:bg-dark-light border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-dark hover:shadow-md"
-      }`}
+      className="filter-tab"
+      aria-pressed={active}
     >
       {children}
     </button>

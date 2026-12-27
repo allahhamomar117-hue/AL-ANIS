@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, UserGroupIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, UserGroupIcon, UserIcon } from "@heroicons/react/24/outline";
 import { useTranslation } from "react-i18next";
 import type { Department } from "../lib/api/types";
 import DepartmentBadge from "./DepartmentBadge";
@@ -22,24 +22,13 @@ export default function HalaqaCard({
   const { t } = useTranslation();
 
   return (
-    <div
+    <button
+      type="button"
       onClick={onClick}
-      className="group relative overflow-hidden 
-      bg-white/80 dark:bg-dark backdrop-blur rounded-2xl p-6 border border-gray-100 dark:border-gray-700 shadow-sm 
-      hover:shadow-xl transition-all duration-300 hover:-translate-y-1 cursor-pointer"
+      className="panel cursor-pointer text-start transition-colors
+        hover:border-primary focus-visible:outline-2 focus-visible:outline-primary dark:hover:border-emerald-400 dark:focus-visible:outline-emerald-300"
     >
-      {/* الخط الجانبي */}
-      <div
-        className="absolute right-0 top-0 h-full w-1.5 bg-gradient-to-b from-emerald-200 to-emerald-500 dark:from-emerald-700 dark:to-emerald-500 rounded-r-2xl"
-      />
-
-      {/* خلفية خفيفة عند الهوفر */}
-      <div
-        className="absolute inset-0 bg-gradient-to-l from-emerald-50 to-transparent dark:from-emerald-900/20 opacity-0 
-        group-hover:opacity-100 dark:group-hover:opacity-80 transition"
-      />
-
-      <div className="relative z-10">
+      <div className="wrap-anywhere">
         <div className="mb-1 flex flex-wrap items-center gap-2">
           <h3 className="text-lg font-bold text-gray-800 dark:text-white">{name}</h3>
           {/*
@@ -51,22 +40,16 @@ export default function HalaqaCard({
           */}
           <DepartmentBadge department={department ?? null} />
         </div>
-        <p className="text-sm text-gray-500 dark:text-gray-300 mb-5">
-          👤 {teacher}
+        <p className="mb-3 flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300">
+          <UserIcon aria-hidden="true" className="size-4 shrink-0" /> {teacher}
         </p>
         <div className="flex items-center justify-between">
-          <span
-            /* 700 لا 500: النص الأفتح على خلفية 100 لا يبلغ حدّ التباين AA */
-            className="flex items-center gap-2 text-sm font-medium bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300
-            px-4 py-1.5 rounded-full"
-          >
+          <span className="flex items-center gap-2 rounded-full bg-primary-light px-3 py-1.5 text-sm font-medium text-primary-dark dark:bg-emerald-900/30 dark:text-emerald-300">
             <UserGroupIcon className="w-4 h-4" /> {students} {t("halaqaCard.students")}
           </span>
-          <ArrowLeftIcon
-            className="w-6 h-6 text-emerald-400 dark:text-emerald-300 transition-transform duration-300 group-hover:-translate-x-1"
-          />
+          <ArrowLeftIcon className="size-5 accent ltr:rotate-180" />
         </div>
       </div>
-    </div>
+    </button>
   );
 }

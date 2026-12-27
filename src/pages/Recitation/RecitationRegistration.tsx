@@ -145,18 +145,15 @@ export default function RecitationRegistration() {
   const data = student.data.data;
 
   const numeric = (value: string) => (value === "" ? "" : Number(value));
-  const inputClass =
-    "w-full min-h-[44px] rounded-xl border border-gray-300 bg-white px-3 text-base text-gray-800 " +
-    "focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-400 " +
-    "dark:border-gray-600 dark:bg-dark-light dark:text-white";
+  const inputClass = "form-field w-full";
   const labelClass =
     "mb-1 block text-xs font-bold text-gray-500 dark:text-gray-400";
 
   return (
-    <div className="min-h-screen bg-gray-50 px-3 pb-6 pt-[4.5rem] dark:bg-dark-light md:px-4 md:pt-24">
-      <div className="mx-auto max-w-2xl space-y-2">
+    <div className="app-page">
+      <div className="page-stack mx-auto max-w-2xl">
         {/* ---------- رأس الطالب: صورة مصغّرة + الاسم + الحلقة والتاريخ ---------- */}
-        <div className="flex items-center gap-3 rounded-xl bg-white px-3 py-2 shadow-sm dark:bg-dark">
+        <div className="panel flex items-center gap-3">
           <Avatar name={data.name} url={data.avatarUrl} className="size-11" />
 
           <div className="min-w-0 flex-1">
@@ -173,7 +170,7 @@ export default function RecitationRegistration() {
         </div>
 
         {/* ---------- بطاقة الإدخال ---------- */}
-        <div className="space-y-3 rounded-xl bg-white p-3 shadow-sm dark:bg-dark">
+        <div className="panel space-y-3">
           {/* طريقة التحديد: بالصفحة أو بالسورة */}
           <section>
             <p className={`${labelClass} flex items-center gap-1.5`}>
@@ -345,9 +342,7 @@ export default function RecitationRegistration() {
           <button
             onClick={() => create.mutate()}
             disabled={!valid || create.isPending}
-            className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500
-              font-bold text-white shadow-md transition hover:bg-emerald-600 active:scale-[0.98]
-              disabled:opacity-50 disabled:active:scale-100"
+            className="btn-primary flex-1"
           >
             <Save size={17} />
             {create.isPending
@@ -358,9 +353,7 @@ export default function RecitationRegistration() {
           <button
             onClick={backToList}
             disabled={create.isPending}
-            className="min-h-[48px] rounded-xl border border-gray-300 bg-white px-5 font-semibold text-gray-700
-              transition hover:bg-gray-100 active:scale-95 disabled:opacity-50
-              dark:border-gray-600 dark:bg-dark dark:text-white dark:hover:bg-dark-light"
+            className="btn-secondary"
           >
             {t("recitationRegistration.cancel")}
           </button>
@@ -384,7 +377,7 @@ function Segmented<T extends string>({
   return (
     <div
       role="radiogroup"
-      className="grid gap-1 rounded-xl bg-gray-100 p-1 dark:bg-dark-light"
+      className="grid gap-1 rounded-2xl bg-gray-100 p-1 dark:bg-dark-light"
       style={{
         gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`,
       }}
@@ -397,12 +390,7 @@ function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(option.value)}
-            className={`flex min-h-[40px] items-center justify-center gap-1 rounded-lg px-1 text-xs font-bold
-              leading-tight transition active:scale-95 ${
-                active
-                  ? "bg-emerald-500 text-white shadow-sm"
-                  : "text-gray-600 hover:bg-white/70 dark:text-gray-300 dark:hover:bg-dark"
-              }`}
+            className="filter-tab min-w-0 gap-1 px-1 text-xs sm:text-sm"
           >
             {option.icon}
             <span className="truncate">{option.label}</span>

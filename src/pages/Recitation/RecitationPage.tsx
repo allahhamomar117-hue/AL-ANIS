@@ -25,7 +25,7 @@ export default function RecitationPage() {
   const { data: students, isPending, isError, error, refetch } = useHalaqaStudents(halaqaId);
 
   return (
-    <div className="mx-auto max-w-6xl px-3 pt-20 pb-6 sm:px-6 md:pt-24">
+    <div className="app-page page-stack">
       <HalaqaSheetHeader
         title={t("recitationPage.title")}
         backTo={backTo}
@@ -49,7 +49,7 @@ export default function RecitationPage() {
       ) : students.length === 0 ? (
         <EmptyState message={t("allStudents.noStudents")} icon="🧑‍🎓" />
       ) : (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="card-grid">
           {students.map((student) => (
             <StudentCard
               key={student.id}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { Check, UserCheck, X } from "lucide-react";
+import { UserCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { attendanceApi } from "../../lib/api";
@@ -11,7 +11,7 @@ import { ErrorState, LoadingState } from "../../shared/QueryState";
 import { useToast } from "../../shared/toast/toastContext";
 import { todayLocal } from "../../lib/format/date";
 import { useCurrentHalaqa } from "../../lib/api/useCurrentHalaqa";
-import Avatar from "../../shared/Avatar";
+import { StudentSheetToolbar, StudentStatusCard } from "../../shared/StudentSheet";
 import HalaqaSheetHeader from "../../shared/HalaqaSheetHeader";
 
 export default function AttendancePage() {
@@ -42,7 +42,7 @@ export default function AttendancePage() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl px-3 pt-20 pb-6 sm:px-6 md:pt-24">
+    <div className="app-page page-stack">
       <HalaqaSheetHeader
         title={t("attendancePage.title")}
         backTo={backTo}
@@ -152,72 +152,30 @@ function AttendanceSheetForm({
 
   return (
     <>
-      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="flex items-center gap-2 font-bold text-gray-900 dark:text-white">
-          {t("attendancePage.studentsList")}
-          <span dir="ltr" className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm tabular-nums text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
-            {presentCount}/{sheet.students.length}
-          </span>
-        </h2>
+      <StudentSheetToolbar
+        title={t("attendancePage.studentsList")}
+        count={presentCount}
+        total={sheet.students.length}
+        markLabel={t("attendancePage.markAll")}
+        clearLabel={t("attendancePage.clearAll")}
+        onSetAll={(checked) => setAll(checked ? "present" : "absent")}
+      />
 
-        <div className="grid grid-cols-2 gap-2 text-sm font-semibold">
-          <button
-            onClick={() => setAll("present")}
-            className="min-h-11 cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50 px-2
-              text-emerald-800 transition-colors hover:bg-emerald-100 sm:px-4 dark:border-emerald-700/60
-              dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900"
-          >
-            {t("attendancePage.markAll")}
-          </button>
-          <button
-            onClick={() => setAll("absent")}
-            className="min-h-11 cursor-pointer rounded-xl border border-red-200 bg-red-50 px-2
-              text-red-800 transition-colors hover:bg-red-100 sm:px-4 dark:border-red-700/60
-              dark:bg-red-950 dark:text-red-300 dark:hover:bg-red-900"
-          >
-            {t("attendancePage.clearAll")}
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="card-grid">
         {sheet.students.map((student, index) => {
           const status = statuses[student.id] ?? "absent";
-
           return (
-            <div
+            <StudentStatusCard
               key={student.id}
-              className="flex items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3
-                shadow-sm sm:gap-3 sm:p-4 dark:border-white/10 dark:bg-dark"
-            >
-              <div className="relative shrink-0">
-                <Avatar name={student.name} url={student.avatarUrl} className="size-10 sm:size-11" />
-                <span className="absolute -start-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full
-                  bg-emerald-100 px-1 text-[11px] font-bold text-emerald-900 ring-2 ring-white
-                  dark:bg-emerald-900 dark:text-emerald-100 dark:ring-dark">
-                  {index + 1}
-                </span>
-              </div>
-              <div className="min-w-0 flex-1 wrap-anywhere">
-                <p className="text-[15px] font-bold leading-snug text-gray-900 min-[360px]:text-base dark:text-white">
-                  {student.name}
-                </p>
-                <bdi dir="ltr" className="text-[13px] tabular-nums text-gray-600 dark:text-gray-300">
-                  #{student.code}
-                </bdi>
-              </div>
-
-              <StatusSwitch
-                name={student.name}
-                present={status === "present" || status === "late"}
-                onToggle={() =>
-                  toggleStatus(
-                    student.id,
-                    status === "present" ? "absent" : "present",
-                  )
-                }
-              />
-            </div>
+              student={student}
+              number={index + 1}
+              checked={status === "present" || status === "late"}
+              checkedLabel={t("common.present")}
+              uncheckedLabel={t("common.absent")}
+              onToggle={() =>
+                toggleStatus(student.id, status === "present" ? "absent" : "present")
+              }
+            />
           );
         })}
       </div>
@@ -234,14 +192,11 @@ function AttendanceSheetForm({
         </p>
       )}
 
-      <footer className="mt-4 flex flex-col items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3
-        shadow-sm sm:flex-row sm:gap-4 sm:p-4 dark:border-white/10 dark:bg-dark">
+      <footer className="panel flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
         <button
           onClick={() => save.mutate()}
           disabled={save.isPending || sheet.students.length === 0}
-          className="flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl
-            bg-emerald-700 px-4 font-bold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed
-            disabled:opacity-50 sm:w-auto sm:min-w-48 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300"
+          className="btn-primary w-full shrink-0 sm:w-auto sm:min-w-48"
         >
           <UserCheck aria-hidden="true" className="size-5" />
           {save.isPending ? t("attendancePage.saving") : t("attendancePage.save")}
@@ -257,45 +212,5 @@ function AttendanceSheetForm({
         </div>
       </footer>
     </>
-  );
-}
-
-/** مفتاح حاضر/غائب. */
-function StatusSwitch({
-  name,
-  present,
-  onToggle,
-}: {
-  name: string;
-  present: boolean;
-  onToggle: () => void;
-}) {
-  const { t } = useTranslation();
-  const Icon = present ? Check : X;
-
-  return (
-    <label className="relative inline-flex shrink-0 cursor-pointer">
-      <input
-        type="checkbox"
-        className="peer sr-only"
-        aria-label={`${name} — ${t("common.present")}`}
-        checked={present}
-        onChange={onToggle}
-      />
-      <span
-        className={`inline-flex min-h-11 min-w-22 items-center gap-1 rounded-full p-1.5 text-[13px] font-bold sm:min-w-24
-          text-white transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2
-          peer-focus-visible:outline-emerald-600 ${
-            present ? "bg-emerald-700" : "flex-row-reverse bg-red-700"
-          }`}
-      >
-        <span className={`grid size-7 place-items-center rounded-full bg-white sm:size-8 ${present ? "text-emerald-700" : "text-red-700"}`}>
-          <Icon aria-hidden="true" className="size-5" strokeWidth={3} />
-        </span>
-        <span className="flex-1 px-1 text-center whitespace-nowrap">
-          {present ? t("common.present") : t("common.absent")}
-        </span>
-      </span>
-    </label>
   );
 }

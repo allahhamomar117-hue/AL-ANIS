@@ -93,8 +93,7 @@ export default function PopupDepartmentManagerForm({
     }
   };
 
-  const fieldClass =
-    "w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark-light px-4 py-3 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400";
+  const fieldClass = "form-field w-full";
 
   return createPortal(
     <div
@@ -195,7 +194,7 @@ export default function PopupDepartmentManagerForm({
             type="button"
             onClick={onClose}
             disabled={updateUser.isPending}
-            className="rounded-xl bg-gray-200 px-4 py-2 text-gray-800 transition hover:bg-gray-300 disabled:opacity-50 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
+            className="btn-secondary"
           >
             {t("common.cancel")}
           </button>
@@ -203,7 +202,7 @@ export default function PopupDepartmentManagerForm({
             type="button"
             onClick={() => void submit()}
             disabled={!valid}
-            className="rounded-xl bg-amber-600 px-5 py-2 font-bold text-white transition hover:bg-amber-700 disabled:opacity-50"
+            className="btn-primary"
           >
             {updateUser.isPending
               ? t("state.saving")

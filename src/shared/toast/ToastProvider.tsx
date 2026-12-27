@@ -6,7 +6,7 @@ const DURATION = 3000;
 
 const STYLES: Record<ToastKind, { box: string; icon: ReactNode }> = {
   success: {
-    box: "bg-emerald-500 text-white",
+    box: "bg-primary text-white",
     icon: <FaCheckCircle className="shrink-0 text-lg" />,
   },
   error: {

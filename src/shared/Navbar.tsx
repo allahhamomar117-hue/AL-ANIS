@@ -70,14 +70,14 @@ function ViewerNavbar() {
           <img
             src={me?.mosque.logoUrl || logo}
             alt={me?.mosque.name ?? "logo"}
-            className="h-11 w-auto shrink-0 object-contain md:h-14"
+            className="h-11 w-auto shrink-0 object-contain md:h-14 dark:rounded-lg dark:bg-white dark:p-0.5"
           />
           <span className="hidden max-w-36 truncate text-sm font-bold text-gray-700 dark:text-gray-200 lg:block">
             {me?.mosque.name}
           </span>
         </div>
         <div className="flex-1" />
-        <button type="button" className="px-2 text-sm font-bold text-emerald-600"
+        <button type="button" className="px-2 text-sm font-bold accent"
           onClick={() => navigate(`/${lang}/${onFajr ? "reports" : "fajr"}`)}>
           {onFajr ? t("leaderboard.title") : t("fajr.navTitle")}
         </button>
@@ -290,7 +290,7 @@ function StaffNavbar() {
             src={me?.mosque.logoUrl || logo}
             alt={me?.mosque.name ?? "logo"}
             onClick={() => navigate(`/${lang}`)}
-            className="h-11 md:h-14 w-auto shrink-0 cursor-pointer object-contain"
+            className="h-11 md:h-14 w-auto max-w-20 shrink-0 cursor-pointer object-contain dark:rounded-lg dark:bg-white dark:p-0.5"
           />
           <span className="hidden max-w-24 truncate text-xs font-bold text-gray-700 dark:text-gray-200 xl:block">
             {me?.mosque.name}
@@ -309,7 +309,7 @@ function StaffNavbar() {
                   className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-2 text-xs font-semibold transition cursor-pointer xl:gap-1.5 xl:px-2 xl:text-sm 2xl:px-3
                     ${
                       isActive(item.path)
-                        ? "bg-emerald-100 text-emerald-700 border-b-2 border-emerald-500 dark:bg-emerald-900/40 dark:text-emerald-300"
+                        ? "bg-emerald-100 text-emerald-700 border-b-2 border-primary dark:bg-emerald-900/40 dark:text-emerald-300"
                         : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
                     }`}
                 >
@@ -343,9 +343,7 @@ function StaffNavbar() {
               onClick={() => setQuickPoints(true)}
               title={t("quickPoints.title")}
               aria-label={t("quickPoints.button")}
-              className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-2 text-xs font-bold
-            lg:px-2.5 lg:text-sm xl:gap-2 xl:px-3
-            text-white shadow-md transition hover:bg-emerald-600 hover:shadow-lg cursor-pointer active:scale-95"
+              className="btn-primary shrink-0 px-3 sm:px-3"
             >
               <FaStar className="text-lg" />
               <span className="hidden lg:inline">
@@ -358,9 +356,7 @@ function StaffNavbar() {
               onClick={() => setDailyReport(true)}
               title={t("dailyReport.title")}
               aria-label={t("dailyReport.button")}
-              className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-sky-500 px-2 text-xs font-bold
-            lg:px-2.5 lg:text-sm xl:gap-2 xl:px-3
-            text-white shadow-md transition hover:bg-sky-600 hover:shadow-lg cursor-pointer active:scale-95"
+              className="btn-secondary shrink-0 px-3 sm:px-3"
             >
               <FaFileAlt className="text-lg" />
               <span className="hidden lg:inline">
@@ -411,7 +407,7 @@ function StaffNavbar() {
                 className={`flex min-h-15 min-w-16 shrink-0 flex-col items-center justify-center gap-1 px-1 py-2
                   text-[11px] font-semibold transition active:scale-95 ${
                     active
-                      ? "text-emerald-600 dark:text-emerald-300"
+                      ? "accent"
                       : "text-gray-500 dark:text-gray-400"
                   }`}
               >

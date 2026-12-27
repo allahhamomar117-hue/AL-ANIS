@@ -1,3 +1,5 @@
+import PageHeader from "../../shared/PageHeader";
+import { History } from "lucide-react";
 import { LoadingRedirect } from "../../shared/AppLoading";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -35,25 +37,13 @@ export default function AssignmentGroups() {
   }
 
   return (
-    <div className="min-h-screen bg-white dark:bg-dark-light px-4 sm:px-8 py-6 pt-20 md:pt-24 rtl transition-colors duration-300">
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="mb-1 text-2xl font-bold text-gray-800 dark:text-white sm:text-3xl">
-            {t("assignmentGroups.title")}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-300 sm:text-base">
-            {t("assignmentGroups.subtitle")}
-          </p>
-        </div>
-
-        <button
-          onClick={() => navigate("assignments-record")}
-          className="inline-flex w-full cursor-pointer items-center justify-center rounded-lg bg-primary
-            px-4 py-2 text-sm text-white shadow transition hover:bg-primary-dark sm:w-auto sm:text-base"
-        >
-          <span className="text-base">{t("assignmentGroups.recordButton")}</span>
+    <div className="app-page page-stack">
+      <PageHeader title={t("assignmentGroups.title")} description={t("assignmentGroups.subtitle")}>
+        <button className="btn-primary" onClick={() => navigate("assignments-record")}>
+          <History aria-hidden="true" className="size-4" />
+          {t("assignmentGroups.recordButton")}
         </button>
-      </div>
+      </PageHeader>
 
       {isLoading ? (
         <LoadingState />
