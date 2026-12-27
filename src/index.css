@@ -74,6 +74,47 @@ body {
   .filter-tab:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
     @apply bg-primary text-white shadow-sm hover:bg-primary-dark focus-visible:outline-white;
   }
+
+  /* Only the on-screen report stacks its fields on narrow screens. */
+  .report-preview td {
+    @apply sm:border-b sm:border-gray-200 sm:px-1.5 sm:py-2.5 sm:dark:border-white/10;
+  }
+
+  @media (width < 40rem) {
+    .report-preview, .report-preview tbody {
+      @apply block;
+    }
+
+    .report-preview colgroup {
+      @apply hidden;
+    }
+
+    .report-preview thead {
+      @apply sr-only;
+    }
+
+    .report-preview tbody tr {
+      @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5
+        border-b border-gray-200 p-3 last:border-0 dark:border-white/10;
+    }
+
+    .report-preview td[data-label] {
+      @apply col-span-full grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-3 text-end;
+    }
+
+    .report-preview td[data-label]::before {
+      content: attr(data-label);
+      @apply text-start text-xs font-medium text-gray-600;
+    }
+
+    .dark .report-preview td[data-label]::before {
+      @apply text-gray-300;
+    }
+
+    .report-preview td[data-label] > * {
+      @apply justify-self-end;
+    }
+  }
 }
 
 /* Hide scrollbar for all browsers */

@@ -2,7 +2,21 @@ import { Check, X } from "lucide-react";
 import type { Student } from "../lib/api/types";
 import Avatar from "./Avatar";
 
+const uncheckedStyles = {
+  attendance: {
+    background: "bg-red-600",
+    hover: "enabled:hover:bg-red-700",
+    icon: "text-red-600",
+  },
+  assignment: {
+    background: "bg-gray-500 dark:bg-slate-500",
+    hover: "enabled:hover:bg-gray-600 dark:enabled:hover:bg-slate-600",
+    icon: "text-gray-500 dark:text-slate-500",
+  },
+};
+
 interface ToolbarProps {
+  kind: keyof typeof uncheckedStyles;
   title: string;
   count: number;
   total: number;
@@ -13,8 +27,12 @@ interface ToolbarProps {
 }
 
 export function StudentSheetToolbar({
-  title, count, total, pointsLabel, markLabel, clearLabel, onSetAll,
+  kind, title, count, total, pointsLabel, markLabel, clearLabel, onSetAll,
 }: ToolbarProps) {
+  const allChecked = total > 0 && count === total;
+  const allUnchecked = total > 0 && count === 0;
+  const off = uncheckedStyles[kind];
+  const feedback = "transition enabled:active:scale-95 enabled:active:brightness-90";
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <h2 className="flex flex-wrap items-center gap-2 font-bold text-gray-900 dark:text-white">
@@ -29,10 +47,22 @@ export function StudentSheetToolbar({
         )}
       </h2>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn-primary" onClick={() => onSetAll(true)}>
+        <button
+          type="button"
+          aria-pressed={allChecked}
+          disabled={!total}
+          className={`${allChecked ? "btn-primary" : "btn-secondary"} ${feedback}`}
+          onClick={() => onSetAll(true)}
+        >
           {markLabel}
         </button>
-        <button type="button" className="btn-secondary" onClick={() => onSetAll(false)}>
+        <button
+          type="button"
+          aria-pressed={allUnchecked}
+          disabled={!total}
+          className={`${allUnchecked ? `btn-primary ${off.background} ${off.hover}` : "btn-secondary"} ${feedback}`}
+          onClick={() => onSetAll(false)}
+        >
           {clearLabel}
         </button>
       </div>
@@ -41,6 +71,7 @@ export function StudentSheetToolbar({
 }
 
 interface CardProps {
+  kind: keyof typeof uncheckedStyles;
   student: Pick<Student, "name" | "avatarUrl" | "code">;
   number: number;
   checked: boolean;
@@ -50,9 +81,10 @@ interface CardProps {
 }
 
 export function StudentStatusCard({
-  student, number, checked, checkedLabel, uncheckedLabel, onToggle,
+  kind, student, number, checked, checkedLabel, uncheckedLabel, onToggle,
 }: CardProps) {
   const Icon = checked ? Check : X;
+  const off = uncheckedStyles[kind];
   return (
     <div className="panel flex items-center gap-2 sm:gap-3">
       <div className="relative shrink-0">
@@ -84,10 +116,10 @@ export function StudentStatusCard({
         <span className={`inline-flex h-8 w-21 items-center gap-1 rounded-full p-1 text-xs font-semibold text-white
           transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2
           peer-focus-visible:outline-primary dark:peer-focus-visible:outline-emerald-300 ${
-            checked ? "bg-primary" : "flex-row-reverse bg-status-negative"
+            checked ? "bg-primary" : `flex-row-reverse ${off.background}`
           }`}>
           <span className="grid size-6 place-items-center rounded-full bg-white">
-            <Icon aria-hidden="true" className={checked ? "text-primary" : "text-status-negative"} size={15} strokeWidth={2.5} />
+            <Icon aria-hidden="true" className={checked ? "text-primary" : off.icon} size={15} strokeWidth={2.5} />
           </span>
           <span className="flex-1 text-center whitespace-nowrap">
             {checked ? checkedLabel : uncheckedLabel}

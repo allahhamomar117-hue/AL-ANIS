@@ -22,11 +22,9 @@
     <style>
       body { margin: 0 }
       .app-loading {
-        position: fixed; inset: 0; z-index: 2147483647; display: none;
+        position: fixed; inset: 0; z-index: 2147483647; display: grid;
         place-items: center; background: #f2f7f5; touch-action: none;
       }
-      #root:is(:empty, [aria-busy="true"]) + .app-loading { display: grid }
-      html:has(#root[aria-busy="true"]) { overflow: hidden }
       html.dark .app-loading, html.dark .app-load-error {
         background: #10221e;
         --card: #1b3731;
@@ -79,33 +77,28 @@
       </div>
     </div>
     <script>
-      // Keep a single deadline across boot, redirects, Suspense and overlapping
-      // page queries. This must also work if the entry module never runs.
+      // One deadline for the entry module, initial redirects and session check.
+      // Once the layout mounts, all further loading belongs inside React.
       const app = document.getElementById("root");
-      const failure = document.querySelector(".app-load-error");
+      const splash = document.querySelector(".app-loading");
+      const failure = splash.querySelector(".app-load-error");
       const retry = failure.querySelector("button");
       retry.onclick = () => location.reload();
-      let deadline;
-      function syncLoading() {
-        if (!app.matches(':empty, [aria-busy="true"]')) {
-          clearTimeout(deadline);
-          deadline = undefined;
-          failure.hidden = true;
-        } else if (deadline === undefined) {
-          deadline = setTimeout(() => {
-            const english = document.documentElement.lang === "en";
-            failure.querySelector("span").textContent = english
-              ? "Could not load this page. Check your connection and try again."
-              : "تعذّر تحميل الصفحة. تحقّق من اتصالك بالإنترنت وأعد المحاولة.";
-            retry.textContent = english ? "Retry" : "إعادة المحاولة";
-            failure.hidden = false;
-          }, 10000);
-        }
-      }
-      new MutationObserver(syncLoading).observe(app, {
-        childList: true, attributeFilter: ["aria-busy"]
+      const deadline = setTimeout(() => {
+        const english = document.documentElement.lang === "en";
+        failure.querySelector("span").textContent = english
+          ? "Could not load this page. Check your connection and try again."
+          : "تعذّر تحميل الصفحة. تحقّق من اتصالك بالإنترنت وأعد المحاولة.";
+        retry.textContent = english ? "Retry" : "إعادة المحاولة";
+        failure.hidden = false;
+      }, 10000);
+      const boot = new MutationObserver(() => {
+        if (!app.childElementCount || app.querySelector(":scope > [data-app-loading]")) return;
+        clearTimeout(deadline);
+        boot.disconnect();
+        splash.remove();
       });
-      syncLoading();
+      boot.observe(app, { childList: true });
     </script>
     <script type="module" src="/src/main.tsx"></script>
 

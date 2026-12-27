@@ -153,6 +153,7 @@ function AttendanceSheetForm({
   return (
     <>
       <StudentSheetToolbar
+        kind="attendance"
         title={t("attendancePage.studentsList")}
         count={presentCount}
         total={sheet.students.length}
@@ -166,6 +167,7 @@ function AttendanceSheetForm({
           const status = statuses[student.id] ?? "absent";
           return (
             <StudentStatusCard
+              kind="attendance"
               key={student.id}
               student={student}
               number={index + 1}

@@ -1,19 +1,15 @@
-import { useLayoutEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Navigate, type NavigateProps } from "react-router-dom";
 
-// The original card lives outside React. Keep it visible across overlapping
-// suspense boundaries, redirects, auth and page queries, even inside portals.
-let pending = 0;
-
+// Only a direct child of #root can extend the initial splash (see index.html).
 export default function AppLoading() {
-  useLayoutEffect(() => {
-    const root = document.getElementById("root")!;
-    if (++pending === 1) root.setAttribute("aria-busy", "true");
-    return () => {
-      if (--pending === 0) root.removeAttribute("aria-busy");
-    };
-  }, []);
-  return null;
+  const { t } = useTranslation();
+  return (
+    <div data-app-loading role="status" className="flex items-center justify-center gap-2 py-10 text-sm font-medium accent">
+      <span aria-hidden="true" className="size-5 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin" />
+      {t("state.loading")}
+    </div>
+  );
 }
 
 export function LoadingRedirect(props: NavigateProps) {

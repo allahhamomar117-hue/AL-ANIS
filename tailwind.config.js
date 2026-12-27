@@ -13,7 +13,6 @@ export default {
           DEFAULT: "var(--color-emerald-700)",
           dark: "var(--color-emerald-800)",
         },
-        "status-negative": "#aa404a",
         white: {
           light: "#F9FAFB",
           DEFAULT: "#FFFFFF",

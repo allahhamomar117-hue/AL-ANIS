@@ -1,6 +1,7 @@
-import { LoadingRedirect } from "./shared/AppLoading";
+import AppLoading, { LoadingRedirect } from "./shared/AppLoading";
+import AppErrorBoundary from "./shared/AppErrorBoundary";
 import { Outlet, useLocation, useParams } from "react-router-dom";
-import { useEffect, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import Navbar from "./shared/Navbar";
 import { useAuth } from "./context/authContext";
@@ -79,7 +80,11 @@ const MainLayout = () => {
 
       {/* pb للجوال: مساحة لشريط التنقّل السفلي الثابت */}
       <main className="flex-1 pb-24 md:pb-0">
-        {isAllMosques && !pageSupportsAll ? <AllMosquesNotice /> : <Outlet />}
+        <AppErrorBoundary key={location.pathname} inline>
+          <Suspense fallback={<div className="app-page"><AppLoading /></div>}>
+            {isAllMosques && !pageSupportsAll ? <AllMosquesNotice /> : <Outlet />}
+          </Suspense>
+        </AppErrorBoundary>
       </main>
     </div>
   );

@@ -197,6 +197,7 @@ function AssignmentSheetForm({
       </div>
 
       <StudentSheetToolbar
+        kind="assignment"
         title={t("attendancePage.studentsList")}
         count={doneCount}
         total={sheet.students.length}
@@ -209,6 +210,7 @@ function AssignmentSheetForm({
       <div className="card-grid">
         {sheet.students.map((student, index) => (
           <StudentStatusCard
+            kind="assignment"
             key={student.id}
             student={student}
             number={index + 1}

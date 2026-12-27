@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import AppLoading from "./AppLoading";
+import AppErrorBoundary from "./AppErrorBoundary";
 import { lazyWithTimeout as lazy } from "./lazyWithTimeout";
 
 import { useNavigate, useLocation, useParams } from "react-router-dom";
@@ -157,8 +159,8 @@ function StaffNavbar() {
    */
   const { hasAny: hasIntensive } = useIntensiveHalaqat();
 
-  const [quickPoints, setQuickPoints] = useState(false);
-  const [dailyReport, setDailyReport] = useState(false);
+  const [modal, setModal] = useState<"points" | "report" | null>(null);
+  const closeModal = () => setModal(null);
   const mosqueSlug = me?.mosque.slug ?? "al-anis";
   const copyStudentPortal = async () => {
     const url = `${window.location.origin}/${lang ?? "ar"}/m/${mosqueSlug}/students${demoMode ? "?demo=true" : ""}`;
@@ -340,7 +342,7 @@ function StaffNavbar() {
         {!isAllMosques && (
           <>
             <button
-              onClick={() => setQuickPoints(true)}
+              onClick={() => setModal("points")}
               title={t("quickPoints.title")}
               aria-label={t("quickPoints.button")}
               className="btn-primary shrink-0 px-3 sm:px-3"
@@ -353,7 +355,7 @@ function StaffNavbar() {
 
             {/* ===== تقرير اليوم — جاهز للإرسال إلى مجموعة الأهالي ===== */}
             <button
-              onClick={() => setDailyReport(true)}
+              onClick={() => setModal("report")}
               title={t("dailyReport.title")}
               aria-label={t("dailyReport.button")}
               className="btn-secondary shrink-0 px-3 sm:px-3"
@@ -419,11 +421,18 @@ function StaffNavbar() {
         </div>
       </nav>
 
-      {quickPoints && (
-        <QuickPointsModal onClose={() => setQuickPoints(false)} />
-      )}
-      {dailyReport && (
-        <DailyReportModal onClose={() => setDailyReport(false)} />
+      {modal && (
+        <AppErrorBoundary key={modal} onDismiss={closeModal}>
+          <Suspense fallback={
+            <div className="surface pointer-events-none fixed inset-x-0 top-1/3 z-[60] mx-auto w-48 shadow-lg">
+              <AppLoading />
+            </div>
+          }>
+            {modal === "points"
+              ? <QuickPointsModal onClose={closeModal} />
+              : <DailyReportModal onClose={closeModal} />}
+          </Suspense>
+        </AppErrorBoundary>
       )}
     </>
   );

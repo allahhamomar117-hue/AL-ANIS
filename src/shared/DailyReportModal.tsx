@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { FaTimes, FaWhatsapp, FaDownload } from "react-icons/fa";
+import { ClipboardList, UsersRound } from "lucide-react";
 import { toPng } from "html-to-image";
 import logo from "../assets/logo.png";
 import backgroundPattern from "../assets/background.jpg";
@@ -14,7 +15,6 @@ import type { DailyReport, DailyReportStudent } from "../lib/api/types";
 import { surahName } from "../lib/quran/surahs";
 import { formatDate, todayLocal } from "../lib/format/date";
 import { ErrorState, LoadingState } from "./QueryState";
-import { useToast } from "./toast/toastContext";
 
 /**
  * الشعار والزخرفة مُحمَّلان سلفاً: الالتقاط لا ينتظر الشبكة، فصورة لم
@@ -71,25 +71,33 @@ const CONTENT_WIDTH = A4_WIDTH - A4_PADDING * 2;
  */
 export default function DailyReportModal({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation();
-  const { notify } = useToast();
 
   const current = useCurrentHalaqa();
-  const { data: halaqat = [] } = useHalaqat();
+  const groups = useHalaqat();
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  // المدرّس مقيَّد بحلقته؛ المشرف يختار من القائمة
+  useEffect(() => {
+    const dialog = dialogRef.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
   const [halaqaId, setHalaqaId] = useState<number | "">(current.halaqaId ?? "");
-  const date = todayLocal();
+  const today = todayLocal();
+  const [date, setDate] = useState(today);
+  const validDate = date.length === 10 && date <= today;
 
   const report = useQuery({
     queryKey: qk.reports.dailyHalaqa(Number(halaqaId), date),
     queryFn: () => reportsApi.dailyHalaqa(Number(halaqaId), date),
     select: (res) => res.data,
-    enabled: halaqaId !== "",
+    enabled: halaqaId !== "" && validDate,
   });
 
   /** ورقة التصدير المخفية — هي وحدها ما يُلتقط. */
   const exportRef = useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
 
   /** اسم ملف آمن: يُبقي الحروف والأرقام والمسافات فقط، ويذكر الحلقة والتاريخ. */
   const fileName = (halaqa: string) =>
@@ -98,7 +106,7 @@ export default function DailyReportModal({ onClose }: { onClose: () => void }) {
   /**
    * تصدير ورقة التقرير صورةً وتنزيلها.
    *
-   * تُلتقط الحاوية المخفية لا نافذة العرض: النافذة تمرّر عمودياً وأفقياً،
+   * تُلتقط الحاوية المخفية لا نافذة العرض: النافذة تمرّر عمودياً،
    * فكان الالتقاط يخرج مقصوصاً بأشرطة تمرير وبعدد طلاب ناقص. الحاوية
    * المخفية بلا overflow ولا ارتفاع أقصى، فتضم الطلاب كلهم.
    *
@@ -116,6 +124,7 @@ export default function DailyReportModal({ onClose }: { onClose: () => void }) {
 
     // الورقة تُركَّب الآن: التركيب يسبق الالتقاط، فننتظر دورة رسم كاملة
     // ثم مهلة قصيرة ليكتمل بناء العنصر وتحميل خطوطه.
+    setExportFailed(false);
     setExporting(true);
     await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
     await new Promise((resolve) => setTimeout(resolve, 120));
@@ -133,6 +142,7 @@ export default function DailyReportModal({ onClose }: { onClose: () => void }) {
       const dataUrl = await toPng(node, {
         width: A4_WIDTH,
         pixelRatio: 2,
+        style: { opacity: "1" },
         backgroundColor: "#ffffff",
         cacheBust: true,
       });
@@ -144,7 +154,7 @@ export default function DailyReportModal({ onClose }: { onClose: () => void }) {
 
       return dataUrl;
     } catch {
-      notify(t("dailyReport.imageFailed"), "error");
+      setExportFailed(true);
       return null;
     } finally {
       setExporting(false);
@@ -164,81 +174,100 @@ export default function DailyReportModal({ onClose }: { onClose: () => void }) {
   };
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
-      onClick={onClose}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="daily-report-heading"
+      className="m-auto max-h-none w-[calc(100%-1rem)] max-w-3xl overflow-visible rounded-2xl bg-transparent text-gray-900 shadow-2xl backdrop:bg-black/50 dark:text-gray-100"
+      onCancel={onClose}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col gap-4 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-600 dark:bg-dark"
-        onClick={(e) => e.stopPropagation()}
+        className="surface flex max-h-[calc(100dvh-1.5rem)] flex-col gap-3 overflow-y-auto overscroll-contain p-3 sm:gap-4 sm:p-5"
       >
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
-              {t("dailyReport.title")}
-            </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              {formatDate(date, i18n.language)}
-            </p>
-          </div>
+        <header className="flex shrink-0 items-center gap-2">
+          <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 accent dark:bg-emerald-900/40">
+            <ClipboardList aria-hidden="true" className="size-5" />
+          </span>
+          <h2 id="daily-report-heading" className="flex-1 text-lg font-bold">
+            {t(date === today ? "dailyReport.title" : "dailyReport.sheetBadge")}
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("common.cancel")}
-            className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 dark:hover:bg-dark-light"
+            className="grid size-11 cursor-pointer place-items-center rounded-xl text-gray-500 transition hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-light"
           >
             <FaTimes />
           </button>
+        </header>
+
+        <div className="flex shrink-0 gap-2 text-sm font-semibold sm:gap-3" onChange={() => setExportFailed(false)}>
+          {current.showHalaqaPicker && (
+            <label className="grid min-w-0 flex-1 gap-1">
+              {t("attendancePage.halaqaLabel")}
+              <select
+                value={halaqaId}
+                disabled={exporting || groups.isPending}
+                onChange={(e) => setHalaqaId(e.target.value === "" ? "" : Number(e.target.value))}
+                className="form-field w-full px-2 font-normal sm:px-3"
+              >
+                <option value="">{t("dailyReport.chooseHalaqa")}</option>
+                {groups.data?.map((halaqa) => (
+                  <option key={halaqa.id} value={halaqa.id}>{halaqa.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="grid w-36 shrink-0 gap-1 only:w-full min-[360px]:w-40 sm:w-48">
+            {t("attendancePage.date")}
+            <input
+              type="date"
+              dir="ltr"
+              required
+              max={today}
+              value={date}
+              disabled={exporting}
+              onChange={(e) => setDate(e.target.value)}
+              className="form-field w-full px-2 font-normal tabular-nums sm:px-3"
+            />
+          </label>
         </div>
 
-        {/* اختيار الحلقة — للمشرف فقط، والمدرّس تُفتح على حلقته */}
-        {current.showHalaqaPicker && (
-          <select
-            value={halaqaId}
-            onChange={(e) => setHalaqaId(e.target.value === "" ? "" : Number(e.target.value))}
-            className="form-field w-full"
-          >
-            <option value="">{t("dailyReport.chooseHalaqa")}</option>
-            {halaqat.map((halaqa) => (
-              <option key={halaqa.id} value={halaqa.id}>
-                {halaqa.name}
-              </option>
-            ))}
-          </select>
-        )}
-
-        {halaqaId === "" ? (
-          <p className="py-10 text-center text-sm text-gray-400">
-            {t("dailyReport.chooseHalaqa")}
-          </p>
+        {!validDate ? (
+          <p role="alert" className="text-sm text-red-700 dark:text-red-300">{t("dailyReport.invalidDate")}</p>
+        ) : current.showHalaqaPicker && groups.isError ? (
+          <ErrorState error={groups.error} onRetry={() => void groups.refetch()} />
+        ) : current.showHalaqaPicker && groups.isPending ? (
+          <LoadingState />
+        ) : halaqaId === "" ? (
+          <div className="grid justify-items-center gap-2 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/50 px-4 py-8 text-center dark:border-emerald-700 dark:bg-emerald-950/30">
+            <span className="mb-1 grid size-12 place-items-center rounded-full bg-emerald-100 accent dark:bg-emerald-900">
+              <UsersRound aria-hidden="true" className="size-6" />
+            </span>
+            <h3 className="font-bold">{t(groups.data?.length ? "dailyReport.emptyTitle" : "halaqaGroups.empty")}</h3>
+            {!!groups.data?.length && (
+              <p className="max-w-xs text-sm leading-relaxed text-gray-600 dark:text-gray-300">{t("dailyReport.emptyHint")}</p>
+            )}
+          </div>
         ) : report.isPending ? (
           <LoadingState />
         ) : report.isError ? (
           <ErrorState error={report.error} onRetry={() => void report.refetch()} />
         ) : (
           <>
-            {/* الحضور غير مسجّل: التقرير يبقى معروضاً لكن مع تنبيه صريح */}
-            {!report.data.recorded && (
-              <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-                {t("dailyReport.notRecorded")}
-              </p>
-            )}
-
-            {/*
-              المعاينة على الشاشة: تمرّر عمودياً لتُقرأ قائمة الطلاب كاملة
-              قبل الحفظ، وأفقياً على الجوال. التمرير هنا وحده — نسخة
-              التصدير أدناه بلا أي تمرير كي تخرج الصورة كاملة.
-            */}
-            <div className="max-h-[45vh] overflow-y-auto rounded-xl border border-gray-300 bg-white shadow-sm">
+            <div
+              key={`${halaqaId}-${date}`}
+              className="min-h-44 max-h-[52dvh] overflow-y-auto overscroll-contain rounded-xl border border-gray-200 dark:border-white/15"
+            >
+              {!report.data.recorded && (
+                <p className="bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-900/20 dark:text-amber-300">
+                  {t("dailyReport.notRecorded")}
+                </p>
+              )}
               <ReportSheet data={report.data} />
             </div>
 
-            {/*
-              ورقة التصدير: تُركَّب لحظة التصدير فقط، وداخل الشاشة لا خارجها.
-              إبعادها آلاف البكسلات جعل المتصفح يتخطّى رسمها توفيراً للأداء،
-              فكانت الصورة تخرج بيضاء. هنا تقع أعلى يمين الشاشة خلف طبقة
-              النافذة المعتمة (z أدنى منها)، فتُرسم فعلاً ولا تُربك المستخدم.
-            */}
+            {/* تبقى الورقة داخل الشاشة للقياس وتظهر فقط في نسخة toPng. */}
             {exporting && (
               <div
                 aria-hidden
@@ -246,13 +275,10 @@ export default function DailyReportModal({ onClose }: { onClose: () => void }) {
                 // يساراً، وحاوية RTL تزيح المحتوى يميناً فتخرج الصورة
                 // مقصوصة على آخر عمود. الاتجاه العربي يعود في الداخل.
                 dir="ltr"
-                className="pointer-events-none fixed"
+                className="pointer-events-none fixed opacity-0"
                 style={{
                   top: 0,
                   left: 0,
-                  // خلف بطاقة النافذة وأمام خلفيتها المعتمة: يُرسم فعلاً
-                  // ولا يحجب ما يقرأه المستخدم أثناء التجهيز
-                  zIndex: -1,
                   width: `${A4_WIDTH}px`,
                   // الارتفاع حرّ: ورقة كاملة للحلقة الصغيرة، وأطول للكبيرة
                   minHeight: `${A4_MIN_HEIGHT}px`,
@@ -278,11 +304,15 @@ export default function DailyReportModal({ onClose }: { onClose: () => void }) {
               </div>
             )}
 
-            <p className="rounded-xl bg-gray-50 px-4 py-3 text-xs font-semibold text-gray-600 dark:bg-dark-light dark:text-gray-300">
-              {t("dailyReport.shareNotice")}
-            </p>
+            {exportFailed ? (
+              <p role="alert" className="text-center text-sm text-red-700 dark:text-red-300">{t("dailyReport.imageFailed")}</p>
+            ) : (
+              <p className="text-center text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+                {t("dailyReport.shareNotice")}
+              </p>
+            )}
 
-            <div className="flex flex-wrap justify-end gap-3">
+            <div className="grid shrink-0 grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => void downloadImage(report.data.halaqa.name)}
@@ -305,7 +335,7 @@ export default function DailyReportModal({ onClose }: { onClose: () => void }) {
           </>
         )}
       </div>
-    </div>,
+    </dialog>,
     document.body
   );
 }
@@ -323,10 +353,8 @@ function Spinner() {
 /* ================= ورقة المتابعة ================= */
 
 /**
- * جدول التقرير — بخلفية بيضاء ثابتة في الوضعين، فهو يُقرأ كورقة رسمية.
- *
- * `print`: نسخة التصدير — بلا تمرير أفقي ولا عرض أدنى يفرض القص،
- * وبعدّاد الطلاب في الترويسة كي يتأكد قارئ الصورة أنّها كاملة.
+ * الجدول نفسه للمعاينة والتصدير. تتكيّف المعاينة مع الجوال والثيم،
+ * وتبقى ورقة الصورة بعرض ثابت وخلفية بيضاء.
  */
 function ReportSheet({ data, print }: { data: DailyReport; print?: boolean }) {
   const { t, i18n } = useTranslation();
@@ -370,27 +398,27 @@ function ReportSheet({ data, print }: { data: DailyReport; print?: boolean }) {
    * الحقيقة "لم يُسجَّل بعد".
    */
   const showAssignments = data.halaqa.department === "INTENSIVE";
-  const columnCount = showAssignments ? 5 : 4;
+  const columns = [
+    { key: "student", width: showAssignments ? 20 : 24 },
+    { key: "attendance", width: showAssignments ? 14 : 16 },
+    { key: "participation", width: showAssignments ? 16 : 20 },
+    { key: "recitation", width: showAssignments ? 20 : 26 },
+    ...(showAssignments ? [{ key: "assignments", width: 18 }] : []),
+    { key: "points", width: showAssignments ? 12 : 14 },
+  ];
 
-  /** ألوان الحالة داخل الورقة — بلا dark: لأن خلفية الورقة بيضاء في الوضعين. */
   const statusChip = (status: DailyReportStudent["status"]) => {
-    if (!status) return "bg-gray-100 text-gray-500";
+    if (!status) return "bg-gray-100 text-gray-600";
     if (status === "present") return "bg-emerald-100 text-emerald-800";
     if (status === "late") return "bg-amber-100 text-amber-800";
     if (status === "excused") return "bg-sky-100 text-sky-800";
     return "bg-red-100 text-red-800";
   };
 
-  // نسخة التصدير أضيق حشواً وأصغر خطاً: تقصّر الورقة طبيعياً بلا تحجيم
-  const cell = print ? "px-2 py-1.5 text-xs" : "px-3 py-2";
-  // حدود الطباعة أخفت: البطاقة المستديرة هي ما يحدّ الجدول، لا خطوط داكنة
-  const headDivider = print ? "border-s border-white/15" : "border-s border-gray-300";
-  const headEdge = print ? "" : "border-b border-gray-300";
-  const rowEdge = print ? "border-b border-gray-100" : "border-b border-gray-200";
-  const rowDivider = print ? "border-s border-gray-100" : "border-s border-gray-200";
+  const muted = print ? "text-gray-500" : "text-gray-600 dark:text-gray-300";
 
   return (
-    <div className={print ? "w-full" : ""} dir={i18n.language === "ar" ? "rtl" : "ltr"}>
+    <div className={`w-full wrap-anywhere ${print ? "text-gray-800" : ""}`} dir={i18n.language === "ar" ? "rtl" : "ltr"}>
       {/*
         في التصدير الترويسة وثيقة رسمية: بطاقة بيضاء بشريط أخضر على حرفها،
         الشعار في صدر السطر (يمين العربية) والعنوان موسّطاً إلى جانبه، وتحته
@@ -400,7 +428,7 @@ function ReportSheet({ data, print }: { data: DailyReport; print?: boolean }) {
         className={
           print
             ? "relative flex items-center gap-5 overflow-hidden rounded-2xl border border-gray-200/80 bg-white/95 px-6 py-5 shadow-sm"
-            : "border-b border-gray-300 px-4 py-3 text-center"
+            : "border-b border-gray-200 bg-emerald-50/60 px-3 py-2.5 text-center dark:border-white/10 dark:bg-emerald-950/30"
         }
       >
         {print && (
@@ -422,7 +450,7 @@ function ReportSheet({ data, print }: { data: DailyReport; print?: boolean }) {
 
         <div className={print ? "min-w-0 flex-1 text-center" : ""}>
           <p
-            className={`font-bold ${print ? "text-2xl text-[#1f2d3d]" : "text-base text-gray-800"}`}
+            className={`font-bold ${print ? "text-2xl text-[#1f2d3d]" : "text-base accent"}`}
           >
             {print
               ? t("dailyReport.sheetHeading", { halaqa: data.halaqa.name })
@@ -430,11 +458,11 @@ function ReportSheet({ data, print }: { data: DailyReport; print?: boolean }) {
           </p>
 
           {/* المعلّم ثم التاريخ ثم العدد: أهمّها أولاً في اتجاه القراءة */}
-          <p className={`mt-1 text-gray-500 ${print ? "text-sm" : "text-xs"}`}>
+          <p className={`mt-1 ${muted} ${print ? "text-sm" : "text-xs leading-relaxed"}`}>
             {[
               data.halaqa.teacher || null,
               formatDate(data.date, i18n.language),
-              print ? t("dailyReport.studentCount", { count: data.students.length }) : null,
+              t("dailyReport.studentCount", { count: data.students.length }),
             ]
               .filter(Boolean)
               .join("   ·   ")}
@@ -448,55 +476,24 @@ function ReportSheet({ data, print }: { data: DailyReport; print?: boolean }) {
         </div>
       </div>
 
-      {/* على الشاشة يمرّر الجدول أفقياً؛ في التصدير لا تمرير ولا عرض أدنى */}
-      <div
-        className={
-          print
-            ? "mt-4 overflow-hidden rounded-2xl border border-gray-200/80 shadow-sm"
-            : "overflow-x-auto"
-        }
-      >
+      <div className={print ? "mt-4 overflow-hidden rounded-2xl border border-gray-200/80 shadow-sm" : ""}>
         <table
-          className={`w-full border-collapse text-sm ${
-            print ? "table-fixed" : showAssignments ? "min-w-[660px]" : "min-w-[520px]"
+          className={`w-full table-fixed border-collapse text-center tabular-nums ${
+            print
+              ? "text-xs [&_td]:border [&_td]:border-gray-100 [&_td]:px-2 [&_td]:py-1.5"
+              : "report-preview text-sm"
           }`}
         >
-          {/*
-            أعرضة صريحة لنسخة التصدير.
-            table-fixed يقسم العرض بالتساوي ما لم تُحدَّد، فإضافة عمود
-            خامس كانت تخنق عمودي "التسميع" و"المكافأة والحسم" معاً حتى
-            يلتفّ نصّهما على أسطر. والنسب هنا تعطي المساحة لما يحمل نصّاً
-            (الاسم والتسميع والمقرَّر) وتضيّق ما يحمل شارة قصيرة.
-          */}
-          {print && (
-            <colgroup>
-              <col style={{ width: showAssignments ? "22%" : "26%" }} />
-              <col style={{ width: showAssignments ? "13%" : "16%" }} />
-              <col style={{ width: showAssignments ? "20%" : "24%" }} />
-              <col style={{ width: showAssignments ? "23%" : "34%" }} />
-              {showAssignments && <col style={{ width: "22%" }} />}
-            </colgroup>
-          )}
-
-          <thead>
-            <tr className={print ? "bg-[#243447] text-white" : "bg-gray-100 text-gray-700"}>
-              <th className={`text-start font-bold ${headEdge} ${cell}`}>
-                {t("dailyReport.columns.student")}
-              </th>
-              <th className={`text-center font-bold ${headEdge} ${headDivider} ${cell}`}>
-                {t("dailyReport.columns.attendance")}
-              </th>
-              <th className={`text-center font-bold ${headEdge} ${headDivider} ${cell}`}>
-                {t("dailyReport.columns.participation")}
-              </th>
-              <th className={`text-start font-bold ${headEdge} ${headDivider} ${cell}`}>
-                {t("dailyReport.columns.recitation")}
-              </th>
-              {showAssignments && (
-                <th className={`text-center font-bold ${headEdge} ${headDivider} ${cell}`}>
-                  {t("dailyReport.columns.assignments")}
+          <colgroup>
+            {columns.map(({ key, width }) => <col key={key} style={{ width: `${width}%` }} />)}
+          </colgroup>
+          <thead className={print ? "bg-[#243447] text-white" : "bg-gray-100 text-gray-700 sm:sticky sm:top-0 dark:bg-dark-light dark:text-white"}>
+            <tr>
+              {columns.map(({ key }) => (
+                <th key={key} scope="col" className="px-1.5 py-2 text-xs font-bold first:text-start">
+                  {t(`dailyReport.columns.${key}`)}
                 </th>
-              )}
+              ))}
             </tr>
           </thead>
 
@@ -513,21 +510,17 @@ function ReportSheet({ data, print }: { data: DailyReport; print?: boolean }) {
                   // والنص يبقى مقروءاً فوقها
                   className={
                     print
-                      ? index % 2
-                        ? "bg-gray-50/90"
-                        : "bg-white/90"
-                      : index % 2
-                        ? "bg-gray-50"
-                        : "bg-white"
+                      ? index % 2 ? "bg-gray-50/90" : "bg-white/90"
+                      : "even:bg-gray-50 dark:even:bg-white/5"
                   }
                 >
-                  <td className={`font-semibold text-gray-800 ${rowEdge} ${cell}`}>
+                  <td className="text-start font-bold">
                     {student.name}
                   </td>
 
-                  <td className={`text-center ${rowEdge} ${rowDivider} ${cell}`}>
+                  <td>
                     <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${statusChip(student.status)}`}
+                      className={`inline-block max-w-full rounded-full px-2 py-0.5 text-xs font-bold ${statusChip(student.status)}`}
                     >
                       {student.status
                         ? t(`attendanceStatus.${student.status}`)
@@ -541,31 +534,27 @@ function ReportSheet({ data, print }: { data: DailyReport; print?: boolean }) {
                     الحسم فيصل التقرير إلى الأهالي ناقصاً، فنعرض
                     الإشارتين ونميّزهما باللون.
                   */}
-                  <td className={`text-center font-bold ${rowEdge} ${rowDivider} ${cell}`}>
-                    {student.participation > 0 && (
-                      <span className="text-emerald-700">+{student.participation}</span>
-                    )}
-                    {student.participation < 0 && (
-                      <span className="text-red-700">−{Math.abs(student.participation)}</span>
-                    )}
-                    {student.participation === 0 && (
-                      <span className="font-normal text-gray-400">—</span>
-                    )}
-
-                    {/* الأسباب أسفل الرقم: أصغر وأبهت كي لا يزدحم العمود */}
-                    {reasons && (
-                      <span className="mt-0.5 block text-[10px] font-normal leading-snug text-gray-500">
-                        {reasons}
-                      </span>
-                    )}
+                  <td data-label={t("dailyReport.columns.participation")}>
+                    <div>
+                      {student.participation > 0 ? (
+                        <bdi dir="ltr" className={`font-bold text-emerald-700 ${print ? "" : "dark:text-emerald-300"}`}>+{student.participation}</bdi>
+                      ) : student.participation < 0 ? (
+                        <bdi dir="ltr" className={`font-bold text-red-700 ${print ? "" : "dark:text-red-300"}`}>−{Math.abs(student.participation)}</bdi>
+                      ) : (
+                        <span className={muted}>{t("common.none")}</span>
+                      )}
+                      {reasons && (
+                        <span className={`mt-0.5 block leading-snug ${print ? "text-[10px]" : "text-xs"} ${muted}`}>{reasons}</span>
+                      )}
+                    </div>
                   </td>
 
-                  <td className={`text-gray-700 ${rowEdge} ${rowDivider} ${cell}`}>
+                  <td data-label={t("dailyReport.columns.recitation")}>
                     {recitation ? (
                       <span>
                         {recitation}
                         {ratings.length > 0 && (
-                          <span className="text-xs text-gray-500">
+                          <span className={`text-xs ${muted}`}>
                             {" · "}
                             {ratings
                               .map((rating) =>
@@ -578,7 +567,7 @@ function ReportSheet({ data, print }: { data: DailyReport; print?: boolean }) {
                         )}
                       </span>
                     ) : (
-                      <span className="text-gray-400">{t("dailyReport.noRecitation")}</span>
+                      <span className={muted}>{t("dailyReport.noRecitation")}</span>
                     )}
                   </td>
 
@@ -589,23 +578,26 @@ function ReportSheet({ data, print }: { data: DailyReport; print?: boolean }) {
                     لا يقول له شيئاً.
                   */}
                   {showAssignments && (
-                    <td className={`text-center ${rowEdge} ${rowDivider} ${cell}`}>
+                    <td data-label={t("dailyReport.columns.assignments")}>
                       {student.assignment ? (
-                        <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                        <span className="inline-block max-w-full rounded-lg bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-900">
                           {student.assignment}
                         </span>
                       ) : (
-                        <span className="text-gray-400">{t("common.none")}</span>
+                        <span className={muted}>{t("common.none")}</span>
                       )}
                     </td>
                   )}
+                  <td data-label={t("dailyReport.columns.points")}>
+                    <bdi dir="ltr" className="font-bold">{student.points}</bdi>
+                  </td>
                 </tr>
               );
             })}
 
             {data.students.length === 0 && (
               <tr>
-                <td colSpan={columnCount} className="px-3 py-10 text-center text-sm text-gray-400">
+                <td colSpan={columns.length} className={`col-span-full px-3 py-10 text-center text-sm ${muted}`}>
                   {t("allStudents.noStudents")}
                 </td>
               </tr>
