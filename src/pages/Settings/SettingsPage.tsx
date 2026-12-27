@@ -15,6 +15,7 @@ import {
   FaCrown,
 } from "react-icons/fa";
 import { useAuth } from "../../context/authContext";
+import { isDemoMode } from "../../demo/demoStore";
 import { ErrorState, LoadingState } from "../../shared/QueryState";
 import ConfirmDialog from "../../shared/ConfirmDialog";
 
@@ -55,7 +56,8 @@ export default function SettingsPage() {
   const handleLogout = () => {
     setLoggingOut(true);
     logout();
-    navigate("/login", { replace: true });
+    if (isDemoMode()) window.location.assign("/login");
+    else navigate("/login", { replace: true });
   };
 
   if (isLoading) {

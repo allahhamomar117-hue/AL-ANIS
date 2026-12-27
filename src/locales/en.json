@@ -396,8 +396,8 @@
   },
   "demo": {
     "bannerLabel": "Demo mode banner",
-    "notice": "Demo version with sample data. Changes never reach the live system.",
-    "loginButton": "Try Live Demo",
+    "notice": "Demo with fictional data. Changes stay in this tab and reset on refresh.",
+    "loginButton": "Try Demo",
     "or": "or",
     "tv": "TV Display",
     "reset": "Reset demo data",

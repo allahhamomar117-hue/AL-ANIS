@@ -111,7 +111,8 @@ function ViewerNavbar() {
           onConfirm={() => {
             setConfirmLogout(false);
             logout();
-            navigate("/login", { replace: true });
+            if (demoMode) window.location.assign("/login");
+            else navigate("/login", { replace: true });
           }}
           onCancel={() => setConfirmLogout(false)}
         />
@@ -163,7 +164,7 @@ function StaffNavbar() {
   const closeModal = () => setModal(null);
   const mosqueSlug = me?.mosque.slug ?? "al-anis";
   const copyStudentPortal = async () => {
-    const url = `${window.location.origin}/${lang ?? "ar"}/m/${mosqueSlug}/students${demoMode ? "?demo=true" : ""}`;
+    const url = `${window.location.origin}${demoMode ? "/demo" : ""}/${lang ?? "ar"}/m/${mosqueSlug}/students`;
     try {
       await navigator.clipboard.writeText(url);
       notify(t("navbar.portalCopied"));

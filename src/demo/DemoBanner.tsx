@@ -4,7 +4,6 @@ import { ArrowLeft, Monitor, RotateCcw, ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  exitDemoMode,
   getDemoSnapshot,
   resetDemoData,
   setDemoRole,
@@ -61,9 +60,7 @@ export default function DemoBanner() {
   };
 
   const exit = () => {
-    exitDemoMode();
-    queryClient.clear();
-    navigate("/login", { replace: true });
+    window.location.assign("/login");
   };
 
   return (
@@ -111,6 +108,7 @@ export default function DemoBanner() {
             className="inline-flex size-8 items-center justify-center rounded-md text-slate-600 transition hover:bg-amber-200/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 dark:text-slate-300 dark:hover:bg-white/10"
           >
             <RotateCcw className="size-4" />
+            <span className="hidden sm:inline">{t("demo.reset")}</span>
           </button>
           <button
             type="button"

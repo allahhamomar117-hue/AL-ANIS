@@ -4,8 +4,6 @@ import { BrowserRouter } from "react-router-dom";
 import MainRoutes from "./MainRoutes.tsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ScrollToTop from "./ScrollToTop";
-import { AuthProvider } from "./context/AuthProvider";
-import { ToastProvider } from "./shared/toast/ToastProvider";
 import { initializeDemoFromUrl } from "./demo/demoStore";
 import { LoadTimeoutError } from "./lib/loadTimeout";
 
@@ -38,13 +36,15 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+      <BrowserRouter
+        basename={
+          /^\/demo\/(?:en|ar)(?:\/|$)/.test(window.location.pathname)
+            ? "/demo"
+            : undefined
+        }
+      >
         <ScrollToTop />
-        <AuthProvider>
-          <ToastProvider>
-            <MainRoutes />
-          </ToastProvider>
-        </AuthProvider>
+        <MainRoutes />
       </BrowserRouter>
     </QueryClientProvider>
   );

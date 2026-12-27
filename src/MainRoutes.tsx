@@ -1,7 +1,7 @@
 import AppLoading, { LoadingRedirect } from "./shared/AppLoading";
 import { Suspense, useSyncExternalStore, type ReactNode } from "react";
 import { lazyWithTimeout as lazy } from "./shared/lazyWithTimeout";
-import { Routes, Route, useParams } from "react-router-dom";
+import { Routes, Route, Outlet, useParams } from "react-router-dom";
 
 import ProtectedRoute from "./shared/ProtectedRoute";
 import RequireManager from "./shared/RequireManager";
@@ -9,7 +9,9 @@ import RequireSuperAdmin from "./shared/RequireSuperAdmin";
 import DenySupervisor from "./shared/DenySupervisor";
 
 import { getDemoSnapshot, subscribeDemoStore } from "./demo/demoStore";
+import { AuthProvider } from "./context/AuthProvider";
 import { useAuth } from "./context/authContext";
+import { ToastProvider } from "./shared/toast/ToastProvider";
 
 const MainLayout = lazy(() => import("./MainLayout"));
 const LoginPage = lazy(() => import("./pages/logIn/LoginPage"));
@@ -84,14 +86,32 @@ function LegacyTVRedirect() {
   return <LoadingRedirect to={`/${lang}/m/al-anis/tv`} replace />;
 }
 
-const AppRoutes = () => {
+function SessionLayout() {
   return (
-    <Routes>
+    <AuthProvider>
+      <ToastProvider>
+        <Suspense fallback={<AppLoading />}>
+          <Outlet />
+        </Suspense>
+      </ToastProvider>
+    </AuthProvider>
+  );
+}
+
+export default function MainRoutes() {
+  const sessionRoutes = (
+    <Route element={<SessionLayout />}>
       <Route path="/" element={<LoadingRedirect to="/ar" replace />} />
 
       {/* ===== مسارات عامة (بلا حماية) ===== */}
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/:lang/login" element={<LoginPage />} />
+      <Route
+        path="/login"
+        element={<DemoRestrictedRoute><LoginPage /></DemoRestrictedRoute>}
+      />
+      <Route
+        path="/:lang/login"
+        element={<DemoRestrictedRoute><LoginPage /></DemoRestrictedRoute>}
+      />
       <Route
         path="/students"
         element={<LoadingRedirect to="/ar/m/al-anis/students" replace />}
@@ -266,14 +286,12 @@ const AppRoutes = () => {
 
       {/* أي مسار آخر: إلى الصفحة الرئيسية (ومنها الحارس إلى /login عند اللزوم) */}
       <Route path="*" element={<LoadingRedirect to="/ar" replace />} />
-    </Routes>
+    </Route>
   );
-};
 
-export default function MainRoutes() {
   return (
-    <Suspense fallback={<AppLoading />}>
-      <AppRoutes />
-    </Suspense>
+    <Routes>
+      {sessionRoutes}
+    </Routes>
   );
 }

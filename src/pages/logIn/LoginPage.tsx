@@ -3,10 +3,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FaLock, FaUser } from "react-icons/fa";
 import { Globe2, Play } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../context/authContext";
 import { ApiError } from "../../lib/api";
-import { activateDemoMode } from "../../demo/demoStore";
 import logo from "../../assets/logo.png";
 
 /** تسجيل الدخول بالاسم أو البريد وكلمة المرور. */
@@ -15,7 +13,6 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
-  const queryClient = useQueryClient();
 
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
@@ -48,9 +45,7 @@ export default function LoginPage() {
   };
 
   const enterDemo = () => {
-    queryClient.clear();
-    activateDemoMode("ADMIN");
-    navigate(`/${i18n.language === "en" ? "en" : "ar"}`, { replace: true });
+    window.location.assign(`/demo/${i18n.language === "en" ? "en" : "ar"}`);
   };
 
   const switchLanguage = () => {

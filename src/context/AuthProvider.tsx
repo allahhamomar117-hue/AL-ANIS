@@ -140,11 +140,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(() => {
-    exitDemoMode();
     if (demo.isDemoMode) {
       queryClient.clear();
       return;
     }
+    exitDemoMode();
     setSelectedMosqueId(null);
     setSelectedMosqueState(null);
     setMosqueOverride(null);

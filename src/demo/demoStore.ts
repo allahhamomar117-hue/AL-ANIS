@@ -2,11 +2,7 @@ import type { AuthUser } from "../lib/api/types";
 import { todayLocal } from "../lib/format/date";
 import { createInitialDemoData, toDemoUser, type DemoData, type DemoRole } from "./mockData";
 
-const STORAGE_KEY = "anis.demo";
-const DATA_VERSION = 7;
-
 interface DemoSnapshot {
-  dataVersion: number;
   seedDate: string;
   isDemoMode: boolean;
   demoRole: DemoRole;
@@ -14,7 +10,6 @@ interface DemoSnapshot {
 }
 
 const inactive: DemoSnapshot = {
-  dataVersion: DATA_VERSION,
   seedDate: "",
   isDemoMode: false,
   demoRole: "ADMIN",
@@ -22,39 +17,8 @@ const inactive: DemoSnapshot = {
 };
 const listeners = new Set<() => void>();
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function isDemoData(value: unknown): value is DemoData {
-  if (!isRecord(value)) return false;
-  return (
-    [
-      "students",
-      "halaqat",
-      "attendanceSessions",
-      "pointTransactions",
-      "assignments",
-      "recitations",
-      "awqaf",
-      "staff",
-      "tribes",
-      "badges",
-      "tribeBadges",
-      "tribeStudents",
-      "tribeLogs",
-      "fajrAttendance",
-    ].every((key) => Array.isArray(value[key])) &&
-    isRecord(value.tribeFlagSettings) &&
-    isRecord(value.mosque) &&
-    isRecord(value.mosqueSettings) &&
-    Number.isInteger(value.lastPointId)
-  );
-}
-
 function freshSnapshot(demoRole: DemoRole): DemoSnapshot {
   return {
-    dataVersion: DATA_VERSION,
     seedDate: todayLocal(),
     isDemoMode: true,
     demoRole,
@@ -62,32 +26,10 @@ function freshSnapshot(demoRole: DemoRole): DemoSnapshot {
   };
 }
 
-function readStoredSnapshot(): DemoSnapshot {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-    if (!isRecord(stored) || stored.isDemoMode !== true) return inactive;
-    const role = stored.demoRole;
-    const demoRole = role === "TEACHER" || role === "SUPERVISOR" ? role : "ADMIN";
-    // A returning visitor should see today's activities, including after an upgrade.
-    if (stored.dataVersion !== DATA_VERSION || stored.seedDate !== todayLocal() || !isDemoData(stored.data)) {
-      return freshSnapshot(demoRole);
-    }
-    return { dataVersion: DATA_VERSION, seedDate: stored.seedDate, isDemoMode: true, demoRole, data: stored.data };
-  } catch {
-    return inactive;
-  }
-}
-
-let snapshot = readStoredSnapshot();
+let snapshot = inactive;
 
 function publish(next: DemoSnapshot): void {
   snapshot = next;
-  try {
-    if (snapshot.isDemoMode) localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-    else localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Private browsing or a full storage quota: keep the current session usable.
-  }
   listeners.forEach((listener) => listener());
 }
 
@@ -114,7 +56,7 @@ export function getDemoUser(): AuthUser | null {
 }
 
 export function activateDemoMode(role: DemoRole = "ADMIN"): void {
-  publish(snapshot.data && snapshot.seedDate === todayLocal() ? { ...snapshot, demoRole: role } : freshSnapshot(role));
+  publish(snapshot.isDemoMode ? { ...snapshot, demoRole: role } : freshSnapshot(role));
 }
 
 export function setDemoRole(role: DemoRole): void {
@@ -137,9 +79,7 @@ export function exitDemoMode(): void {
     publish(inactive);
     return;
   }
-  // Regular logout also clears the legacy session keys.
   try {
-    localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem("anis.token");
   } catch {
     // Storage may be unavailable.
@@ -148,19 +88,12 @@ export function exitDemoMode(): void {
 
 export function initializeDemoFromUrl(): void {
   if (typeof window === "undefined") return;
-  // Keep a separately opened student board in sync with the staff tab.
-  window.addEventListener("storage", (event) => {
-    if (event.key !== STORAGE_KEY || !event.newValue || !snapshot.isDemoMode) return;
-    const next = readStoredSnapshot();
-    if (!next.data) return;
-    snapshot = { ...next, demoRole: snapshot.demoRole };
-    listeners.forEach((listener) => listener());
-  });
-  const url = new URL(window.location.href);
-  if (url.searchParams.get("demo") !== "true") return;
+  const match = window.location.pathname.match(/^\/demo\/(en|ar)(?:\/|$)/);
+  if (!match) return;
+  const lang = match[1];
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   activateDemoMode("ADMIN");
-  url.searchParams.delete("demo");
-  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
 export { type DemoRole } from "./mockData";

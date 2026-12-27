@@ -9,21 +9,7 @@ const vite = await createServer({
   server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   optimizeDeps: { noDiscovery: true },
 });
-const storage = new Map();
-const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-Object.defineProperty(globalThis, "localStorage", {
-  configurable: true,
-  value: {
-    getItem: (key) => storage.get(key) ?? null,
-    setItem: (key, value) => storage.set(key, value),
-    removeItem: (key) => storage.delete(key),
-  },
-});
-after(async () => {
-  if (original) Object.defineProperty(globalThis, "localStorage", original);
-  else delete globalThis.localStorage;
-  await vite.close();
-});
+after(() => vite.close());
 
 const store = await vite.ssrLoadModule("/src/demo/demoStore.ts");
 const { todayLocal } = await vite.ssrLoadModule("/src/lib/format/date.ts");
@@ -47,6 +33,62 @@ beforeEach((ctx) => {
   ctx.after(() => assert.equal(network.mock.callCount(), 0));
   store.exitDemoMode();
   store.activateDemoMode();
+});
+
+test("demo state is memory-only and isolated between tabs and refreshes", async () => {
+  let storageAccesses = 0;
+  const storageNames = ["localStorage", "sessionStorage"];
+  const originals = storageNames.map((name) =>
+    Object.getOwnPropertyDescriptor(globalThis, name),
+  );
+  for (const name of storageNames) {
+    Object.defineProperty(globalThis, name, {
+      configurable: true,
+      value: Object.fromEntries(
+        ["getItem", "setItem", "removeItem"].map((method) => [
+          method,
+          () => {
+            storageAccesses += 1;
+          },
+        ]),
+      ),
+    });
+  }
+
+  try {
+    const seededPoints = await balance(1);
+    await studentsApi.addPoints(1, 10, "Demo");
+    const changedPoints = await balance(1);
+    store.setDemoRole("TEACHER");
+
+    const other = await vite.ssrLoadModule("/src/demo/demoStore.ts?other-tab");
+    assert.equal(other.isDemoMode(), false);
+    assert.equal(other.getDemoUser(), null);
+    other.activateDemoMode();
+    assert.equal(other.getDemoUser().role, "ADMIN");
+    assert.equal(other.getDemoData().students.find((s) => s.id === 1).points, seededPoints);
+    other.updateDemoData((data) => {
+      data.students[0].name = "Private tab student";
+    });
+    assert.notEqual(other.getDemoData().students[0].name, store.getDemoData().students[0].name);
+    other.exitDemoMode();
+
+    const reload = await vite.ssrLoadModule("/src/demo/demoStore.ts?reload");
+    assert.equal(reload.isDemoMode(), false);
+    reload.activateDemoMode();
+    assert.equal(reload.getDemoUser().role, "ADMIN");
+    assert.equal(reload.getDemoData().students.find((s) => s.id === 1).points, seededPoints);
+    assert.notEqual(changedPoints, reload.getDemoData().students.find((s) => s.id === 1).points);
+
+    store.resetDemoData();
+    assert.equal(await balance(1), seededPoints);
+    assert.equal(storageAccesses, 0);
+  } finally {
+    storageNames.forEach((name, index) => {
+      if (originals[index]) Object.defineProperty(globalThis, name, originals[index]);
+      else delete globalThis[name];
+    });
+  }
 });
 
 test("student board, reports and transaction history describe the same active course", async () => {
@@ -144,12 +186,9 @@ test("attendance, quick points, daily reports and reset share local state", asyn
   const report = (await reportsApi.dailyHalaqa(1, date)).data.students.find((s) => s.id === student.id);
   assert.equal(report.status, "late");
   assert.equal(report.participation, 10);
-  const saved = JSON.parse(storage.get("anis.demo"));
-  assert.equal(saved.data.students.find((s) => s.id === student.id).points, initial + 10);
   store.resetDemoData();
   assert.equal(await balance(student.id), initial);
   store.exitDemoMode();
-  assert.ok(!storage.has("anis.demo"));
 });
 
 test("recitation, assignments and exams update student records, page weights and balances", async () => {
@@ -192,6 +231,8 @@ test("recitation, assignments and exams update student records, page weights and
 test("new students start at zero, move with the roster and can take first place locally", async () => {
   const { data: student } = await studentsApi.create({ name: "تمام أمين", halaqa_id: 2 });
   const { id } = student;
+  await studentsApi.update(id, { name: "تمام أمين المحدّث" });
+  assert.equal((await studentsApi.get(id)).data.name, "تمام أمين المحدّث");
   assert.equal((await board()).find((s) => s.id === id).recitationPages, 0);
   assert.equal((await studentsApi.get(id)).stats.attendance.sessions, 0);
   await studentsApi.bulkTransfer([id], 3);
@@ -212,11 +253,9 @@ test("the seed follows the local calendar and an expired session reopens with to
   assert.equal(seed.attendanceSessions[0].date, "2026-01-01");
   assert.equal(seed.fajrAttendance.filter((r) => r.date === "2026-01-01").length, 16);
   assert.equal(seed.fajrAttendance.filter((r) => r.date === "2025-12-31").length > 0, true);
-  const snapshot = JSON.parse(storage.get("anis.demo"));
-  snapshot.seedDate = "2000-01-01";
-  snapshot.data.fajrAttendance = [];
-  storage.set("anis.demo", JSON.stringify(snapshot));
+  store.exitDemoMode();
   const restored = await vite.ssrLoadModule("/src/demo/demoStore.ts?next-day");
+  restored.activateDemoMode();
   assert.equal(restored.getDemoSnapshot().seedDate, todayLocal());
   assert.equal(restored.getDemoData().fajrAttendance.filter((r) => r.date === todayLocal()).length, 16);
 });

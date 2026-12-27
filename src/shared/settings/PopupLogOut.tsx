@@ -3,6 +3,7 @@ import ReactDOM from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../context/authContext";
+import { isDemoMode } from "../../demo/demoStore";
 
 interface PopupLogOutProps {
   openPopupLogOut: boolean;
@@ -20,7 +21,8 @@ function PopupLogOut({ openPopupLogOut, setOpenPopupLogOut }: PopupLogOutProps) 
   const handleLogout = () => {
     logout();
     setOpenPopupLogOut(false);
-    navigate("/login", { replace: true });
+    if (isDemoMode()) window.location.assign("/login");
+    else navigate("/login", { replace: true });
   };
 
   return ReactDOM.createPortal(

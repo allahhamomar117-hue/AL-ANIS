@@ -10,7 +10,7 @@
     <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Cairo:wght@200..1000&amp;family=Noto+Naskh+Arabic:wght@600&amp;family=Rubik:ital,wght@0,300..900;1,300..900&amp;family=Tajawal:wght@200;300;400;500;700;800;900&amp;display=swap" />
     <script>
       const root = document.documentElement;
-      if (location.pathname.startsWith("/en/")) {
+      if (/^\/(?:demo\/)?en(?:\/|$)/.test(location.pathname)) {
         root.lang = "en";
         root.dir = "ltr";
       }
