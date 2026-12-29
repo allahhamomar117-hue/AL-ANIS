@@ -302,7 +302,9 @@
     "photoHint": "JPEG, PNG or WebP",
     "photoUploading": "Uploading photo…",
     "photoFailed": "Could not upload the photo",
-    "forbidden": "This account is a teacher, not a supervisor. Editing students and uploading photos is admin-only."
+    "photoSaveFailed": "Student details were saved, but the photo could not be updated. Try saving again.",
+    "sessionExpired": "Your session expired. Sign in and try again.",
+    "forbidden": "You do not have permission to make this change to the student record."
   },
   "studentProfile": {
     "copy": "Copy",

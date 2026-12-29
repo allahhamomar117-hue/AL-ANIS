@@ -21,11 +21,6 @@ function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function hasUploadRole(value: unknown): boolean {
-  if (typeof value !== "object" || value === null || !("role" in value)) return false;
-  return value.role === "ADMIN" || value.role === "SUPER_ADMIN";
-}
-
 Deno.serve(async (request: Request): Promise<Response> => {
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -47,12 +42,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
       || Deno.env.get("SUPABASE_PUBLISHABLE_KEY")?.trim();
     if (!supabaseKey) throw new Error("Missing Supabase anon or publishable key");
 
-    const authResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: {
-        apikey: supabaseKey,
-        Authorization: authorization,
-      },
-    });
+    const headers = { apikey: supabaseKey, Authorization: authorization };
+    const authResponse = await fetch(`${supabaseUrl}/auth/v1/user`, { headers });
     if (authResponse.status === 401 || authResponse.status === 403) {
       return jsonResponse({ error: "Invalid or expired access token" }, 401);
     }
@@ -61,25 +52,18 @@ Deno.serve(async (request: Request): Promise<Response> => {
       return jsonResponse({ error: "Authentication service unavailable" }, 503);
     }
 
-    const profileResponse = await fetch(
-      `${supabaseUrl}/rest/v1/users?select=id,role`,
-      {
-        headers: {
-          apikey: supabaseKey,
-          Authorization: authorization,
-        },
-      },
-    );
-    if (!profileResponse.ok) {
-      console.error("Application profile lookup failed", profileResponse.status);
+    // Admins can see multiple users. Resolve only the active caller via auth.uid().
+    const roleResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/rls_current_role`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!roleResponse.ok) {
+      console.error("Application role lookup failed", roleResponse.status);
       return jsonResponse({ error: "Authorization service unavailable" }, 503);
     }
-    const profiles: unknown = await profileResponse.json();
-    if (
-      !Array.isArray(profiles)
-      || profiles.length !== 1
-      || !hasUploadRole(profiles[0])
-    ) {
+    const role: unknown = await roleResponse.json();
+    if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
       return jsonResponse({ error: "Image uploads are not permitted for this account" }, 403);
     }
 

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FaCamera, FaTrash } from "react-icons/fa";
+import { ApiError } from "../../lib/api/client";
 import { useHalaqat, useRemoveAvatar, useUpdateStudent, useUploadAvatar } from "../../lib/api/hooks";
 import { useToast } from "../../shared/toast/toastContext";
 import Avatar from "../../shared/Avatar";
@@ -37,12 +38,16 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
   const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
   const [clearPhoto, setClearPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  const [processingPhoto, setProcessingPhoto] = useState(false);
 
   const shownPhoto = pendingPhoto ?? (clearPhoto ? null : student.avatarUrl);
 
   const handlePickPhoto = async (file: File | undefined) => {
     if (!file) return;
     setPhotoError("");
+    uploadAvatar.reset();
+    removeAvatar.reset();
+    setProcessingPhoto(true);
 
     try {
       // التصغير في المتصفح: صور الهواتف بالميغابايتات وتُعرض هنا بحجم 100px
@@ -50,6 +55,8 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
       setClearPhoto(false);
     } catch (error) {
       setPhotoError(error instanceof Error ? error.message : t("popupEditStudent.photoFailed"));
+    } finally {
+      setProcessingPhoto(false);
     }
   };
 
@@ -64,25 +71,34 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
   const phonesOk = studentPhoneOk && parentPhoneOk;
 
   const saving = updateStudent.isPending || uploadAvatar.isPending || removeAvatar.isPending;
+  const busy = processingPhoto || saving;
   const saveError = updateStudent.error ?? uploadAvatar.error ?? removeAvatar.error;
+  const status = saveError instanceof ApiError ? saveError.status : undefined;
 
   const handleSave = async () => {
-    if (!name.trim() || !phonesOk) return;
+    if (!name.trim() || !phonesOk || busy) return;
 
-    await updateStudent.mutateAsync({
-      id: student.id,
-      name: name.trim(),
-      halaqa_id: halaqaId === "" ? null : halaqaId,
-      birth_date: birthDate || null,
-      student_phone: studentPhone || null,
-      parent_phone: parentPhone || null,
-    });
+    uploadAvatar.reset();
+    removeAvatar.reset();
+    try {
+      await updateStudent.mutateAsync({
+        id: student.id,
+        name: name.trim(),
+        halaqa_id: halaqaId === "" ? null : halaqaId,
+        birth_date: birthDate || null,
+        student_phone: studentPhone || null,
+        parent_phone: parentPhone || null,
+      });
 
-    // الصورة بعد بيانات الطالب: فشل رفعها لا يضيّع بقية التعديلات
-    if (pendingPhoto) {
-      await uploadAvatar.mutateAsync({ id: student.id, data: pendingPhoto });
-    } else if (clearPhoto && student.avatarUrl) {
-      await removeAvatar.mutateAsync({ id: student.id });
+      // الصورة بعد بيانات الطالب: فشل رفعها لا يضيّع بقية التعديلات
+      if (pendingPhoto) {
+        await uploadAvatar.mutateAsync({ id: student.id, data: pendingPhoto });
+      } else if (clearPhoto && student.avatarUrl) {
+        await removeAvatar.mutateAsync({ id: student.id });
+      }
+    } catch {
+      // React Query exposes the error below. Keep the selection for a retry.
+      return;
     }
 
     notify(t("toast.studentUpdated"));
@@ -112,6 +128,7 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
 
             <button
               type="button"
+              disabled={busy}
               onClick={() => fileInput.current?.click()}
               aria-label={t("popupEditStudent.changePhoto")}
               className="absolute bottom-0 end-0 flex size-8 items-center justify-center rounded-full
@@ -136,6 +153,7 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
           <div className="flex items-center gap-3">
             <button
               type="button"
+              disabled={busy}
               onClick={() => fileInput.current?.click()}
               className="text-xs font-bold text-emerald-600 hover:underline dark:text-emerald-400"
             >
@@ -145,7 +163,10 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
             {shownPhoto && (
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => {
+                  uploadAvatar.reset();
+                  removeAvatar.reset();
                   setPendingPhoto(null);
                   setClearPhoto(true);
                   setPhotoError("");
@@ -212,13 +233,11 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
         />
 
         {saveError && (
-          <p className="text-sm font-bold text-red-600 dark:text-red-400">
-            {/* 403 هنا يعني أن الحساب مدرّس؛ رسالة الخادم العامة لا تشرح ذلك */}
-            {(saveError as { status?: number })?.status === 403
-              ? t("popupEditStudent.forbidden")
-              : saveError instanceof Error
-                ? saveError.message
-                : t("state.error")}
+          <p role="alert" className="text-sm font-bold text-red-600 dark:text-red-400">
+            {status === 401 ? t("popupEditStudent.sessionExpired")
+              : status === 403 ? t("popupEditStudent.forbidden")
+              : uploadAvatar.error || removeAvatar.error ? t("popupEditStudent.photoSaveFailed")
+              : saveError.message || t("state.error")}
           </p>
         )}
 
@@ -232,7 +251,7 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
           </button>
           <button
             onClick={handleSave}
-            disabled={!name.trim() || !phonesOk || saving}
+            disabled={!name.trim() || !phonesOk || busy}
             className="btn-primary"
           >
             {uploadAvatar.isPending

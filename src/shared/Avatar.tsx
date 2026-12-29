@@ -21,17 +21,17 @@ interface Props {
  * إظهار أيقونة صورة مكسورة.
  */
 export default function Avatar({ name, url, className = "size-10", textClassName }: Props) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   const base = `${className} shrink-0 rounded-full object-cover`;
 
-  if (url && !failed) {
+  if (url && url !== failedUrl) {
     return (
       <img
         src={assetUrl(url)}
         alt={name}
         loading="lazy"
-        onError={() => setFailed(true)}
+        onError={() => setFailedUrl(url)}
         className={`${base} bg-emerald-50 dark:bg-emerald-800`}
       />
     );

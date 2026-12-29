@@ -1,3 +1,4 @@
+import { ApiError } from "./api/client";
 import { getSupabase } from "./supabase";
 
 interface UploadSignature {
@@ -26,9 +27,11 @@ export async function uploadImageToCloudinary(dataUrl: string): Promise<string> 
     throw new Error("The image must be a base64-encoded data URL.");
   }
 
-  const { data: signature, error: signatureError } = await getSupabase()
+  const { data: signature, error: signatureError, response: signingResponse } = await getSupabase()
     .functions.invoke("cloudinary-sign", { body: {} });
-  if (signatureError) throw signatureError;
+  if (signatureError) {
+    throw new ApiError(signingResponse?.status ?? 503, "Could not authorize image upload", signatureError);
+  }
   if (!isUploadSignature(signature)) {
     throw new Error("The Cloudinary signing function returned an invalid response.");
   }
