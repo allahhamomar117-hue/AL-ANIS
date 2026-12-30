@@ -133,7 +133,14 @@ function MetricChart({ metric, period, rows }: { metric: Metric; period: Recitat
   const chart = metric === "pages" ? "recitationChart" : attendance ? "attendanceChart" : "awqafChart";
   const title = t(`statistics.${chart}.title${metric === "pages" ? "." + period : ""}`);
   const empty = metric === "pages" ? "noRecitations" : attendance ? "noAttendance" : "noAwqaf";
-  const hasData = rows.some(row => metric === "pages" ? row.readings : attendance ? row.rate !== null : row.candidates);
+  const chartRows = yearly ? rows : rows.filter(row =>
+    metric === "pages"
+      ? row.readings > 0
+      : attendance
+        ? row.attended + row.absent + row.excused > 0
+        : row.candidates > 0
+  );
+  const hasData = chartRows.length > 0;
   const color = `var(--chart-${metric === "pages" ? "recitation" : attendance ? "attendance" : "awqaf"})`;
   const tick = { fill: "var(--chart-axis)", fontSize: 12 };
   const dot = { r: 4, fill: color, stroke: "var(--chart-surface)", strokeWidth: 2 };
@@ -145,7 +152,7 @@ function MetricChart({ metric, period, rows }: { metric: Metric; period: Recitat
       {!hasData ? <EmptyState message={t(`statistics.${empty}`)} /> : (
         <div dir="ltr" className="h-56 w-full sm:h-72">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={rows} margin={{ top: 8, right: 14, bottom: 0, left: 0 }}>
+            <ComposedChart data={chartRows} margin={{ top: 8, right: 14, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id={`${metric}Fill`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={color} stopOpacity={0.24} />
