@@ -334,13 +334,20 @@ async function supabaseRequest(
     }
     if (parts.length === 1 && method === "GET") {
       const rows = asRows(await checked(db.from("mosques")
-        .select("id,name,slug,logo_url,is_active,students(count),users(count)")
+        .select("id,name,slug,logo_url,is_active,students(count)")
         .eq("students.is_active", true).eq("students.status", "active")
-        .eq("users.is_active", true).order("id")));
+        .order("id")));
+      const activeUsers = asRows(await checked(db.from("users")
+        .select("id,mosque_id,is_active").eq("is_active", true)));
+      const userCounts = new Map<number, number>();
+      for (const row of activeUsers) {
+        const mosqueId = number(row.mosque_id);
+        if (mosqueId > 0) userCounts.set(mosqueId, (userCounts.get(mosqueId) ?? 0) + 1);
+      }
       const data: MosqueSummary[] = rows.map((row) => ({
         ...camelMosque(row),
         studentCount: number(asRows(row.students)[0]?.count),
-        userCount: number(asRows(row.users)[0]?.count),
+        userCount: userCounts.get(number(row.id)) ?? 0,
       }));
       return { data };
     }
