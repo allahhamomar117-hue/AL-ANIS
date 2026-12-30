@@ -1,4 +1,5 @@
 import { compareStudentNames } from "../studentOrder";
+import { isValidBirthYear } from "../birthYear";
 /**
  * دوال جاهزة لكل نقاط API، مرتّبة حسب الميزة.
  * مثال: const { data } = await halaqatApi.list();
@@ -55,14 +56,13 @@ export { ApiError };
 type DbRow = Record<string, unknown>;
 type Query = Record<string, string | number | boolean | undefined | null>;
 type DbError = { message: string; status?: number; code?: string; details?: string };
+type DbResult<T> = { data: T; error: DbError | null; count?: number | null };
 
 function fail(message: string): never {
   throw new Error(message);
 }
 
-async function checked<T>(
-  query: PromiseLike<{ data: T; error: DbError | null; count?: number | null }>,
-): Promise<T> {
+async function checked<T>(query: PromiseLike<DbResult<T>> | DbResult<T>): Promise<T> {
   const { data, error } = await query;
   if (error) {
     const status = error.code === "42501" ? 403
@@ -222,13 +222,14 @@ function camelHalaqa(row: DbRow): Halaqa {
 
 function camelStudent(row: DbRow): Student {
   const halaqa = asRow(row.halaqat);
+  const year = row.birth_year ?? text(row.birth_date).slice(0, 4);
   return {
     id: number(row.id),
     code: text(row.code),
     name: text(row.name),
     halaqaId: typeof row.halaqa_id === "number" ? row.halaqa_id : null,
     halaqa: text(row.halaqa_name ?? halaqa?.name),
-    birthDate: nullableText(row.birth_date),
+    birthYear: year && isValidBirthYear(String(year)) ? Number(year) : null,
     studentPhone: nullableText(row.student_phone),
     parentPhone: nullableText(row.parent_phone),
     avatarUrl: nullableText(row.avatar_url),
@@ -453,6 +454,21 @@ function missingStudentRoster(error: DbError) {
       /could not find|does not exist|schema cache/i.test(error.message));
 }
 
+// During rollout a pre-012 database still requires a DATE. Only retry a missing
+// column error, which PostgREST returns before executing the write.
+async function writeStudent(
+  fields: DbRow,
+  write: (values: DbRow) => PromiseLike<DbResult<unknown>>,
+) {
+  const result = await write(fields);
+  const { error } = result;
+  if (error?.code === "PGRST204" && error.message.includes("'birth_year'") && "birth_year" in fields) {
+    const { birth_year, ...rest } = fields;
+    return asRow(await checked(write({ ...rest, birth_date: birth_year == null ? null : `${birth_year}-01-01` })));
+  }
+  return asRow(await checked(result));
+}
+
 async function routeTables(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   parts: string[],
@@ -570,10 +586,8 @@ async function routeTables(
         const builder = useView
           ? db.from("student_roster").select("*", { count: "exact" })
               .order("halaqa_sort_order").order("halaqa_name")
-          : db.from("students").select(
-              "id,mosque_id,code,name,halaqa_id,birth_date,student_phone,parent_phone,avatar_url,points,status,is_active,created_at,halaqat(name,sort_order)",
-              { count: "exact" },
-            ).order("halaqat(sort_order)").order("halaqat(name)");
+          : db.from("students").select("*,halaqat(name,sort_order)", { count: "exact" })
+              .order("halaqat(sort_order)").order("halaqat(name)");
         builder.order("halaqa_id").order("name").order("id").eq("is_active", true);
         if (mosqueId !== null) builder.eq("mosque_id", mosqueId);
         if (typeof query.halaqaId === "number") builder.eq("halaqa_id", query.halaqaId);
@@ -596,7 +610,7 @@ async function routeTables(
     if (parts.length === 1 && method === "POST") {
       const user = await currentProfile();
       if (typeof body.halaqa_id !== "number") throw new Error("A student must belong to a halaqa.");
-      const row = asRow(await checked(db.from("students").insert({
+      const row = await writeStudent({
         mosque_id: typeof query.mosqueId === "number"
           ? query.mosqueId
           : typeof getSelectedMosqueId() === "number"
@@ -605,21 +619,23 @@ async function routeTables(
         code: body.code ?? `STU-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
         name: body.name,
         halaqa_id: body.halaqa_id,
-        birth_date: body.birth_date ?? null,
+        birth_year: body.birth_year ?? null,
         student_phone: body.student_phone ?? null,
         parent_phone: body.parent_phone ?? null,
-      }).select("*,halaqat(name)").single()));
+      }, values => db.from("students").insert(values).select("*,halaqat(name)").single());
       return { data: camelStudent(row) };
     }
     if (parts.length === 2 && method === "GET") return studentProfile(id, mosqueId);
     if (parts.length === 2 && method === "PATCH") {
       const update: DbRow = {};
-      for (const field of ["name", "halaqa_id", "birth_date", "student_phone", "parent_phone", "is_active", "status"]) {
+      for (const field of ["name", "halaqa_id", "birth_year", "student_phone", "parent_phone", "is_active", "status"]) {
         if (field in body) update[field] = body[field];
       }
-      let updateQuery = db.from("students").update(update).eq("id", id);
-      if (mosqueId !== null) updateQuery = updateQuery.eq("mosque_id", mosqueId);
-      const row = asRow(await checked(updateQuery.select("*,halaqat(name)").single()));
+      const row = await writeStudent(update, values => {
+        let updateQuery = db.from("students").update(values).eq("id", id);
+        if (mosqueId !== null) updateQuery = updateQuery.eq("mosque_id", mosqueId);
+        return updateQuery.select("*,halaqat(name)").single();
+      });
       return { data: camelStudent(row) };
     }
     if (parts.length === 2 && method === "DELETE") {
@@ -1807,6 +1823,12 @@ export const halaqatApi = {
 
 /* ==================== الطلاب والنقاط ==================== */
 
+function validateStudentYear(year: number | null | undefined) {
+  if (year != null && (typeof year !== "number" || !isValidBirthYear(String(year)))) {
+    throw new ApiError(400, "Invalid birth year");
+  }
+}
+
 export const studentsApi = {
   /** status: 'active' (الافتراضي في الخادم) | 'archived' | 'all'. */
   list: (params?: {
@@ -1819,19 +1841,23 @@ export const studentsApi = {
 
   get: (id: number) => get<{ data: StudentProfile; stats: StudentStats }>(`/students/${id}`),
 
-  create: (body: {
+  create: async (body: {
     name: string;
     code?: string;
     halaqa_id?: number | null;
-    birth_date?: string | null;
+    birth_year?: number | null;
     student_phone?: string | null;
     parent_phone?: string | null;
-  }, mosqueId?: number) =>
+  }, mosqueId?: number) => {
+    validateStudentYear(body.birth_year);
     // mosqueId: الجامع المستهدف حين يضيف السوبر أدمن من وضع «جميع الجوامع»
-    post<{ data: Student }>("/students", body, mosqueId ? { mosqueId } : undefined),
+    return post<{ data: Student }>("/students", body, mosqueId ? { mosqueId } : undefined);
+  },
 
-  update: (id: number, body: Partial<{ name: string; halaqa_id: number | null; birth_date: string | null; student_phone: string | null; parent_phone: string | null; is_active: boolean }>) =>
-    patch<{ data: Student }>(`/students/${id}`, body),
+  update: async (id: number, body: Partial<{ name: string; halaqa_id: number | null; birth_year: number | null; student_phone: string | null; parent_phone: string | null; is_active: boolean }>) => {
+    validateStudentYear(body.birth_year);
+    return patch<{ data: Student }>(`/students/${id}`, body);
+  },
 
   remove: (id: number, hard = false) =>
     del<void>(`/students/${id}`, hard ? { hard: true } : undefined),

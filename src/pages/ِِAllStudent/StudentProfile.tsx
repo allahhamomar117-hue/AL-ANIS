@@ -89,8 +89,8 @@ export default function StudentProfile() {
           />
           <StatCard
             icon={<MdPerson />}
-            label={t("studentProfile.birthDate")}
-            value={student.birthDate || t("common.none")}
+            label={t("studentProfile.birthYear")}
+            value={student.birthYear?.toString() ?? t("common.none")}
           />
           <StatCard
             icon={<Award />}
@@ -199,7 +199,7 @@ function InfoTab({ student }: { student: import("../../lib/api/types").Student }
     <div className="flex flex-col gap-2">
       <InfoRow label={t("studentProfile.fields.name")} value={student.name} />
       <InfoRow label={t("studentProfile.fields.studentId")} value={student.code} />
-      <InfoRow label={t("studentProfile.fields.birthDate")} value={student.birthDate || dash} />
+      <InfoRow label={t("studentProfile.birthYear")} value={student.birthYear?.toString() ?? dash} />
       <InfoRow
         label={t("studentProfile.fields.studentPhone")}
         value={student.studentPhone || dash}

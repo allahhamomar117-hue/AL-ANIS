@@ -87,7 +87,9 @@ test("student roster falls back only on missing relations and keeps the scope an
         { status: code === "42501" ? 403 : 404 },
       );
     }
-    const group = table === "students" ? { halaqat: { name: "النور" } } : { halaqa_name: "النور" };
+    const group = table === "students"
+      ? { halaqat: { name: "النور" }, birth_date: "2012-02-29" }
+      : { halaqa_name: "النور", birth_year: 2014 };
     return Response.json([{ ...group, id: 11, name: "ياسر", halaqa_id: 7, mosque_id: 5 }], {
       headers: { "content-range": "20-20/21" },
     });
@@ -106,6 +108,7 @@ test("student roster falls back only on missing relations and keeps the scope an
   for (code of ["PGRST205", "42P01"]) {
     const result = await list();
     assert.equal(result.data[0].halaqa, "النور");
+    assert.equal(result.data[0].birthYear, 2012);
     assert.deepEqual(result.meta, { total: 21, offset: 20, limit: 10 });
     const [view, fallback] = requests.slice(-2);
     assert.equal(view.table, "student_roster");
@@ -123,7 +126,9 @@ test("student roster falls back only on missing relations and keeps the scope an
   code = "42501";
   await assert.rejects(list(), { status: 403 });
   code = null;
-  assert.equal((await list()).data[0].halaqa, "النور");
+  const roster = await list();
+  assert.equal(roster.data[0].halaqa, "النور");
+  assert.equal(roster.data[0].birthYear, 2014);
   assert.equal(requests.length, 6);
   assert.equal(
     warning.mock.calls.filter((call) => String(call.arguments[0]).includes("student_roster")).length,

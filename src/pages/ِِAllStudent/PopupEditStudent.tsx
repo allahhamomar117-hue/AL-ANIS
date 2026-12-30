@@ -7,6 +7,8 @@ import { useToast } from "../../shared/toast/toastContext";
 import Avatar from "../../shared/Avatar";
 import { ACCEPTED_TYPES, resizeImage } from "../../lib/image/resize";
 import { phoneAcceptable } from "../../lib/phone";
+import { isValidBirthYear } from "../../lib/birthYear";
+import { BirthYearField } from "./BirthYearField";
 import type { Student } from "../../lib/api/types";
 
 type EditStudentPopupProps = {
@@ -25,7 +27,7 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
 
   const [name, setName] = useState(student.name);
   const [halaqaId, setHalaqaId] = useState<number | "">(student.halaqaId ?? "");
-  const [birthDate, setBirthDate] = useState(student.birthDate ?? "");
+  const [birthYear, setBirthYear] = useState(String(student.birthYear ?? ""));
   const [studentPhone, setStudentPhone] = useState(student.studentPhone ?? "");
   const [parentPhone, setParentPhone] = useState(student.parentPhone ?? "");
 
@@ -72,20 +74,22 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
 
   const saving = updateStudent.isPending || uploadAvatar.isPending || removeAvatar.isPending;
   const busy = processingPhoto || saving;
+  const canSave = name.trim() !== "" && phonesOk && isValidBirthYear(birthYear) && !busy;
   const saveError = updateStudent.error ?? uploadAvatar.error ?? removeAvatar.error;
   const status = saveError instanceof ApiError ? saveError.status : undefined;
 
   const handleSave = async () => {
-    if (!name.trim() || !phonesOk || busy) return;
+    if (!canSave) return;
 
     uploadAvatar.reset();
     removeAvatar.reset();
     try {
+      const year = birthYear ? Number(birthYear) : null;
       await updateStudent.mutateAsync({
         id: student.id,
         name: name.trim(),
         halaqa_id: halaqaId === "" ? null : halaqaId,
-        birth_date: birthDate || null,
+        ...(year !== student.birthYear && { birth_year: year }),
         student_phone: studentPhone || null,
         parent_phone: parentPhone || null,
       });
@@ -190,12 +194,7 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
 
         <InputField label={t("popupEditStudent.name")} value={name} onChange={setName} />
 
-        <InputField
-          label={t("popupEditStudent.birthDate")}
-          value={birthDate}
-          onChange={setBirthDate}
-          type="date"
-        />
+        <BirthYearField value={birthYear} onChange={setBirthYear} />
 
         {/* الحلقة تُختار من الحلقات الموجودة فعلاً — تعديلها ينقل الطالب */}
         <div>
@@ -251,7 +250,7 @@ export function PopupEditStudent({ student, onClose }: EditStudentPopupProps) {
           </button>
           <button
             onClick={handleSave}
-            disabled={!name.trim() || !phonesOk || busy}
+            disabled={!canSave}
             className="btn-primary"
           >
             {uploadAvatar.isPending

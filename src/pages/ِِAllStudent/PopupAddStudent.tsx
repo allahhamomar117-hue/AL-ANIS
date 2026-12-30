@@ -5,6 +5,8 @@ import { useCreateStudent, useHalaqat } from "../../lib/api/hooks";
 import { halaqatApi } from "../../lib/api";
 import { useAuth } from "../../context/authContext";
 import { phoneAcceptable } from "../../lib/phone";
+import { isValidBirthYear } from "../../lib/birthYear";
+import { BirthYearField } from "./BirthYearField";
 import { useToast } from "../../shared/toast/toastContext";
 
 type AddStudentPopupProps = {
@@ -58,7 +60,7 @@ export function PopupAddStudent({
 
   const [name, setName] = useState("");
   const [halaqaId, setHalaqaId] = useState<number | "">(defaultHalaqaId ?? "");
-  const [birthDate, setBirthDate] = useState("");
+  const [birthYear, setBirthYear] = useState("");
   const [studentPhone, setStudentPhone] = useState("");
   const [parentPhone, setParentPhone] = useState("");
 
@@ -77,6 +79,7 @@ export function PopupAddStudent({
     name.trim().length > 0 &&
     !mosqueMissing &&
     !halaqaMissing &&
+    isValidBirthYear(birthYear) &&
     studentPhoneOk &&
     parentPhoneOk;
 
@@ -101,7 +104,7 @@ export function PopupAddStudent({
       await createStudent.mutateAsync({
         name: name.trim(),
         halaqa_id: halaqaId,
-        birth_date: birthDate || null,
+        birth_year: birthYear ? Number(birthYear) : null,
         student_phone: studentPhone || null,
         parent_phone: parentPhone || null,
         mosqueId: isAllMosques ? Number(targetMosqueId) : undefined,
@@ -142,17 +145,7 @@ export function PopupAddStudent({
           />
         </div>
 
-        <div>
-          <label className="text-sm font-semibold mb-1 block text-gray-700 dark:text-gray-300">
-            {t("popupAddStudent.birthDate")}
-          </label>
-          <input
-            type="date"
-            className={inputClass}
-            value={birthDate}
-            onChange={(e) => setBirthDate(e.target.value)}
-          />
-        </div>
+        <BirthYearField value={birthYear} onChange={setBirthYear} />
 
         {/* الجامع المستهدف — في وضع «جميع الجوامع» وحده */}
         {isAllMosques && (

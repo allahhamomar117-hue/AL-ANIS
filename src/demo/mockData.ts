@@ -170,7 +170,7 @@ export function createInitialDemoData(now = new Date()): DemoData {
       mosqueId: 1,
       halaqaId: group.id,
       halaqa: group.name,
-      birthDate: todayLocal(new Date(now.getFullYear() - age, (index * 5) % 12, 2 + ((index * 7) % 26))),
+      birthYear: now.getFullYear() - age,
       studentPhone: null,
       parentPhone: `090000${1200 + index}`,
       avatarUrl: null,

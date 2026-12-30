@@ -228,6 +228,25 @@ test("recitation, assignments and exams update student records, page weights and
   assert.equal(await balance(studentId), initial);
 });
 
+test("birth year supports Arabic digits, edits and clearing without a month or day", async () => {
+  const { normalizeYearDigits, isValidBirthYear } = await vite.ssrLoadModule("/src/lib/birthYear.ts");
+  assert.equal(normalizeYearDigits("٢٠١٤"), "2014");
+  assert.equal(normalizeYearDigits("۲۰۱۴"), "2014");
+  for (const value of ["", "2014", String(new Date().getFullYear())]) {
+    assert.equal(isValidBirthYear(value), true);
+  }
+  for (const value of ["201", "0000", "2e03", "2014-03-11", String(new Date().getFullYear() + 1)]) {
+    assert.equal(isValidBirthYear(value), false);
+  }
+  const { data } = await studentsApi.create({ name: "سليم", halaqa_id: 1, birth_year: 2014 });
+  assert.equal(data.birthYear, 2014);
+  await studentsApi.update(data.id, { birth_year: 2015 });
+  assert.equal((await studentsApi.get(data.id)).data.birthYear, 2015);
+  await assert.rejects(studentsApi.update(data.id, { birth_year: 9999 }), { status: 400 });
+  await studentsApi.update(data.id, { birth_year: null });
+  assert.equal((await studentsApi.get(data.id)).data.birthYear, null);
+});
+
 test("new students start at zero, move with the roster and can take first place locally", async () => {
   const { data: student } = await studentsApi.create({ name: "تمام أمين", halaqa_id: 2 });
   const { id } = student;

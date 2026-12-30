@@ -1,9 +1,9 @@
--- Supabase SQL Editor: restore just the view from migration 010.
+-- Supabase SQL Editor: restore just the view after migration 012.
 BEGIN;
 
 CREATE OR REPLACE VIEW public.student_roster WITH (security_invoker = true) AS
 SELECT s.id, s.mosque_id, s.code, s.name COLLATE pg_catalog."ar-x-icu" AS name,
-       s.halaqa_id, s.birth_date, s.student_phone, s.parent_phone, s.avatar_url,
+       s.halaqa_id, s.birth_year, s.student_phone, s.parent_phone, s.avatar_url,
        s.points, s.status, s.is_active, s.created_at,
        h.sort_order AS halaqa_sort_order, h.name COLLATE pg_catalog."ar-x-icu" AS halaqa_name
 FROM public.students s

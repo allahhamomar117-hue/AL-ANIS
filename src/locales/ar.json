@@ -261,7 +261,6 @@
   "popupAddStudent": {
     "title": "إضافة طالب جديد",
     "name": "الاسم",
-    "birthDate": "المواليد",
     "halaqa": "الحلقة",
     "parentPhone": "رقم ولي الأمر",
     "studentPhone": "رقم جوال الطالب",
@@ -288,7 +287,6 @@
   "popupEditStudent": {
     "title": "تعديل بيانات الطالب",
     "name": "الاسم",
-    "birthDate": "المواليد",
     "halaqa": "الحلقة",
     "parentPhone": "رقم ولي الأمر",
     "studentPhone": "رقم جوال الطالب",
@@ -313,7 +311,7 @@
     "points": "النقاط",
     "attendance": "نسبة الحضور",
     "halaqa": "الحلقة",
-    "birthDate": "المواليد",
+    "birthYear": "سنة الميلاد",
     "passedAwqaf": "سبور الأوقاف الناجحة",
     "tabs": {
       "info": "البيانات",
@@ -324,7 +322,6 @@
     "fields": {
       "name": "اسم الطالب",
       "studentId": "الرقم التسلسلي",
-      "birthDate": "تاريخ الميلاد",
       "studentPhone": "رقم جوال الطالب",
       "guardianPhone": "رقم ولي الأمر"
     },
@@ -598,6 +595,7 @@
     "saveError": "تعذّر حفظ تغييرات الجامع"
   },
   "validation": {
+    "birthYear": "أدخل سنة من أربعة أرقام لا تتجاوز السنة الحالية.",
     "phone": "يجب أن يكون 10 أرقام ويبدأ بـ 09"
   },
   "toast": {

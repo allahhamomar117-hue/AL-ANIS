@@ -406,7 +406,7 @@ export async function handleDemoApiRequest(
         name: stringOf(bodyRecord.name, "طالب جديد"),
         halaqaId,
         halaqa: halaqa?.name ?? "بدون حلقة",
-        birthDate: stringOf(bodyRecord.birth_date) || null,
+        birthYear: typeof bodyRecord.birth_year === "number" ? bodyRecord.birth_year : null,
         studentPhone: stringOf(bodyRecord.student_phone) || null,
         parentPhone: stringOf(bodyRecord.parent_phone) || null,
         avatarUrl: null,
@@ -497,8 +497,8 @@ export async function handleDemoApiRequest(
           if (typeof bodyRecord.halaqa_id === "number" || bodyRecord.halaqa_id === null)
             target.halaqaId = bodyRecord.halaqa_id;
           if (typeof bodyRecord.is_active === "boolean") target.isActive = bodyRecord.is_active ? 1 : 0;
-          if (typeof bodyRecord.birth_date === "string" || bodyRecord.birth_date === null)
-            target.birthDate = bodyRecord.birth_date;
+          if (typeof bodyRecord.birth_year === "number" || bodyRecord.birth_year === null)
+            target.birthYear = bodyRecord.birth_year;
           if (typeof bodyRecord.student_phone === "string" || bodyRecord.student_phone === null)
             target.studentPhone = bodyRecord.student_phone;
           if (typeof bodyRecord.parent_phone === "string" || bodyRecord.parent_phone === null)

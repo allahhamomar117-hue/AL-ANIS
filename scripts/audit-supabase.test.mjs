@@ -38,8 +38,8 @@ function projection(table, fields) {
   assert.deepEqual(stack, [table]);
 }
 
-test("the SQL Editor repair matches the invoker view, permissions and schema reload in migration 010", () => {
-  const migration = readFileSync(join(migrations, "010_attendance_default_and_ranking.sql"), "utf8");
+test("the SQL Editor repair matches the invoker view, permissions and schema reload in migration 012", () => {
+  const migration = readFileSync(join(migrations, "012_student_birth_year.sql"), "utf8");
   const repair = readFileSync("supabase/dashboard/repair-student-roster.sql", "utf8");
   const view = /CREATE OR REPLACE VIEW public\.student_roster WITH \(security_invoker = true\)[\s\S]*?GRANT SELECT ON public\.student_roster TO authenticated;/;
   assert.match(migration, view);

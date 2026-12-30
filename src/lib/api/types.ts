@@ -129,7 +129,7 @@ export interface Student {
   name: string;
   halaqaId: number | null;
   halaqa: string;
-  birthDate: string | null;
+  birthYear: number | null;
   studentPhone: string | null;
   parentPhone: string | null;
   avatarUrl: string | null;

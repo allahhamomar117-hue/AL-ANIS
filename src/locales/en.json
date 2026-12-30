@@ -261,7 +261,6 @@
   "popupAddStudent": {
     "title": "Add New Student",
     "name": "Name",
-    "birthDate": "Birth Date",
     "halaqa": "Halaqa",
     "parentPhone": "Parent Phone",
     "studentPhone": "Student mobile",
@@ -288,7 +287,6 @@
   "popupEditStudent": {
     "title": "Edit Student",
     "name": "Name",
-    "birthDate": "Birth Date",
     "halaqa": "Halaqa",
     "parentPhone": "Parent Phone",
     "studentPhone": "Student mobile",
@@ -313,7 +311,7 @@
     "points": "Points",
     "attendance": "Attendance",
     "halaqa": "Halaqa",
-    "birthDate": "Birth Date",
+    "birthYear": "Year of birth",
     "passedAwqaf": "Passed Awqaf",
     "tabs": {
       "info": "Info",
@@ -324,7 +322,6 @@
     "fields": {
       "name": "Student Name",
       "studentId": "Serial number",
-      "birthDate": "Birth Date",
       "studentPhone": "Student mobile",
       "guardianPhone": "Guardian Phone"
     },
@@ -598,6 +595,7 @@
     "saveError": "Could not save mosque changes"
   },
   "validation": {
+    "birthYear": "Enter a four-digit year no later than the current year.",
     "phone": "Must be 10 digits starting with 09"
   },
   "toast": {
