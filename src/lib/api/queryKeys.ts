@@ -45,12 +45,8 @@ export const qk = {
   },
   statistics: {
     all: ["statistics"] as const,
-    // القسم جزء من المفتاح: تبديل الفلتر استعلامٌ آخر لا إبطالٌ للأول،
-    // فتبقى نتيجة «كل الأقسام» في المخزن عند العودة إليها.
-    // والحبيبة كذلك: الشهري واليومي ردّان مختلفان من الخادم لا عرضان
-    // لنفس الرد، فيبقى كل منهما في المخزن عند التبديل بينهما.
-    dashboard: (department?: string | null, period?: string) =>
-      ["statistics", "dashboard", department ?? null, period ?? "monthly"] as const,
+    dashboard: (user: number | undefined, role: string | undefined, mosque: number | "all" | undefined, department: string | null) =>
+      ["statistics", "dashboard", user, role, mosque, department] as const,
   },
   awqaf: {
     all: ["awqaf"] as const,

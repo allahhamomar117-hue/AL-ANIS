@@ -24,6 +24,9 @@ export function ErrorState({
    */
   const status = (error as { status?: number } | null)?.status;
 
+  if (status === 409 && (error as { details?: unknown }).details === "season_closed") {
+    return <EmptyState icon="🗂️" message={t("statistics.closedDay")} />;
+  }
   if (status === 403) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">

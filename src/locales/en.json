@@ -825,9 +825,10 @@
     "failed": "Failed"
   },
   "statistics": {
+    "closedDay": "This season is closed. Its statistics are archived and daily records are no longer available.",
     "navTitle": "Statistics",
     "title": "Overall Statistics",
-    "subtitle": "Center-wide numbers since launch: recitation, attendance, and Awqaf certificates",
+    "subtitle": "Recitation, attendance, Awqaf exams and Fajr",
     "filter": {
       "label": "Filter by department",
       "all": "All departments"
@@ -845,27 +846,26 @@
     "recitationChart": {
       "title": {
         "monthly": "Monthly recitation rate",
-        "daily": "Daily recitation rate"
+        "yearly": "Recitations by season"
       },
       "subtitle": {
         "monthly": "Total pages recited each month",
-        "daily": "Total pages recited each day over the last 90 days"
+        "yearly": "Total pages recited per season"
       },
       "pages": "Pages",
       "count": "Recitations"
     },
     "awqafChart": {
       "title": "Awqaf exam passes",
-      "subtitle": "Passes per session — hover for the full breakdown",
+      "subtitle": {
+        "monthly": "Passes per month",
+        "yearly": "Passes per season"
+      },
       "total": "Total nominees"
-    },
-    "grain": {
-      "month": "Monthly",
-      "year": "Yearly"
     },
     "period": {
       "monthly": "Monthly",
-      "daily": "Daily"
+      "yearly": "Compare seasons"
     },
     "noRecitations": "No recitations recorded yet",
     "noAwqaf": "No exam records yet",
@@ -873,14 +873,44 @@
       "title": "Attendance Rate",
       "subtitle": {
         "monthly": "Share of enrolled students present each session month",
-        "daily": "Share present on each session day over the last 90 days — holidays are omitted"
+        "yearly": "Present and late entries as a share of all attendance entries per season"
       },
       "rate": "Attendance rate",
       "attended": "Attended",
       "absent": "Absent",
       "excused": "Excused"
     },
-    "noAttendance": "No attendance sessions recorded yet"
+    "noAttendance": "No attendance sessions recorded yet",
+    "archived": "Archived",
+    "empty": "No data for this selection",
+    "mosqueDays": "Total mosque attendance days",
+    "fajr": "Fajr initiative",
+    "participations": "Attendances",
+    "participants": "Participants",
+    "close": {
+      "title": "Close season and reset data",
+      "none": "No open seasons to close",
+      "season": "Season to close",
+      "choose": "Choose season",
+      "loading": "Checking season data…",
+      "archive": "Season {{seasonLabel}} and its monthly totals will be archived",
+      "metrics": "{{pages}} pages from {{readings}} recitations · {{days}} days · {{sessions}} sessions · {{rate}} attendance · {{passed}} passes from {{candidates}} nominations",
+      "roster": "{{students}} students · {{halaqat}} groups · {{fajrTotal}} Fajr attendances from {{fajrParticipants}} participants",
+      "kept": "Recitations, certificates, students, groups, balances, tribes, flags and badges will be kept.",
+      "deleted": "Details will be permanently removed",
+      "details": "{{sessions}} sessions, {{entries}} attendance entries, {{assignments}} assignments, {{completions}} completions and {{fajr}} Fajr records. Individual reports for these activities will no longer be available.",
+      "points": "{{rewards}} transactions will become {{settlements}} adjustments on the closing date, one per student. Balances are preserved. Reports by date may change.",
+      "reallocated": "{{reallocated}} transactions entered outside this season belong to activities within it.",
+      "type": "Type the exact phrase",
+      "acknowledge": "I understand that closing the season for this mosque permanently removes these details and consolidates transactions.",
+      "cancel": "Cancel",
+      "running": "Closing…",
+      "success": "Season {{seasonLabel}} archived and closed",
+      "refresh": "Refresh preview",
+      "start": "Season start",
+      "range": "Archiving and removal cover {{start}} through {{end}}, inclusive."
+    },
+    "season": "Academic season"
   },
   "popupTransferStudents": {
     "title": "Transfer students to another halaqa",

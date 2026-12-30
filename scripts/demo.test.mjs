@@ -14,6 +14,7 @@ after(() => vite.close());
 const store = await vite.ssrLoadModule("/src/demo/demoStore.ts");
 const { todayLocal } = await vite.ssrLoadModule("/src/lib/format/date.ts");
 const { rankStudents } = await vite.ssrLoadModule("/src/pages/Fajr/boardRanking.ts");
+const { buildSeasons } = await vite.ssrLoadModule("/src/pages/Statistics/series.ts");
 const {
   attendanceApi,
   assignmentsApi,
@@ -130,7 +131,12 @@ test("student board, reports and transaction history describe the same active co
       transactions.reduce((total, t) => total + t.delta, 0),
     );
   }
-  const totals = (await statisticsApi.dashboard()).data.totals;
+  const years = buildSeasons((await statisticsApi.dashboard(null)).data);
+  assert.ok(years.length > 0 && years.every(s => s.monthly[0].label === s.seasonLabel.slice(0,4) + "/09"));
+  const totals = {
+    recitationPages: years.reduce((n, year) => n + year.totals.pages, 0),
+    awqafTotal: years.reduce((n, year) => n + year.totals.candidates, 0),
+  };
   assert.equal(
     totals.recitationPages,
     students.reduce((n, s) => n + s.recitationPages, 0),
@@ -139,6 +145,32 @@ test("student board, reports and transaction history describe the same active co
   await mosquesApi.updateSettings(1, { studentBoardEnabled: false, studentBoardPausedMessage: "استراحة" });
   assert.deepEqual(await fajrApi.leaderboard(), { paused: true, message: "استراحة" });
   await assert.rejects(fajrApi.leaderboard(today, { slug: "unknown" }), { status: 404 });
+});
+
+test("academic seasons combine live and archived mosques without averaging attendance rates", async () => {
+  const base = {
+    students: 3, halaqat: 1, fajrTotal: 2, fajrParticipants: 1,
+    monthly: [{ year: 2025, month: 9, pages: 0.25, readings: 1, days: 1, sessions: 1, attended: 1,
+      absent: 0, excused: 0, passed: 1, nominated: 0, failed: 0 }],
+  };
+  const seasons = buildSeasons({ seasons: [
+    { ...base, seasonLabel: "2026-2027", startedAt: "2026-09-01", archived: false,
+      monthly: [{ ...base.monthly[0], year: 2026 }] },
+    { ...base, seasonLabel: "2025-2026", startedAt: "2025-09-01", archived: true },
+    { ...base, seasonLabel: "2025-2026", startedAt: "2025-08-31", archived: false, monthly: [
+      { ...base.monthly[0], year: 2026, month: 1, absent: 7, excused: 1 },
+      { ...base.monthly[0], month: 8, attended: 0, pages: 0 },
+    ] },
+  ] });
+  assert.deepEqual(seasons.map(s => s.totals.label),["2025-2026","2026-2027"]);
+  assert.equal(seasons[0].totals.rate,20);
+  assert.equal(seasons[0].totals.pages,0.5);
+  assert.deepEqual(seasons[0].monthly.map(m => m.label),["2025/08","2025/09","2026/01"]);
+  assert.equal(seasons[0].monthly[0].rate,null);
+  assert.equal(seasons[0].fajrTotal,4);
+  assert.equal(seasons[0].archived,false);
+  await assert.rejects(statisticsApi.preview(1,"2025-2026","2025-09-01"),{status:403});
+  await assert.rejects(statisticsApi.close({}, "تصفير موسم 2025-2026", true),{status:403});
 });
 
 test("Fajr sets state once, including other teachers' students, and reverses the original award", async () => {

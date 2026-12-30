@@ -59,6 +59,7 @@ export default function FajrAttendancePage() {
         },
       );
       void queryClient.invalidateQueries({ queryKey: qk.fajr.all });
+      void queryClient.invalidateQueries({ queryKey: qk.statistics.all });
       void queryClient.invalidateQueries({ queryKey: qk.students.all });
       void queryClient.invalidateQueries({ queryKey: qk.halaqat.all, refetchType: "none" });
       void queryClient.invalidateQueries({ queryKey: qk.reports.all });
@@ -124,7 +125,7 @@ export default function FajrAttendancePage() {
           </div>
         </PageHeader>
 
-        <section
+        {attendance.isSuccess && <section
           className="panel"
           aria-label={t("fajr.dailyGoal")}
         >
@@ -142,9 +143,9 @@ export default function FajrAttendancePage() {
               style={{ width: `${progress}%` }}
             />
           </div>
-        </section>
+        </section>}
 
-        <div className="relative">
+        {attendance.isSuccess && <div className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 accent" />
           <input
             type="search"
@@ -154,7 +155,7 @@ export default function FajrAttendancePage() {
             aria-label={t("fajr.search")}
             className="form-field w-full ps-10"
           />
-        </div>
+        </div>}
 
         {attendance.isPending ? (
           <LoadingState />

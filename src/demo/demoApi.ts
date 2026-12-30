@@ -10,6 +10,7 @@ import type {
   Halaqa,
   Recitation,
   StaffUser,
+  StatisticsDashboard,
   Student,
 } from "../lib/api/types";
 import type { Tribe, TribeFlagRule, TribeLog } from "../types/tribes";
@@ -20,7 +21,6 @@ import {
   createDemoLeaderboard,
   dailyReport,
   dashboard,
-  examStats,
   inRange,
   isActive,
   studentStats,
@@ -54,6 +54,7 @@ function scopedData(data: DemoData, query: DemoQuery, teacherId?: number): DemoD
     attendanceSessions: data.attendanceSessions.filter((s) => ids.has(s.halaqaId)),
     assignments: data.assignments.filter((a) => ids.has(a.halaqaId)),
     recitations: data.recitations.filter((r) => studentIds.has(r.studentId)),
+    fajrAttendance: data.fajrAttendance.filter((r) => studentIds.has(r.studentId)),
     pointTransactions: data.pointTransactions.filter((t) => studentIds.has(t.studentId)),
     awqaf: data.awqaf.filter((r) => studentIds.has(r.studentId)),
   };
@@ -121,51 +122,44 @@ function attendanceEntry(
     : null;
 }
 
-function demoChartSeries(data: DemoData, period: string) {
-  const bucketCount = period === "daily" ? 14 : 6;
-  const points = Array.from({ length: bucketCount }, (_, index) => {
-    const date = new Date();
-    if (period === "daily") date.setDate(date.getDate() - (bucketCount - index - 1));
-    else date.setMonth(date.getMonth() - (bucketCount - index - 1), 1);
-    const bucket = period === "daily" ? todayLocal(date) : todayLocal(date).slice(0, 7);
-    const recitations = data.recitations.filter((item) => item.recitedAt.startsWith(bucket));
-    const sessions = data.attendanceSessions.filter((item) => item.date.startsWith(bucket));
-    const attended = sessions.reduce(
-      (total, session) =>
-        total + session.students.filter((entry) => entry.status === "present" || entry.status === "late").length,
-      0,
-    );
-    const registered = sessions.reduce((total, session) => total + session.students.length, 0);
+function demoStatistics(data: DemoData): StatisticsDashboard {
+  const today = todayLocal();
+  const startYear = (date: string) => Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < 9 ? 1 : 0);
+  const starts = new Set([
+    today, ...data.recitations.map(r => r.recitedAt), ...data.attendanceSessions.map(s => s.date),
+    ...data.awqaf.map(a => a.examMonth), ...data.fajrAttendance.map(f => f.date),
+    ...data.assignments.map(a => a.date),
+  ].map(startYear));
+  const seasons = [...starts].sort((a, b) => a - b).map(start => {
+    const fajr = data.fajrAttendance.filter(f => startYear(f.date) === start);
+    const length = start === startYear(today) ? (Number(today.slice(5, 7)) + 3) % 12 + 1 : 12;
+    const monthly = Array.from({ length }, (_, i) => {
+      const month = (i + 8) % 12 + 1;
+      const year = month >= 9 ? start : start + 1;
+      const prefix = year + "-" + String(month).padStart(2, "0");
+      const rec = data.recitations.filter(r => r.recitedAt.startsWith(prefix));
+      const sessions = data.attendanceSessions.filter(s => s.date.startsWith(prefix) && s.students.length);
+      const entries = sessions.flatMap(s => s.students);
+      const exams = data.awqaf.filter(a => a.examMonth === prefix);
+      return {
+        year, month, pages: totalPages(rec), readings: rec.length,
+        days: new Set(sessions.map(s => s.date)).size, sessions: sessions.length,
+        attended: entries.filter(e => e.status === "present" || e.status === "late").length,
+        absent: entries.filter(e => e.status === "absent").length,
+        excused: entries.filter(e => e.status === "excused").length,
+        passed: exams.filter(a => a.status === "passed").length,
+        nominated: exams.filter(a => a.status === "nominated").length,
+        failed: exams.filter(a => a.status === "failed").length,
+      };
+    });
     return {
-      bucket,
-      pages: totalPages(recitations),
-      count: recitations.length,
-      attended,
-      absent: sessions.reduce(
-        (total, session) => total + session.students.filter((entry) => entry.status === "absent").length,
-        0,
-      ),
-      excused: sessions.reduce(
-        (total, session) => total + session.students.filter((entry) => entry.status === "excused").length,
-        0,
-      ),
-      total: registered,
-      rate: registered ? Math.round((attended / registered) * 100) : 0,
+      seasonLabel: start + "-" + (start + 1), startedAt: start + "-09-01", endedAt: null,
+      archived: false, monthly, students: data.students.filter(isActive).length,
+      halaqat: data.halaqat.filter(h => h.isActive).length, fajrTotal: fajr.length,
+      fajrParticipants: new Set(fajr.map(f => f.studentId)).size,
     };
   });
-  return {
-    recitation: points.map(({ bucket, pages, count }) => ({ bucket, pages, count })),
-    attendance: points
-      .filter((point) => point.total)
-      .map(({ bucket, attended, absent, excused, total, rate }) => ({
-        bucket,
-        attended,
-        absent,
-        excused,
-        total,
-        rate,
-      })),
-  };
+  return { mosqueId: null, seasons };
 }
 
 export async function handleDemoApiRequest(
@@ -872,25 +866,7 @@ export async function handleDemoApiRequest(
 
   if (cleanPath === "/statistics/dashboard" && method === "GET") {
     const data = scopedData(db, query, teacherId);
-    const period = queryString(query, "period", "monthly");
-    const series = demoChartSeries(data, period);
-    return {
-      data: {
-        totals: {
-          recitationPages: totalPages(data.recitations),
-          recitationCount: data.recitations.length,
-          attendanceDays: new Set(data.attendanceSessions.map((session) => session.date)).size,
-          attendanceSessions: data.attendanceSessions.length,
-          awqafPassed: data.awqaf.filter((r) => r.status === "passed").length,
-          awqafTotal: data.awqaf.length,
-          students: data.students.filter(isActive).length,
-          halaqat: data.halaqat.length,
-        },
-        recitationSeries: { period, points: series.recitation },
-        attendanceSeries: { period, points: series.attendance },
-        awqafStats: examStats(data.awqaf),
-      },
-    };
+    return { data: demoStatistics(data) };
   }
   if (cleanPath === "/awqaf" && method === "GET") {
     const months = [...new Set(db.awqaf.map((r) => r.examMonth))].sort().reverse();

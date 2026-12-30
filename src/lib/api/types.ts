@@ -467,73 +467,69 @@ export interface AwqafRecord {
 
 /* ==================== لوحة الإحصاءات ==================== */
 
-/** نقطة في السلسلة الشهرية للتسميع. الشهر بصيغة YYYY-MM. */
-/** حبيبة سلسلة التسميع في صفحة الإحصاءات. */
-export type RecitationPeriod = "monthly" | "daily";
 
-export interface RecitationPoint {
-  /** 'YYYY-MM' في العرض الشهري و'YYYY-MM-DD' في اليومي. */
-  bucket: string;
-  /** الصفحات محسوبة بأوزان جزء عمّ ونصف الصفحة — نفس قاعدة لوحة الصدارة. */
+export type RecitationPeriod = "monthly" | "yearly";
+
+export interface StatsMonth {
+  year: number;
+  month: number;
   pages: number;
-  count: number;
-}
-
-/** نقطة على مخطّط الحضور — يوم دوام أو شهر دوام وقع فعلاً. */
-export interface AttendancePoint {
-  /** 'YYYY-MM' في العرض الشهري و'YYYY-MM-DD' في اليومي. */
-  bucket: string;
-  /** حاضر أو متأخّر — نفس تعريف لوحة الصدارة. */
+  readings: number;
+  days: number;
+  sessions: number;
   attended: number;
   absent: number;
   excused: number;
-  /** المسجَّلون في جلسات ذلك اليوم/الشهر. */
-  total: number;
-  /** نسبة مئوية صحيحة (0–100)، محسوبة على الخادم. */
-  rate: number;
-}
-
-export interface AwqafPeriodStats {
   passed: number;
   nominated: number;
   failed: number;
-  total: number;
+}
+
+export interface SeasonSummary {
+  monthly: StatsMonth[];
+  students: number;
+  halaqat: number;
+  fajrTotal: number;
+  fajrParticipants: number;
 }
 
 export interface StatisticsDashboard {
+  mosqueId: number | null;
+  seasons: (SeasonSummary & {
+    seasonLabel: string;
+    startedAt: string;
+    endedAt: string | null;
+    archived: boolean;
+  })[];
+}
+
+export interface ClosePreview {
+  mosqueId: number;
+  mosque: string;
+  seasonLabel: string;
+  startedAt: string;
+  throughDate: string;
+  revision: string;
+  summary: SeasonSummary;
   totals: {
-    recitationPages: number;
-    recitationCount: number;
-    /** أيام سُجّلت فيها جلسة حضور واحدة على الأقل. */
-    attendanceDays: number;
-    attendanceSessions: number;
-    awqafPassed: number;
-    awqafTotal: number;
-    students: number;
-    halaqat: number;
+    pages: number;
+    readings: number;
+    days: number;
+    sessions: number;
+    attended: number;
+    absent: number;
+    excused: number;
+    passed: number;
+    candidates: number;
   };
-  /**
-   * سلسلة التسميع بالحبيبة المطلوبة، متّصلة زمنياً: الفجوات تُملأ بأصفار
-   * فلا ينقطع الخطّ. الحبيبة يعيدها الخادم فلا تُستنتج من شكل المفتاح،
-   * واليومي محصور بنافذة الأيام الأخيرة.
-   */
-  recitationSeries: {
-    period: RecitationPeriod;
-    points: RecitationPoint[];
-  };
-  /**
-   * سلسلة الحضور بنفس حبيبة التسميع.
-   *
-   * لا تُملأ فجواتها: كل نقطة يومُ دوامٍ أو شهرُ دوامٍ سُجّلت فيه جلسة
-   * فعلاً، فالعطل لا تدخل المحور أصفاراً.
-   */
-  attendanceSeries: {
-    period: RecitationPeriod;
-    points: AttendancePoint[];
-  };
-  awqafStats: {
-    /** أشهر السبر المسجّلة فقط — لا تُملأ الفجوات (السبر واقعة متقطّعة). */
-    byMonth: (AwqafPeriodStats & { month: string })[];
-    byYear: (AwqafPeriodStats & { year: string })[];
+  counts: {
+    sessions: number;
+    entries: number;
+    assignments: number;
+    completions: number;
+    fajr: number;
+    rewards: number;
+    settlements: number;
+    reallocated: number;
   };
 }

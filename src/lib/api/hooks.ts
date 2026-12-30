@@ -9,7 +9,6 @@ import { qk } from "./queryKeys";
 import type {
   AwqafStatus,
   Department,
-  RecitationPeriod,
   Halaqa,
   HalaqaStudent,
   Role,
@@ -402,20 +401,15 @@ export function useDeleteAwqafRecord() {
 
 /* ==================== لوحة الإحصاءات ==================== */
 
-/**
- * تجميعات الإحصاءات الشاملة. المسار محصور بالمدير على الخادم، فيُعطَّل
- * الاستعلام لغيره بدل إرسال طلب يُردّ بـ403 (نفس نهج useStaff).
- */
-export function useStatistics(
-  department?: Department | null,
-  period: RecitationPeriod = "monthly",
-  enabled = true
-) {
+// All periods come from one scoped response. Toggling the season never refetches.
+export function useStatistics(department: Department | null) {
+  const { user, isAllMosques } = useAuth();
   return useQuery({
-    queryKey: qk.statistics.dashboard(department, period),
-    queryFn: () => statisticsApi.dashboard(department, period),
+    queryKey: qk.statistics.dashboard(user?.id, user?.role, isAllMosques ? "all" : user?.mosqueId, department),
+    queryFn: () => statisticsApi.dashboard(department),
+    refetchOnMount: "always",
     select: (res) => res.data,
-    enabled,
+    enabled: !!user && (user.role !== "SUPERVISOR" || department !== null),
   });
 }
 

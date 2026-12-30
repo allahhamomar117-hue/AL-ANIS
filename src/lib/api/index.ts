@@ -40,7 +40,7 @@ import type {
   Rating,
   Recitation,
   RecitationType,
-  RecitationPeriod,
+  ClosePreview,
   Role,
   StaffUser,
   StatisticsDashboard,
@@ -469,6 +469,16 @@ async function writeStudent(
   return asRow(await checked(result));
 }
 
+// Prevent an archived day from being presented as a new attendance sheet.
+// The database independently enforces the date restriction on writes.
+async function checkSeason(mosqueId: number | null, date: string) {
+  if (!mosqueId || !date) return;
+  const closed = await checked(getSupabase().rpc("rpc_is_season_closed", {
+    p_mosque_id: mosqueId, p_date: date.length === 7 ? date + "-01" : date,
+  }));
+  if (closed) throw new ApiError(409, "الموسم مغلق", "season_closed");
+}
+
 async function routeTables(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   parts: string[],
@@ -480,6 +490,11 @@ async function routeTables(
   const route = parts[0];
   const date = text(query.date) || today();
   const mosqueId = typeof query.mosqueId === "number" ? query.mosqueId : null;
+  if (method === "GET" && (
+    (route === "fajr" && parts.length === 1) ||
+    ((route === "attendance" || route === "assignments") && parts[1] === "halaqat") ||
+    (route === "reports" && parts[1] === "halaqat" && parts[3] === "daily")
+  )) await checkSeason(mosqueId, date);
   const limit = Math.max(1, Math.min(500, number(query.limit, 50)));
   const offset = Math.max(0, number(query.offset));
   const page = (rows: unknown, total: number) => ({
@@ -881,10 +896,9 @@ async function reportStudent(id: number, query: Query, mosqueId: number | null):
 }
 
 async function statisticsDashboard(query: Query, mosqueId: number | null): Promise<{ data: StatisticsDashboard }> {
-  const data = await checked(getSupabase().rpc("rpc_statistics_dashboard", {
+  const data = await checked(getSupabase().rpc("rpc_statistics_seasons", {
     p_mosque_id: mosqueId,
     p_department: query.department || null,
-    p_period: query.period === "daily" ? "daily" : "monthly",
   }));
   return { data: data as StatisticsDashboard };
 }
@@ -1343,7 +1357,7 @@ async function updateRecitation(id: number, body: DbRow, mosqueId: number | null
   for (const [key, column] of Object.entries(fields)) if (key in body) update[column] = body[key];
   const user = await currentProfile();
   update.recorded_by = user.id;
-  let currentQuery = getSupabase().from("recitations").select("student_id,type,page_number,to_page,surah_number,rating").eq("id", id);
+  let currentQuery = getSupabase().from("recitations").select("student_id,type,page_number,to_page,surah_number,rating,recited_at,mosque_id").eq("id", id);
   if (mosqueId !== null) currentQuery = currentQuery.eq("mosque_id", mosqueId);
   const current = asRow(await checked(currentQuery.single()));
   const next = { ...current, ...update };
@@ -1376,6 +1390,10 @@ async function updateRecitation(id: number, body: DbRow, mosqueId: number | null
     mosqueId,
     excludeId: id,
   });
+  if (update.recited_at && update.recited_at !== current.recited_at) {
+    await checkSeason(number(current.mosque_id), text(current.recited_at));
+    await checkSeason(number(current.mosque_id), text(update.recited_at));
+  }
   await revertPoints("recitation", id, mosqueId);
   let updateQuery = getSupabase().from("recitations").update(update).eq("id", id);
   if (mosqueId !== null) updateQuery = updateQuery.eq("mosque_id", mosqueId);
@@ -1538,6 +1556,10 @@ async function updateAwqaf(id: number, body: DbRow, mosqueId: number | null): Pr
     || current.status !== "passed" && nextStatus === "passed";
   let user: DbRow | null = null;
   if (changedPoints) user = await requirePointWriteRole();
+  if (update.exam_month && update.exam_month !== current.exam_month) {
+    await checkSeason(number(current.mosque_id), text(current.exam_month));
+    await checkSeason(number(current.mosque_id), text(update.exam_month));
+  }
   if (current.status === "passed" && changedPoints) await revertPoints("awqaf", id, mosqueId);
   let updateQuery = getSupabase().from("awqaf_records").update(update).eq("id", id);
   if (mosqueId !== null) updateQuery = updateQuery.eq("mosque_id", mosqueId);
@@ -2201,15 +2223,22 @@ export const awqafApi = {
 
 /* ==================== لوحة الإحصاءات ==================== */
 
-/** تجميعات الإحصاءات الشاملة — للمدير وحده (الخادم يرد 403 لغيره). */
 export const statisticsApi = {
-  /**
-   * `department` فلتر عرضٍ للمدير العام وحده؛ الخادم يتجاهله لمدير القسم
-   * فيبقى مقيَّداً بقسمه. `undefined` = كل الأقسام.
-   */
-  dashboard: (department?: Department | null, period?: RecitationPeriod) =>
+  dashboard: (department: Department | null) =>
     get<{ data: StatisticsDashboard }>("/statistics/dashboard", {
       department: department ?? undefined,
-      period,
     }),
+  async preview(mosqueId: number, seasonLabel: string, startedAt: string): Promise<ClosePreview> {
+    if (isDemoMode()) throw new ApiError(403, "Demo mode");
+    return checked(getSupabase().rpc("rpc_preview_season_close", {
+      p_mosque_id: mosqueId, p_season_label: seasonLabel, p_started_at: startedAt,
+    }));
+  },
+  async close(preview: ClosePreview, confirmation: string, acknowledged: boolean) {
+    if (isDemoMode()) throw new ApiError(403, "Demo mode");
+    return checked(getSupabase().rpc("rpc_close_season", {
+      p_mosque_id: preview.mosqueId, p_season_label: preview.seasonLabel, p_started_at: preview.startedAt,
+      p_confirmation: confirmation, p_acknowledged: acknowledged, p_preview: preview,
+    }));
+  },
 };

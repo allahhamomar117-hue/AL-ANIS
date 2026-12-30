@@ -65,11 +65,10 @@ function DemoRestrictedRoute({ children }: { children: ReactNode }) {
   );
 }
 
-/** المدير والسوبر أدمن والأستاذ — للإحصاءات. */
-function RequireManagerOrTeacher({ children }: { children: ReactNode }) {
-  const { canManageUsers, isTeacher } = useAuth();
+function RequireStatistics({ children }: { children: ReactNode }) {
+  const { canManageUsers, isTeacher, isSupervisor, departments } = useAuth();
   const { lang = "ar" } = useParams();
-  return canManageUsers || isTeacher ? (
+  return canManageUsers || isTeacher || (isSupervisor && departments.length > 0) ? (
     <>{children}</>
   ) : (
     <LoadingRedirect to={`/${lang}`} replace />
@@ -256,9 +255,9 @@ export default function MainRoutes() {
         <Route
           path="statistics"
           element={
-            <RequireManagerOrTeacher>
+            <RequireStatistics>
               <StatisticsDashboard />
-            </RequireManagerOrTeacher>
+            </RequireStatistics>
           }
         />
 

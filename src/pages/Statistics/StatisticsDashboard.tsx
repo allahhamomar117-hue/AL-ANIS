@@ -1,813 +1,210 @@
-import PageHeader from "../../shared/PageHeader";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
+  Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import type { IconType } from "react-icons";
-import {
-  FaBookOpen,
-  FaCalendarCheck,
-  FaCertificate,
-  FaChartLine,
-  FaUsers,
-} from "react-icons/fa";
-import { Area, AreaChart } from "recharts";
+import { FaBookOpen, FaCalendarCheck, FaCertificate, FaChartLine, FaUsers } from "react-icons/fa";
+import { Archive, Sunrise } from "lucide-react";
 import { useAuth } from "../../context/authContext";
+import { isDemoMode } from "../../demo/demoStore";
 import { useStatistics } from "../../lib/api/hooks";
-import { DEPARTMENTS } from "../../lib/api/types";
-import type {
-  Department,
-  RecitationPeriod,
-  StatisticsDashboard as Stats,
-} from "../../lib/api/types";
-import { formatMonth, formatShortDate } from "../../lib/format/date";
+import { DEPARTMENTS, type Department, type RecitationPeriod } from "../../lib/api/types";
+import PageHeader from "../../shared/PageHeader";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/QueryState";
+import { buildSeasons, type ChartPoint } from "./series";
+import CloseSeason from "./CloseSeason";
 
-/**
- * لوحة الإحصاءات الشاملة — للأستاذ ضمن حلقاته المسندة إليه، وللمدير ضمن
- * نطاقه الإداري.
- *
- * الأرقام الكلّية بطاقاتٌ لا مخطّطات: رقم واحد لا يحتاج محورين ليُقرأ،
- * ومخطّطٌ بعمود واحد يخفي الرقم بدل أن يُظهره.
- */
+const format = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const periods = ["monthly", "yearly"] as const;
+
 export default function StatisticsDashboard() {
   const { t } = useTranslation();
-  const { lang = "ar" } = useParams();
-
-  /*
-   * فلتر القسم للمدير العام وحده: مدير القسم نطاقه مقيَّد على الخادم أصلاً،
-   * فتبويبٌ يعرض عليه أقساماً لا يراها وعدٌ كاذب — والخادم يردّ بأرقام قسمه
-   * مهما اختار. `null` = كل الأقسام.
-   */
-  const { isSuperAdmin } = useAuth();
+  const { lang } = useParams();
+  const { user, isSuperAdmin, isSupervisor, isAllMosques, departments } = useAuth();
+  const scoped = isSupervisor || (user?.role === "ADMIN" && user.adminScope === "SECTION");
   const [department, setDepartment] = useState<Department | null>(null);
-  const active = isSuperAdmin ? department : null;
-
-  /*
-   * حبيبة مخطّط التسميع حالةُ الصفحة لا حالةُ المخطّط، خلافاً لحبيبة
-   * الأوقاف: تلك تبدّل بين فرعين وصلا في الرد نفسه، وهذه تطلب من الخادم
-   * تجميعاً آخر — فلو سكنت داخل المخطّط لاحتاج الجلبَ بنفسه.
-   */
+  const active = scoped
+    ? (department && departments.includes(department) ? department : departments[0] ?? null)
+    : isSuperAdmin ? department : null;
+  const choices = scoped ? departments : [null, ...DEPARTMENTS];
   const [period, setPeriod] = useState<RecitationPeriod>("monthly");
-
-  const stats = useStatistics(active, period);
-
-  return (
-    <div
-      className="app-page"
-      dir={lang === "ar" ? "rtl" : "ltr"}
-    >
-      <div className="page-stack">
-        <PageHeader
-          title={<><FaChartLine className="accent" />{t("statistics.title")}</>}
-          description={t("statistics.subtitle")}
-        />
-
-        {isSuperAdmin && (
-          <DepartmentTabs value={department} onChange={setDepartment} />
-        )}
-
-        {stats.isPending ? (
-          <LoadingState />
-        ) : stats.isError ? (
-          <ErrorState
-            error={stats.error}
-            onRetry={() => void stats.refetch()}
-          />
-        ) : (
-          <StatisticsContent
-            data={stats.data!}
-            period={period}
-            onPeriodChange={setPeriod}
-          />
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
- * تبويبات فلترة القسم — تبويبات لا قائمة منسدلة: الخيارات أربعة ثابتة،
- * والقائمة تُخفي الاختيار الحالي خلف نقرة بلا داعٍ.
- */
-function DepartmentTabs({
-  value,
-  onChange,
-}: {
-  value: Department | null;
-  onChange: (value: Department | null) => void;
-}) {
-  const { t } = useTranslation();
-  const options: { key: Department | null; label: string }[] = [
-    { key: null, label: t("statistics.filter.all") },
-    ...DEPARTMENTS.map((dept) => ({
-      key: dept as Department | null,
-      label: t(`departments.${dept}`),
-    })),
+  const [season, setSeason] = useState<string>();
+  const stats = useStatistics(active);
+  const seasons = stats.data ? buildSeasons(stats.data) : [];
+  const monthly = period === "monthly";
+  const selected = seasons.find(s => s.seasonLabel === season) ?? seasons.at(-1);
+  const rows = monthly ? selected?.monthly ?? [] : seasons.map(s => s.totals);
+  const eligible = seasons.filter(s => !s.archived);
+  const canClose = isSuperAdmin && !isAllMosques && !active && !isDemoMode()
+    && user?.mosque.isActive && stats.data?.mosqueId === user.mosqueId;
+  const cards = selected && [
+    { icon: FaBookOpen, key: "pages", value: selected.totals.pages, count: selected.totals.readings },
+    { icon: FaCalendarCheck, key: "days", value: selected.totals.days, count: selected.totals.sessions },
+    { icon: FaCertificate, key: "awqaf", value: selected.totals.passed, count: selected.totals.candidates },
+    { icon: FaUsers, key: "students", value: selected.students, count: selected.halaqat },
   ];
 
   return (
-    <div
-      role="tablist"
-      aria-label={t("statistics.filter.label")}
-      className="tab-strip"
-    >
-      {options.map((option) => {
-        const selected = option.key === value;
-        return (
-          <button
-            key={option.key ?? "all"}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            onClick={() => onChange(option.key)}
-            className="filter-tab"
-          >
-            {option.label}
-          </button>
-        );
-      })}
+    <div className="app-page" dir={lang === "ar" ? "rtl" : "ltr"}>
+      <div className="page-stack">
+        <PageHeader title={<><FaChartLine className="accent" />{t("statistics.title")}</>}
+          description={t("statistics.subtitle")}>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="tab-strip">
+              {periods.map(p => (
+                <button key={p} className="filter-tab" aria-pressed={period === p} onClick={() => setPeriod(p)}>
+                  {t(`statistics.period.${p}`)}
+                </button>
+              ))}
+            </div>
+            {monthly && selected && (
+              <select aria-label={t("statistics.season")} dir="ltr" value={selected.seasonLabel}
+                onChange={e => setSeason(e.target.value)}
+                className="form-field min-h-9 cursor-pointer rounded-xl px-2 text-sm font-medium">
+                {seasons.slice().reverse().map(s => <option key={s.seasonLabel}>{s.seasonLabel}</option>)}
+              </select>
+            )}
+            {monthly && selected?.archived && (
+              <span className="accent inline-flex items-center gap-1 text-xs font-semibold">
+                <Archive size={14} />{t("statistics.archived")}
+              </span>
+            )}
+          </div>
+        </PageHeader>
+        {(isSuperAdmin || scoped) && choices.length > 0 && (
+          <div className="tab-strip" role="group" aria-label={t("statistics.filter.label")}>
+            {choices.map(d => (
+              <button key={d ?? "all"} className="filter-tab" aria-pressed={active === d} onClick={() => setDepartment(d)}>
+                {d ? t(`departments.${d}`) : t("statistics.filter.all")}
+              </button>
+            ))}
+          </div>
+        )}
+        {stats.isPending ? <LoadingState /> : stats.isError ? (
+          <ErrorState error={stats.error} onRetry={() => void stats.refetch()} />
+        ) : !selected ? <EmptyState message={t("statistics.empty")} /> : (
+          <>
+            {monthly && (
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {cards?.map(({ icon: Icon, key, value, count }) => (
+                  <div className="panel" key={key}>
+                    <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-300">
+                      <Icon className="accent shrink-0" />
+                      {t(isAllMosques && key === "days" ? "statistics.mosqueDays" : `statistics.cards.${key}`)}
+                    </div>
+                    <p className="text-2xl font-bold text-gray-800 sm:text-3xl dark:text-white">{format(value)}</p>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      {t(`statistics.cards.${key}Hint`, { count })}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+            <MetricChart metric="pages" rows={rows} period={period} />
+            <MetricChart metric="rate" rows={rows} period={period} />
+            <MetricChart metric="passed" rows={rows} period={period} />
+            <section className="panel">
+              <h2 className="accent mb-2 flex items-center gap-2 text-base font-bold">
+                <Sunrise size={19} />{t("statistics.fajr")}
+              </h2>
+              <table className="w-full text-start text-sm tabular-nums text-gray-800 dark:text-gray-100">
+                <thead className="text-xs text-gray-500 dark:text-gray-400">
+                  <tr>{["season","participations","participants"].map(k => (
+                    <th key={k} className="py-2 text-start">{t(`statistics.${k}`)}</th>
+                  ))}</tr>
+                </thead>
+                <tbody>{(monthly ? [selected] : seasons).map(s => (
+                  <tr key={s.seasonLabel} className="border-t border-gray-200 dark:border-white/10">
+                    <th className="py-2 text-start"><bdi dir="ltr">{s.seasonLabel}</bdi></th>
+                    <td>{format(s.fajrTotal)}</td><td>{format(s.fajrParticipants)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </section>
+            {canClose && user && (
+              <CloseSeason key={user.mosqueId} mosqueId={user.mosqueId} seasons={eligible} />
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
-function StatisticsContent({
-  data,
-  period,
-  onPeriodChange,
-}: {
-  data: Stats;
-  period: RecitationPeriod;
-  onPeriodChange: (period: RecitationPeriod) => void;
-}) {
+type Metric = "pages" | "rate" | "passed";
+
+function MetricChart({ metric, period, rows }: { metric: Metric; period: RecitationPeriod; rows: ChartPoint[] }) {
   const { t } = useTranslation();
-  const { totals } = data;
+  const yearly = period === "yearly";
+  const attendance = metric === "rate";
+  const chart = metric === "pages" ? "recitationChart" : attendance ? "attendanceChart" : "awqafChart";
+  const title = t(`statistics.${chart}.title${metric === "pages" ? "." + period : ""}`);
+  const empty = metric === "pages" ? "noRecitations" : attendance ? "noAttendance" : "noAwqaf";
+  const hasData = rows.some(row => metric === "pages" ? row.readings : attendance ? row.rate !== null : row.candidates);
+  const color = `var(--chart-${metric === "pages" ? "recitation" : attendance ? "attendance" : "awqaf"})`;
+  const tick = { fill: "var(--chart-axis)", fontSize: 12 };
+  const dot = { r: 4, fill: color, stroke: "var(--chart-surface)", strokeWidth: 2 };
 
-  return (
-    <>
-      {/* ===== بطاقات الأرقام الكلّية ===== */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-        <StatCard
-          icon={FaBookOpen}
-          label={t("statistics.cards.pages")}
-          value={formatNumber(totals.recitationPages)}
-          hint={t("statistics.cards.pagesHint", {
-            count: totals.recitationCount,
-          })}
-        />
-        <StatCard
-          icon={FaCalendarCheck}
-          label={t("statistics.cards.days")}
-          value={formatNumber(totals.attendanceDays)}
-          hint={t("statistics.cards.daysHint", {
-            count: totals.attendanceSessions,
-          })}
-        />
-        <StatCard
-          icon={FaCertificate}
-          label={t("statistics.cards.awqaf")}
-          value={formatNumber(totals.awqafPassed)}
-          hint={t("statistics.cards.awqafHint", { count: totals.awqafTotal })}
-        />
-        <StatCard
-          icon={FaUsers}
-          label={t("statistics.cards.students")}
-          value={formatNumber(totals.students)}
-          hint={t("statistics.cards.studentsHint", { count: totals.halaqat })}
-        />
-      </div>
-
-      <RecitationChart
-        series={data.recitationSeries}
-        period={period}
-        onPeriodChange={onPeriodChange}
-      />
-      {/*
-        مخطّط الحضور تحت مخطّط التسميع مباشرةً وبنفس الحبيبة: القراءة
-        المقصودة منهما مقارنةٌ رأسية ("هل نزل التسميع لأن الحضور نزل؟")،
-        وفصلُهما بمخطّط الأوقاف بينهما يُبطلها.
-      */}
-      <AttendanceChart
-        series={data.attendanceSeries}
-        period={period}
-        onPeriodChange={onPeriodChange}
-      />
-      <AwqafChart stats={data.awqafStats} />
-    </>
-  );
-}
-
-/* ==================== البطاقات ==================== */
-
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  hint,
-}: {
-  icon: IconType;
-  label: string;
-  value: string;
-  hint: string;
-}) {
-  return (
-    <div className="panel">
-      <div className="mb-3 flex items-center gap-2 accent">
-        <Icon className="text-lg" />
-        <span className="text-sm font-semibold text-gray-600 dark:text-gray-300">
-          {label}
-        </span>
-      </div>
-      <p className="text-3xl font-bold text-gray-800 dark:text-white">
-        {value}
-      </p>
-      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</p>
-    </div>
-  );
-}
-
-/* ==================== المخطّطات ==================== */
-
-/**
- * إطار موحّد لكل مخطّط: عنوان، وشرح، ثم مساحة الرسم.
- *
- * الرسم نفسه بالاتجاه LTR دائماً مهما كانت لغة الواجهة. محور الزمن يقرأ
- * من الأقدم إلى الأحدث، وقلبه في RTL يجعل الخطّ الصاعد يبدو هابطاً —
- * والمحاور الرقمية تُعرض يساراً-يميناً في كل اللغات. العنوان والشرح
- * يبقيان باتجاه الصفحة.
- */
-function ChartPanel({
-  title,
-  subtitle,
-  action,
-  children,
-}: {
-  title: string;
-  subtitle: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
   return (
     <section className="panel">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h2 className="text-lg font-bold text-gray-800 dark:text-white">
-            {title}
-          </h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{subtitle}</p>
+      <h2 className="text-lg font-bold text-gray-800 dark:text-white">{title}</h2>
+      <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t(`statistics.${chart}.subtitle.${period}`)}</p>
+      {!hasData ? <EmptyState message={t(`statistics.${empty}`)} /> : (
+        <div dir="ltr" className="h-56 w-full sm:h-72">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={rows} margin={{ top: 8, right: 14, bottom: 0, left: 0 }}>
+              <defs>
+                <linearGradient id={`${metric}Fill`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={color} stopOpacity={0.24} />
+                  <stop offset="100%" stopColor={color} stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+              <XAxis dataKey="label" tick={tick} tickLine={false} minTickGap={6}
+                tickFormatter={(label: string) => yearly ? label : String(Number(label.slice(-2)))}
+                axisLine={{ stroke: "var(--chart-grid)" }} />
+              <YAxis tick={tick} tickLine={false} axisLine={false} width={46}
+                allowDecimals={metric !== "passed"} domain={attendance ? [0, 100] : [0, "auto"]}
+                tickFormatter={(n: number) => format(n) + (attendance ? "%" : "")} />
+              <Tooltip cursor={{ fill: "var(--chart-grid)", opacity: 0.45 }}
+                content={({ active, payload }) => active && payload?.length
+                  ? <ChartDetails row={payload[0].payload} metric={metric} /> : null} />
+              {yearly || metric === "passed" ? (
+                <Bar dataKey={metric} maxBarSize={yearly ? 48 : 24} radius={[5,5,0,0]} fill={color} />
+              ) : attendance ? (
+                <Area dataKey="rate" type="monotone" stroke={color} strokeWidth={2} fill="url(#rateFill)" dot={dot} />
+              ) : (
+                <Line dataKey="pages" type="monotone" stroke={color} strokeWidth={2} dot={dot} />
+              )}
+            </ComposedChart>
+          </ResponsiveContainer>
         </div>
-        {action}
-      </div>
-
-      <div dir="ltr" className="h-72 w-full">
-        {children}
-      </div>
+      )}
     </section>
   );
 }
 
-const AXIS_TICK = { fill: "var(--chart-axis)", fontSize: 12 };
-
-/**
- * مفتاح السلسلة معروضاً على المحور.
- *
- * اليومي يُختصر إلى يوم/شهر لا سنة/شهر/يوم: تسعون علامةً كاملةً على محورٍ
- * واحد تتراكب فلا تُقرأ، والسنة واحدة في نافذةٍ طولها ثلاثة أشهر فذكرها
- * في كل علامة تكرار. والتفصيل الكامل يبقى في التلميح.
- *
- * والقصّ نصّي لا عبر Date: المفتاح 'YYYY-MM-DD' يومٌ تقويميّ لا لحظة،
- * وتمريره بـ Date يُدخل المناطق الزمنية في رقمٍ لا شأن لها به.
- */
-function formatBucket(bucket: string, period: RecitationPeriod): string {
-  if (period === "monthly") return formatMonth(bucket);
-  const match = /^\d{4}-(\d{2})-(\d{2})$/.exec(bucket);
-  return match ? `${match[2]}/${match[1]}` : bucket;
-}
-
-/**
- * معدّل التسميع — سلسلة واحدة، فلا صندوق دلالات (legend): العنوان يسمّي
- * المرسوم، وصندوقٌ بمربّع واحد يكرّره ويأكل المساحة.
- *
- * والحبيبة تأتي من الأعلى لا من حالةٍ هنا: تبديلها يعيد الجلب (راجع
- * StatisticsDashboard)، فالمخطّط يعرض ما وصل ويطلب التبديل وحسب.
- */
-function RecitationChart({
-  series,
-  period,
-  onPeriodChange,
-}: {
-  series: Stats["recitationSeries"];
-  period: RecitationPeriod;
-  onPeriodChange: (period: RecitationPeriod) => void;
-}) {
-  const { t } = useTranslation();
-
-  /*
-   * العنوان والشرح يتبعان الحبيبة الواصلة مع البيانات لا الحبيبةَ
-   * المختارة: بينهما جلبٌ جارٍ، ولو تبع العنوانُ الاختيارَ لقال "اليومي"
-   * فوق نقاطٍ شهرية حتى يصل الرد.
-   */
-  const shown = series.period;
-
-  const toggle = (
-    <div className="tab-strip sm:shrink-0">
-      {(["monthly", "daily"] as const).map((option) => (
-        <button
-          key={option}
-          onClick={() => onPeriodChange(option)}
-          className="filter-tab"
-          aria-pressed={period === option}
-        >
-          {t(`statistics.period.${option}`)}
-        </button>
+function ChartDetails({ row, metric }: { row: ChartPoint; metric: Metric }) {
+  const { t, i18n } = useTranslation();
+  const lines = metric === "pages" ? [
+    ["statistics.recitationChart.pages", format(row.pages)],
+    ["statistics.recitationChart.count", format(row.readings)],
+  ] : metric === "rate" ? [
+    ["statistics.attendanceChart.rate", row.rate === null ? "—" : format(row.rate) + "%"],
+    ["statistics.attendanceChart.attended", format(row.attended) + " / " + format(row.attended + row.absent + row.excused)],
+    ["statistics.attendanceChart.absent", format(row.absent)],
+    ["statistics.attendanceChart.excused", format(row.excused)],
+  ] : [
+    ["awqafStatuses.passed", format(row.passed)], ["awqafStatuses.nominated", format(row.nominated)],
+    ["awqafStatuses.failed", format(row.failed)], ["statistics.awqafChart.total", format(row.candidates)],
+  ];
+  return (
+    <div dir={i18n.dir()} className="surface px-3 py-2 text-xs text-gray-700 shadow-lg dark:text-gray-200">
+      <b dir="ltr">{row.label}</b>
+      {lines.map(([key, value]) => (
+        <p key={key} className="mt-1 flex justify-between gap-4"><span>{t(key)}</span><b dir="ltr">{value}</b></p>
       ))}
     </div>
   );
-
-  const title = t(`statistics.recitationChart.title.${shown}`);
-  const subtitle = t(`statistics.recitationChart.subtitle.${shown}`);
-
-  if (series.points.length === 0) {
-    return (
-      <ChartPanel title={title} subtitle={subtitle} action={toggle}>
-        <EmptyState message={t("statistics.noRecitations")} icon="📖" />
-      </ChartPanel>
-    );
-  }
-
-  return (
-    <ChartPanel title={title} subtitle={subtitle} action={toggle}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart
-          data={series.points}
-          margin={{ top: 8, right: 16, bottom: 4, left: 0 }}
-        >
-          {/* شبكة أفقية فقط وبخطّ شعري متّصل: مرجعٌ للقيم لا زخرفة */}
-          <CartesianGrid
-            stroke="var(--chart-grid)"
-            strokeWidth={1}
-            vertical={false}
-          />
-          <XAxis
-            dataKey="bucket"
-            tickFormatter={(bucket: string) => formatBucket(bucket, shown)}
-            tick={AXIS_TICK}
-            tickLine={false}
-            axisLine={{ stroke: "var(--chart-grid)" }}
-            minTickGap={16}
-          />
-          <YAxis
-            tick={AXIS_TICK}
-            tickLine={false}
-            axisLine={false}
-            width={48}
-            tickFormatter={formatNumber}
-          />
-          <Tooltip
-            content={<RecitationTooltip period={shown} />}
-            cursor={{ stroke: "var(--chart-axis)", strokeWidth: 1 }}
-          />
-          {/*
-           * خطّ 2px ونقاط نصف قطرها 4 (‏8px) بحلقة بلون السطح — الحلقة
-           * جزء من هدف التأشير لا مجرّد فراغ، فتبقى النقطة قابلة
-           * للإمساك حيث تتقاطع مع الخطّ.
-           *
-           * والنقاط تُطفأ في العرض اليومي: تسعون نقطةً متلاصقة تصير
-           * شريطاً سميكاً يُخفي الخطّ الذي جاءت لتؤكّده. وactiveDot باقٍ،
-           * فتظهر نقطة ما يُؤشَّر عليه وحدها.
-           */}
-          <Line
-            type="monotone"
-            dataKey="pages"
-            stroke="var(--chart-recitation)"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            dot={
-              shown === "daily"
-                ? false
-                : {
-                    r: 4,
-                    fill: "var(--chart-recitation)",
-                    stroke: "var(--chart-surface)",
-                    strokeWidth: 2,
-                  }
-            }
-            activeDot={{
-              r: 6,
-              fill: "var(--chart-recitation)",
-              stroke: "var(--chart-surface)",
-              strokeWidth: 2,
-            }}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </ChartPanel>
-  );
-}
-
-/**
- * نسبة الحضور عبر أيام الدوام.
- *
- * ── لماذا مساحة لا خطّ؟ ──────────────────────────────────────────────
- * النسبة مقياس محصور بين 0 و100، والمساحة تحت الخطّ تُظهر الامتلاء من
- * هذا السقف بلمحة — وهو ما يُقرأ من مخطّط حضور. مخطّط التسميع خطٌّ لأن
- * الصفحات مقياس مفتوح لا سقف له تُملأ نحوه مساحة.
- *
- * والمحور صفوفُ الرد كما وصلت: الخادم لا يضع فيها إلا يوماً أو شهراً
- * سُجّلت فيه جلسة فعلاً، فالعطل غائبة عن المحور لا مرسومةً أصفاراً.
- *
- * الحبيبة مشتركة مع مخطّط التسميع عمداً — مفتاح واحد يبدّل الاثنين
- * فيبقيان قابلَين للمقارنة، ولأن الرد يحملهما معاً في الطلب نفسه.
- */
-function AttendanceChart({
-  series,
-  period,
-  onPeriodChange,
-}: {
-  series: Stats["attendanceSeries"];
-  period: RecitationPeriod;
-  onPeriodChange: (period: RecitationPeriod) => void;
-}) {
-  const { t } = useTranslation();
-
-  // كما في مخطّط التسميع: العنوان يتبع الحبيبة الواصلة لا المختارة
-  const shown = series.period;
-
-  const toggle = (
-    <div className="tab-strip sm:shrink-0">
-      {(["monthly", "daily"] as const).map((option) => (
-        <button
-          key={option}
-          onClick={() => onPeriodChange(option)}
-          className="filter-tab"
-          aria-pressed={period === option}
-        >
-          {t(`statistics.period.${option}`)}
-        </button>
-      ))}
-    </div>
-  );
-
-  const title = t("statistics.attendanceChart.title");
-  const subtitle = t(`statistics.attendanceChart.subtitle.${shown}`);
-
-  if (series.points.length === 0) {
-    return (
-      <ChartPanel title={title} subtitle={subtitle} action={toggle}>
-        <EmptyState message={t("statistics.noAttendance")} icon="🗓️" />
-      </ChartPanel>
-    );
-  }
-
-  return (
-    <ChartPanel title={title} subtitle={subtitle} action={toggle}>
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart
-          data={series.points}
-          margin={{ top: 8, right: 16, bottom: 4, left: 0 }}
-        >
-          {/*
-            تدرّج رأسي من لون المخطّط إلى الشفافية: يُثقل قاعدة المساحة
-            ويُخفّ عند الخطّ، فلا تنافس التعبئةُ الخطَّ الذي يحمل القيمة.
-          */}
-          <defs>
-            <linearGradient id="attendanceFill" x1="0" y1="0" x2="0" y2="1">
-              <stop
-                offset="0%"
-                stopColor="var(--chart-attendance)"
-                stopOpacity={0.35}
-              />
-              <stop
-                offset="100%"
-                stopColor="var(--chart-attendance)"
-                stopOpacity={0.02}
-              />
-            </linearGradient>
-          </defs>
-
-          <CartesianGrid
-            stroke="var(--chart-grid)"
-            strokeWidth={1}
-            vertical={false}
-          />
-          <XAxis
-            dataKey="bucket"
-            tickFormatter={(bucket: string) => formatBucket(bucket, shown)}
-            tick={AXIS_TICK}
-            tickLine={false}
-            axisLine={{ stroke: "var(--chart-grid)" }}
-            minTickGap={16}
-          />
-          {/*
-            المحور مثبَّت على 0–100 لا مقيس على البيانات: نسبةٌ تتراوح بين
-            88٪ و92٪ على محورٍ مَرِن تبدو تذبذباً عنيفاً، وعلى محور النسبة
-            الكامل تبدو ما هي عليه — استقراراً عالياً.
-          */}
-          <YAxis
-            domain={[0, 100]}
-            ticks={[0, 25, 50, 75, 100]}
-            tick={AXIS_TICK}
-            tickLine={false}
-            axisLine={false}
-            width={44}
-            tickFormatter={(value: number) => `${value}%`}
-          />
-          <Tooltip
-            content={<AttendanceTooltip period={shown} />}
-            cursor={{ stroke: "var(--chart-axis)", strokeWidth: 1 }}
-          />
-          <Area
-            type="monotone"
-            dataKey="rate"
-            stroke="var(--chart-attendance)"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="url(#attendanceFill)"
-            // النقاط تُطفأ في اليومي لنفس سبب مخطّط التسميع: تلاصقها يُخفي الخطّ
-            dot={
-              shown === "daily"
-                ? false
-                : {
-                    r: 4,
-                    fill: "var(--chart-attendance)",
-                    stroke: "var(--chart-surface)",
-                    strokeWidth: 2,
-                  }
-            }
-            activeDot={{
-              r: 6,
-              fill: "var(--chart-attendance)",
-              stroke: "var(--chart-surface)",
-              strokeWidth: 2,
-            }}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-    </ChartPanel>
-  );
-}
-
-/**
- * ناجحو الأوقاف — نفس المقياس بحبيبتين زمنيّتين، يبدّل بينهما مفتاح.
- *
- * لا يُخلط الشهري بالسنوي على محور واحد: عمود سنةٍ بجانب عمود شهرٍ
- * يقارن قيمتين مجموعتين على مدَيَين مختلفين تماماً.
- */
-function AwqafChart({ stats }: { stats: Stats["awqafStats"] }) {
-  const { t } = useTranslation();
-  const [grain, setGrain] = useState<"month" | "year">("month");
-
-  /*
-   * الفرعان يُسوَّيان على شكل واحد (label + الأعداد): لو بقي `month` في
-   * أحدهما و`year` في الآخر لاختلف نوع الصفّ باختلاف المفتاح، ولا يقبل
-   * المخطّط مصفوفةً يتبدّل شكل صفوفها.
-   */
-  const rows = (
-    grain === "month"
-      ? stats.byMonth.map((row) => ({ ...row, label: formatMonth(row.month) }))
-      : stats.byYear.map((row) => ({ ...row, label: row.year }))
-  ).map(({ label, passed, nominated, failed, total }) => ({
-    label,
-    passed,
-    nominated,
-    failed,
-    total,
-  }));
-
-  const toggle = (
-    <div className="tab-strip sm:shrink-0">
-      {(["month", "year"] as const).map((option) => (
-        <button
-          key={option}
-          onClick={() => setGrain(option)}
-          className="filter-tab"
-          aria-pressed={grain === option}
-        >
-          {t(`statistics.grain.${option}`)}
-        </button>
-      ))}
-    </div>
-  );
-
-  if (rows.length === 0) {
-    return (
-      <ChartPanel
-        title={t("statistics.awqafChart.title")}
-        subtitle={t("statistics.awqafChart.subtitle")}
-        action={toggle}
-      >
-        <EmptyState message={t("statistics.noAwqaf")} icon="🎓" />
-      </ChartPanel>
-    );
-  }
-
-  return (
-    <ChartPanel
-      title={t("statistics.awqafChart.title")}
-      subtitle={t("statistics.awqafChart.subtitle")}
-      action={toggle}
-    >
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart
-          data={rows}
-          margin={{ top: 8, right: 16, bottom: 4, left: 0 }}
-        >
-          <CartesianGrid
-            stroke="var(--chart-grid)"
-            strokeWidth={1}
-            vertical={false}
-          />
-          <XAxis
-            dataKey="label"
-            tick={AXIS_TICK}
-            tickLine={false}
-            axisLine={{ stroke: "var(--chart-grid)" }}
-            minTickGap={8}
-          />
-          {/*
-           * عدد الناجحين صحيح لا كسريّ: allowDecimals=false يمنع علامات
-           * مثل 0.5 ناجح على المحور حين تكون القيم صغيرة.
-           */}
-          <YAxis
-            tick={AXIS_TICK}
-            tickLine={false}
-            axisLine={false}
-            width={40}
-            allowDecimals={false}
-          />
-          <Tooltip
-            content={<AwqafTooltip />}
-            cursor={{ fill: "var(--chart-grid)", opacity: 0.4 }}
-          />
-          {/*
-           * عمود ‎≤24px برأس مستدير 4px وقاعدة قائمة على خطّ الأساس،
-           * والفراغ المتبقي من الشريحة يبقى هواءً لا يملؤه العمود.
-           */}
-          <Bar
-            dataKey="passed"
-            fill="var(--chart-awqaf)"
-            maxBarSize={24}
-            radius={[4, 4, 0, 0]}
-          />
-        </BarChart>
-      </ResponsiveContainer>
-    </ChartPanel>
-  );
-}
-
-/* ==================== تلميحات التأشير ==================== */
-
-interface TooltipProps {
-  active?: boolean;
-  label?: string | number;
-  payload?: { payload: Record<string, unknown> }[];
-}
-
-/** صندوق التلميح — شكل واحد للمخطّطين. */
-function TooltipBox({
-  title,
-  rows,
-}: {
-  title: string;
-  rows: [string, string][];
-}) {
-  return (
-    <div
-      dir="auto"
-      className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-gray-600 dark:bg-dark"
-    >
-      <p className="mb-1 font-bold text-gray-800 dark:text-white">{title}</p>
-      {rows.map(([key, value]) => (
-        <p
-          key={key}
-          className="flex justify-between gap-4 text-gray-600 dark:text-gray-300"
-        >
-          <span>{key}</span>
-          <span className="font-bold text-gray-800 dark:text-white">
-            {value}
-          </span>
-        </p>
-      ))}
-    </div>
-  );
-}
-
-function RecitationTooltip({
-  active,
-  payload,
-  period = "monthly",
-}: TooltipProps & { period?: RecitationPeriod }) {
-  const { t } = useTranslation();
-  if (!active || !payload?.length) return null;
-
-  const row = payload[0].payload as {
-    bucket: string;
-    pages: number;
-    count: number;
-  };
-  // التلميح يحمل التاريخ كاملاً وإن اختُصر على المحور: هنا متّسع لسطر
-  return (
-    <TooltipBox
-      title={
-        period === "daily"
-          ? formatShortDate(row.bucket)
-          : formatMonth(row.bucket)
-      }
-      rows={[
-        [t("statistics.recitationChart.pages"), formatNumber(row.pages)],
-        [t("statistics.recitationChart.count"), formatNumber(row.count)],
-      ]}
-    />
-  );
-}
-
-/**
- * النسبة مرسومة، والأعداد التي وراءها في التلميح: 90٪ من عشرة غير 90٪ من
- * مئة، والمخطّط وحده لا يفرّق بينهما.
- */
-function AttendanceTooltip({
-  active,
-  payload,
-  period = "monthly",
-}: TooltipProps & { period?: RecitationPeriod }) {
-  const { t } = useTranslation();
-  if (!active || !payload?.length) return null;
-
-  const row = payload[0].payload as {
-    bucket: string;
-    attended: number;
-    absent: number;
-    excused: number;
-    total: number;
-    rate: number;
-  };
-
-  return (
-    <TooltipBox
-      title={
-        period === "daily"
-          ? formatShortDate(row.bucket)
-          : formatMonth(row.bucket)
-      }
-      rows={[
-        [t("statistics.attendanceChart.rate"), `${formatNumber(row.rate)}%`],
-        [
-          t("statistics.attendanceChart.attended"),
-          `${formatNumber(row.attended)} / ${formatNumber(row.total)}`,
-        ],
-        [t("statistics.attendanceChart.absent"), formatNumber(row.absent)],
-        [t("statistics.attendanceChart.excused"), formatNumber(row.excused)],
-      ]}
-    />
-  );
-}
-
-/**
- * التلميح يحمل التفصيل الكامل (مرشّح/ناجح/لم ينجح) بينما يرسم العمود
- * الناجحين وحدهم: الترميز الأساسي يبقى مقياساً واحداً مقروءاً، والتفصيل
- * متاح عند الطلب بلا ازدحام.
- */
-function AwqafTooltip({ active, label, payload }: TooltipProps) {
-  const { t } = useTranslation();
-  if (!active || !payload?.length) return null;
-
-  const row = payload[0].payload as {
-    passed: number;
-    nominated: number;
-    failed: number;
-    total: number;
-  };
-
-  return (
-    <TooltipBox
-      title={String(label ?? "")}
-      rows={[
-        [t("awqafStatuses.passed"), formatNumber(row.passed)],
-        [t("awqafStatuses.nominated"), formatNumber(row.nominated)],
-        [t("awqafStatuses.failed"), formatNumber(row.failed)],
-        [t("statistics.awqafChart.total"), formatNumber(row.total)],
-      ]}
-    />
-  );
-}
-
-/**
- * أرقام لاتينية بفواصل آلاف — كبقية أرقام الواجهة (النقاط والصفحات).
- * الكسور تُعرض عند وجودها فقط: 369.5 صفحة تبقى دقيقة، و52 يوماً لا
- * تصير "52.00".
- */
-function formatNumber(value: number): string {
-  return value.toLocaleString("en-US", { maximumFractionDigits: 1 });
 }

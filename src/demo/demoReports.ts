@@ -169,21 +169,3 @@ export function dashboard(data: DemoData, date: string): DashboardStats {
     recentActivity,
   };
 }
-
-export function examStats(records: DemoData["awqaf"]) {
-  const periods = (length: number) =>
-    [...new Set(records.map((r) => r.examMonth.slice(0, length)))].sort().map((bucket) => {
-      const rows = records.filter((r) => r.examMonth.startsWith(bucket));
-      return {
-        bucket,
-        total: rows.length,
-        passed: rows.filter((r) => r.status === "passed").length,
-        nominated: rows.filter((r) => r.status === "nominated").length,
-        failed: rows.filter((r) => r.status === "failed").length,
-      };
-    });
-  return {
-    byMonth: periods(7).map(({ bucket, ...counts }) => ({ month: bucket, ...counts })),
-    byYear: periods(4).map(({ bucket, ...counts }) => ({ year: bucket, ...counts })),
-  };
-}

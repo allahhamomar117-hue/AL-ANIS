@@ -265,7 +265,7 @@ function StaffNavbar() {
       ) &&
       !(item.intensiveOnly && !hasIntensive) &&
       !(demoMode && item.key === "tribes-admin") &&
-      !(item.managerOrTeacher && !canManageUsers && !isTeacher),
+      !(item.managerOrTeacher && !canManageUsers && !isTeacher && !(isSupervisor && me?.departments.length)),
   );
 
   const isActive = (path: string) => {
