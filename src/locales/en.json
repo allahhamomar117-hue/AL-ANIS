@@ -825,7 +825,7 @@
     "failed": "Failed"
   },
   "statistics": {
-    "closedDay": "This season is closed. Its statistics are archived and daily records are no longer available.",
+    "closedDay": "This year is closed. Its statistics are archived and daily records are no longer available.",
     "navTitle": "Statistics",
     "title": "Overall Statistics",
     "subtitle": "Recitation, attendance, Awqaf exams and Fajr",
@@ -846,11 +846,11 @@
     "recitationChart": {
       "title": {
         "monthly": "Monthly recitation rate",
-        "yearly": "Recitations by season"
+        "yearly": "Recitations by year"
       },
       "subtitle": {
         "monthly": "Total pages recited each month",
-        "yearly": "Total pages recited per season"
+        "yearly": "Total pages recited per year"
       },
       "pages": "Pages",
       "count": "Recitations"
@@ -859,13 +859,13 @@
       "title": "Awqaf exam passes",
       "subtitle": {
         "monthly": "Passes per month",
-        "yearly": "Passes per season"
+        "yearly": "Passes per year"
       },
       "total": "Total nominees"
     },
     "period": {
       "monthly": "Monthly",
-      "yearly": "Compare seasons"
+      "yearly": "Compare years"
     },
     "noRecitations": "No recitations recorded yet",
     "noAwqaf": "No exam records yet",
@@ -873,7 +873,7 @@
       "title": "Attendance Rate",
       "subtitle": {
         "monthly": "Share of enrolled students present each session month",
-        "yearly": "Present and late entries as a share of all attendance entries per season"
+        "yearly": "Present and late entries as a share of all attendance entries per year"
       },
       "rate": "Attendance rate",
       "attended": "Attended",
@@ -888,29 +888,29 @@
     "participations": "Attendances",
     "participants": "Participants",
     "close": {
-      "title": "Close season and reset data",
-      "none": "No open seasons to close",
-      "season": "Season to close",
-      "choose": "Choose season",
-      "loading": "Checking season data…",
-      "archive": "Season {{seasonLabel}} and its monthly totals will be archived",
+      "title": "End academic year and reset data",
+      "none": "No open years to close",
+      "season": "Year to close",
+      "selectMosque": "Select one active mosque to end its academic year.",
+      "description": "Ending the current year for {{mosque}} archives statistics and permanently deletes daily details. Review the preview before confirming.",
+      "loading": "Checking year data…",
+      "archive": "Year {{seasonLabel}} and its monthly totals will be archived",
       "metrics": "{{pages}} pages from {{readings}} recitations · {{days}} days · {{sessions}} sessions · {{rate}} attendance · {{passed}} passes from {{candidates}} nominations",
       "roster": "{{students}} students · {{halaqat}} groups · {{fajrTotal}} Fajr attendances from {{fajrParticipants}} participants",
       "kept": "Recitations, certificates, students, groups, balances, tribes, flags and badges will be kept.",
       "deleted": "Details will be permanently removed",
       "details": "{{sessions}} sessions, {{entries}} attendance entries, {{assignments}} assignments, {{completions}} completions and {{fajr}} Fajr records. Individual reports for these activities will no longer be available.",
       "points": "{{rewards}} transactions will become {{settlements}} adjustments on the closing date, one per student. Balances are preserved. Reports by date may change.",
-      "reallocated": "{{reallocated}} transactions entered outside this season belong to activities within it.",
+      "reallocated": "{{reallocated}} transactions entered outside this year belong to activities within it.",
       "type": "Type the exact phrase",
-      "acknowledge": "I understand that closing the season for this mosque permanently removes these details and consolidates transactions.",
+      "acknowledge": "I understand that closing the year for this mosque permanently removes these details and consolidates transactions.",
       "cancel": "Cancel",
       "running": "Closing…",
-      "success": "Season {{seasonLabel}} archived and closed",
+      "success": "Year {{seasonLabel}} archived and closed",
       "refresh": "Refresh preview",
-      "start": "Season start",
       "range": "Archiving and removal cover {{start}} through {{end}}, inclusive."
     },
-    "season": "Academic season"
+    "season": "Academic year"
   },
   "popupTransferStudents": {
     "title": "Transfer students to another halaqa",

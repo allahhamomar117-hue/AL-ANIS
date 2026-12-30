@@ -23,6 +23,10 @@ test("season archive migration and transactional closure", async (t) => {
     // The in-memory build ships without ICU.
     const sql = readFileSync(folder + file, "utf8").replaceAll('COLLATE pg_catalog."ar-x-icu"', '');
     try {
+      if (file.startsWith("015_")) {
+        await db.exec(`UPDATE public.mosques SET quick_add_reasons='["مخصصة","مبادرة إيجابية"]',
+          quick_deduct_reasons=E'ملاحظة\\nتأخر متكرر' WHERE id=1`);
+      }
       await db.exec(sql);
     } catch (e) {
       throw new Error([file, e.message, e.position, e.where].join(" "));
@@ -32,13 +36,25 @@ test("season archive migration and transactional closure", async (t) => {
     const { rows } = await db.query(sql, args);
     return Object.values(rows[0])[0];
   }
+  const reasons = async (column, id = 1) => JSON.parse(await value(
+    "SELECT " + column + " FROM public.mosques WHERE id=$1", [id]));
+  const additions = await reasons("quick_add_reasons");
+  const deductions = await reasons("quick_deduct_reasons");
+  assert.equal(additions.length, 8);
+  assert.equal(deductions.length, 6);
+  assert.deepEqual(additions.slice(0,2), ["مخصصة","مبادرة إيجابية"]);
+  assert.deepEqual(deductions.slice(0,2), ["ملاحظة","تأخر متكرر"]);
+  await db.exec("UPDATE public.mosques SET quick_add_reasons='[]' WHERE id=1");
+  await db.exec(readFileSync(folder + "015_quick_reasons.sql", "utf8"));
+  assert.deepEqual(await reasons("quick_add_reasons"), []);
+  assert.deepEqual(await reasons("quick_deduct_reasons"), deductions);
   const login = id => db.exec(`RESET ROLE; SET ROLE authenticated;
     SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000${id}';`);
-  const label = "2024-2025";
+  const label = "2026-2027";
   const start = "2024-09-01";
   const preview = (from = start, season = label) =>
     value("select public.rpc_preview_season_close(1,$1,$2)", [season, from]);
-  const close = (snapshot, phrase = "تصفير موسم 2024-2025", ack = true) =>
+  const close = (snapshot, phrase = "تصفير السنة 2026-2027", ack = true) =>
     value("select public.rpc_close_season(1,$1,$2,$3,$4,$5::jsonb)",
       [snapshot.seasonLabel, snapshot.startedAt, phrase, ack, JSON.stringify(snapshot)]);
   const stats = (mid = 1, dept = null) => value("select public.rpc_statistics_seasons($1,$2)", [mid,dept]);
@@ -84,6 +100,24 @@ test("season archive migration and transactional closure", async (t) => {
         (1,1,'manual',NULL,3,'keep'),(1,1,'awqaf',1,30,'keep'),(1,1,'recitation',1,20,'keep'),
         (2,3,'fajr',4,20,'keep'),(1,1,'attendance',2,10,'keep');
   `);
+  assert.equal((await reasons("quick_add_reasons", 2)).length, 7);
+  assert.equal((await reasons("quick_deduct_reasons", 2)).length, 5);
+
+  // Crossing September and January without a close must preserve one label and both passes.
+  await db.exec(`BEGIN;
+    CREATE OR REPLACE FUNCTION anis_seasons.today() RETURNS date LANGUAGE sql STABLE
+      AS 'SELECT DATE ''2027-01-02''';
+    INSERT INTO public.awqaf_records(mosque_id,student_id,exam_month,status)
+      VALUES (2,3,'2026-08','passed'), (2,3,'2026-09','passed');`);
+  await login(1);
+  const combined = (await stats(2)).seasons;
+  assert.deepEqual(combined.map(s => s.seasonLabel), ["2026-2027"]);
+  assert.equal(combined[0].monthly.reduce((n,m) => n + m.passed, 0), 2);
+  const combinedPreview = await value("select public.rpc_preview_season_close(2,$1,$2)",
+    [label, combined[0].startedAt]);
+  assert.equal(combinedPreview.totals.passed, 2);
+  assert.equal(combinedPreview.throughDate, "2027-01-02");
+  await db.exec("ROLLBACK");
   await db.exec("SET ROLE anon");
   await assert.rejects(preview(),/permission denied/);
   await assert.rejects(value("SELECT * FROM public.stats_archives"), /permission denied/);
@@ -105,18 +139,18 @@ test("season archive migration and transactional closure", async (t) => {
   assert.deepEqual(live.monthly.map(m => m.year),[2024,2024,2024,2024,2025,2025,2025,2025,2025,2025]);
   assert.equal(live.monthly.at(-1).attended,1);
   assert.deepEqual(initial.summary.monthly,live.monthly);
-  assert.equal((await preview("2024-09-02")).counts.fajr,2);
+  await assert.rejects(preview("2024-09-02"), /المعاينة/);
   await assert.rejects(close({ ...initial, startedAt: "2024-09-02" }), /المعاينة/);
   assert.equal(JSON.stringify(initial).includes('private-name'),false);
   await assert.rejects(close({ ...initial, mosqueId: 2 }), /المعاينة/);
-  await assert.rejects(close(initial,"تصفير موسم 2024-2025 "));
+  await assert.rejects(close(initial,"تصفير السنة 2026-2027 "));
   await assert.rejects(close(initial,undefined,false));
   await assert.rejects(close(initial,null,null));
-  await assert.rejects(value("select public.rpc_preview_season_close(NULL,'2024-2025','2024-09-01')"));
+  await assert.rejects(value("select public.rpc_preview_season_close(NULL,'2026-2027','2024-09-01')"));
   await assert.rejects(preview(start, "2024-2026"));
-  await assert.rejects(preview("2025-09-01","2025-2026"));
-  await assert.rejects(preview("2001-09-01","2001-2002"),/لا توجد بيانات/);
-  await assert.rejects(close(initial,"تصفير موسم 2024"),/العبارة/);
+  await assert.rejects(preview("2025-09-01","2027-2028"));
+  await assert.rejects(preview("2001-09-01","2001-2002"),/المعاينة/);
+  await assert.rejects(close(initial,"تصفير السنة 2024"),/العبارة/);
   await assert.rejects(db.exec("DELETE FROM public.stats_archives"),/permission denied/);
   for (const id of [2,3,4,5,6,7]) {
     await login(id);
@@ -203,7 +237,7 @@ test("season archive migration and transactional closure", async (t) => {
   assert.deepEqual((await db.query("SELECT student_id,delta,reference_id FROM public.point_transactions WHERE kind='adjustment' ORDER BY student_id")).rows,
     [{student_id:1,delta:50,reference_id:null},{student_id:2,delta:34,reference_id:null}]);
 
-  assert.equal(await value(`SELECT bool_and(p.created_at = a.ended_at AND p.reason = 'تسوية موسم 2024-2025')
+  assert.equal(await value(`SELECT bool_and(p.created_at = a.ended_at AND p.reason = 'تسوية السنة 2026-2027')
     FROM public.point_transactions p JOIN public.stats_archives a USING(mosque_id)
     WHERE p.kind='adjustment'`), true);
 
@@ -217,17 +251,17 @@ test("season archive migration and transactional closure", async (t) => {
     INSERT INTO public.awqaf_records(student_id,exam_month,status) VALUES (1,'2025-09','passed');
   `);
   await login(1);
-  const secondLabel = "2025-2026";
+  const secondLabel = "2027-2028";
   const next = (await stats()).seasons.find(s => s.seasonLabel === secondLabel);
   assert.equal(next.startedAt,"2025-06-18");
   assert.equal(next.fajrTotal,2);
   assert.equal(next.monthly.find(m => m.month === 9).pages,1);
-  await assert.rejects(preview("2025-06-17",secondLabel),/يتداخل/);
+  await assert.rejects(preview("2025-06-17",secondLabel),/المعاينة/);
   const second = await preview("2025-06-18",secondLabel);
   assert.equal(second.throughDate,"2025-11-02");
   assert.equal(second.totals.candidates,1);
   assert.equal(second.counts.rewards,1);
-  await close(second, "تصفير موسم 2025-2026");
+  await close(second, "تصفير السنة 2027-2028");
   assert.deepEqual((await stats()).seasons.map(s => [s.seasonLabel,s.archived,s.startedAt]),
     [[label,true,start],[secondLabel,true,"2025-06-18"]]);
   assert.equal(await value("select public.rpc_is_season_closed(1,'2025-11-03')"),false);

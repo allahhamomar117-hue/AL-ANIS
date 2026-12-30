@@ -132,7 +132,7 @@ test("student board, reports and transaction history describe the same active co
     );
   }
   const years = buildSeasons((await statisticsApi.dashboard(null)).data);
-  assert.ok(years.length > 0 && years.every(s => s.monthly[0].label === s.seasonLabel.slice(0,4) + "/09"));
+  assert.deepEqual(years.map(s => s.seasonLabel), ["2026-2027"]);
   const totals = {
     recitationPages: years.reduce((n, year) => n + year.totals.pages, 0),
     awqafTotal: years.reduce((n, year) => n + year.totals.candidates, 0),

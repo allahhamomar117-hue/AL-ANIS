@@ -124,42 +124,39 @@ function attendanceEntry(
 
 function demoStatistics(data: DemoData): StatisticsDashboard {
   const today = todayLocal();
-  const startYear = (date: string) => Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < 9 ? 1 : 0);
-  const starts = new Set([
+  const first = [
     today, ...data.recitations.map(r => r.recitedAt), ...data.attendanceSessions.map(s => s.date),
-    ...data.awqaf.map(a => a.examMonth), ...data.fajrAttendance.map(f => f.date),
+    ...data.awqaf.map(a => a.examMonth + "-01"), ...data.fajrAttendance.map(f => f.date),
     ...data.assignments.map(a => a.date),
-  ].map(startYear));
-  const seasons = [...starts].sort((a, b) => a - b).map(start => {
-    const fajr = data.fajrAttendance.filter(f => startYear(f.date) === start);
-    const length = start === startYear(today) ? (Number(today.slice(5, 7)) + 3) % 12 + 1 : 12;
-    const monthly = Array.from({ length }, (_, i) => {
-      const month = (i + 8) % 12 + 1;
-      const year = month >= 9 ? start : start + 1;
-      const prefix = year + "-" + String(month).padStart(2, "0");
-      const rec = data.recitations.filter(r => r.recitedAt.startsWith(prefix));
-      const sessions = data.attendanceSessions.filter(s => s.date.startsWith(prefix) && s.students.length);
-      const entries = sessions.flatMap(s => s.students);
-      const exams = data.awqaf.filter(a => a.examMonth === prefix);
-      return {
-        year, month, pages: totalPages(rec), readings: rec.length,
-        days: new Set(sessions.map(s => s.date)).size, sessions: sessions.length,
-        attended: entries.filter(e => e.status === "present" || e.status === "late").length,
-        absent: entries.filter(e => e.status === "absent").length,
-        excused: entries.filter(e => e.status === "excused").length,
-        passed: exams.filter(a => a.status === "passed").length,
-        nominated: exams.filter(a => a.status === "nominated").length,
-        failed: exams.filter(a => a.status === "failed").length,
-      };
-    });
+  ].sort()[0];
+  const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+  const start = monthIndex(first);
+  const fajr = data.fajrAttendance.filter(f => f.date <= today);
+  const monthly = Array.from({ length: monthIndex(today) - start + 1 }, (_, i) => {
+    const month = (start + i) % 12 + 1;
+    const year = Math.floor((start + i) / 12);
+    const prefix = year + "-" + String(month).padStart(2, "0");
+    const rec = data.recitations.filter(r => r.recitedAt.startsWith(prefix));
+    const sessions = data.attendanceSessions.filter(s => s.date.startsWith(prefix) && s.students.length);
+    const entries = sessions.flatMap(s => s.students);
+    const exams = data.awqaf.filter(a => a.examMonth === prefix);
     return {
-      seasonLabel: start + "-" + (start + 1), startedAt: start + "-09-01", endedAt: null,
-      archived: false, monthly, students: data.students.filter(isActive).length,
-      halaqat: data.halaqat.filter(h => h.isActive).length, fajrTotal: fajr.length,
-      fajrParticipants: new Set(fajr.map(f => f.studentId)).size,
+      year, month, pages: totalPages(rec), readings: rec.length,
+      days: new Set(sessions.map(s => s.date)).size, sessions: sessions.length,
+      attended: entries.filter(e => e.status === "present" || e.status === "late").length,
+      absent: entries.filter(e => e.status === "absent").length,
+      excused: entries.filter(e => e.status === "excused").length,
+      passed: exams.filter(a => a.status === "passed").length,
+      nominated: exams.filter(a => a.status === "nominated").length,
+      failed: exams.filter(a => a.status === "failed").length,
     };
   });
-  return { mosqueId: null, seasons };
+  return { mosqueId: null, seasons: [{
+    seasonLabel: "2026-2027", startedAt: first, endedAt: null,
+    archived: false, monthly, students: data.students.filter(isActive).length,
+    halaqat: data.halaqat.filter(h => h.isActive).length, fajrTotal: fajr.length,
+    fajrParticipants: new Set(fajr.map(f => f.studentId)).size,
+  }] };
 }
 
 export async function handleDemoApiRequest(

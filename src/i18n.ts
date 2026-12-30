@@ -11,7 +11,7 @@ i18n
       ar: { translation: ar },
       en: { translation: en },
     },
-    lng: "ar",
+    lng: typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "ar",
     fallbackLng: "en",
     interpolation: {
       escapeValue: false,

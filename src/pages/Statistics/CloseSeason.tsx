@@ -1,3 +1,4 @@
+import { useStatistics } from "../../lib/api/hooks";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -7,15 +8,15 @@ import { statisticsApi, type ClosePreview } from "../../lib/api";
 import { useToast } from "../../shared/toast/toastContext";
 import { attendanceRate } from "./series";
 
-type Season = { seasonLabel: string; startedAt: string };
-
-export default function CloseSeason({ mosqueId, seasons }: { mosqueId: number; seasons: Season[] }) {
+export default function CloseSeason({ mosqueId }: { mosqueId: number }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [seasonLabel, setSeasonLabel] = useState("");
-  const [startedAt, setStartedAt] = useState("");
-  const selected = seasons.find(s => s.seasonLabel === seasonLabel);
+  const [open, setOpen] = useState(false);
+  const stats = useStatistics(null);
+  const live = stats.data?.mosqueId === mosqueId ? stats.data.seasons.filter(s => !s.archived) : [];
+  const selected = open && stats.isSuccess && live.length === 1 ? live[0] : undefined;
+  const { seasonLabel = "", startedAt = "" } = selected ?? {};
   const { notify } = useToast();
   const qc = useQueryClient();
   const close = useMutation({
@@ -42,15 +43,13 @@ export default function CloseSeason({ mosqueId, seasons }: { mosqueId: number; s
     refetchOnReconnect: false,
   });
   const reset = () => {
-    setSeasonLabel("");
-    setStartedAt("");
+    setOpen(false);
     close.reset();
   };
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      {!seasons.length && <span className="text-xs text-gray-500">{t("statistics.close.none")}</span>}
-      <button type="button" className="btn-danger" disabled={!seasons.length} onClick={() => dialog.current?.showModal()}>
+      <button type="button" className="btn-danger" onClick={() => { setOpen(true); dialog.current?.showModal(); }}>
         <Archive size={16} />{t("statistics.close.title")}
       </button>
       <dialog ref={dialog} onClose={reset} onCancel={e => { if (close.isPending) e.preventDefault(); }}
@@ -66,26 +65,17 @@ export default function CloseSeason({ mosqueId, seasons }: { mosqueId: number; s
           </h2>
           <p className="mt-1 font-semibold accent">{user?.mosque.name} · {user?.name}</p>
         </header>
-        <label className="flex items-center justify-between gap-2 font-medium">
-          {t("statistics.close.season")}
-          <select className="form-field text-sm" dir="ltr" value={seasonLabel} disabled={close.isPending}
-            onChange={e => {
-              const next = seasons.find(s => s.seasonLabel === e.target.value);
-              close.reset();
-              setSeasonLabel(next?.seasonLabel ?? "");
-              setStartedAt(next?.startedAt ?? "");
-            }}>
-            <option value="">{t("statistics.close.choose")}</option>
-            {seasons.slice().reverse().map(s => <option key={s.seasonLabel}>{s.seasonLabel}</option>)}
-          </select>
-        </label>
-        {selected && (
-          <label className="mt-3 flex items-center justify-between gap-2 font-medium">
-            {t("statistics.close.start")}
-            <input type="date" dir="ltr" className="form-field text-sm" value={startedAt}
-              disabled={close.isPending} onChange={e => { close.reset(); setStartedAt(e.target.value); }} />
-          </label>
+        {stats.isPending && <p role="status">{t("statistics.close.loading")}</p>}
+        {stats.error && (
+          <div role="alert">
+            <p>{stats.error.message}</p>
+            <button type="button" className="btn-secondary" onClick={() => void stats.refetch()}>
+              {t("statistics.close.refresh")}
+            </button>
+          </div>
         )}
+        {stats.isSuccess && !selected && <p>{t("statistics.close.none")}</p>}
+        {selected && <p>{t("statistics.close.season")} <bdi dir="ltr">{seasonLabel}</bdi></p>}
         {selected && preview.isFetching && <p role="status" className="mt-4">{t("statistics.close.loading")}</p>}
         {(preview.error || close.error) && (
           <div role="alert" className="mt-4 space-y-3 text-red-700 dark:text-red-300">
@@ -118,7 +108,7 @@ function Confirmation({ preview, pending, execute }: {
   const [phrase, setPhrase] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
   const { seasonLabel, startedAt, throughDate, counts, totals, summary } = preview;
-  const expected = `تصفير موسم ${seasonLabel}`;
+  const expected = `تصفير السنة ${seasonLabel}`;
   const valid = phrase === expected && acknowledged && !pending;
   const rate = attendanceRate(totals);
 
@@ -140,7 +130,7 @@ function Confirmation({ preview, pending, execute }: {
         {counts.reallocated > 0 && <p>{t("statistics.close.reallocated", counts)}</p>}
       </div>
       <label className="block">
-        {t("statistics.close.type")} <b dir="rtl" className="select-all">تصفير موسم <bdi dir="ltr">{seasonLabel}</bdi></b>
+        {t("statistics.close.type")} <b dir="rtl" className="select-all">تصفير السنة <bdi dir="ltr">{seasonLabel}</bdi></b>
         <input className="form-field mt-1 block w-full" dir="rtl" autoComplete="off" spellCheck={false}
           value={phrase} disabled={pending} onChange={e => setPhrase(e.target.value)} />
       </label>

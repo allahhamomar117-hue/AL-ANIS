@@ -7,13 +7,11 @@ import {
 import { FaBookOpen, FaCalendarCheck, FaCertificate, FaChartLine, FaUsers } from "react-icons/fa";
 import { Archive, Sunrise } from "lucide-react";
 import { useAuth } from "../../context/authContext";
-import { isDemoMode } from "../../demo/demoStore";
 import { useStatistics } from "../../lib/api/hooks";
 import { DEPARTMENTS, type Department, type RecitationPeriod } from "../../lib/api/types";
 import PageHeader from "../../shared/PageHeader";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/QueryState";
 import { buildSeasons, type ChartPoint } from "./series";
-import CloseSeason from "./CloseSeason";
 
 const format = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const periods = ["monthly", "yearly"] as const;
@@ -35,9 +33,6 @@ export default function StatisticsDashboard() {
   const monthly = period === "monthly";
   const selected = seasons.find(s => s.seasonLabel === season) ?? seasons.at(-1);
   const rows = monthly ? selected?.monthly ?? [] : seasons.map(s => s.totals);
-  const eligible = seasons.filter(s => !s.archived);
-  const canClose = isSuperAdmin && !isAllMosques && !active && !isDemoMode()
-    && user?.mosque.isActive && stats.data?.mosqueId === user.mosqueId;
   const cards = selected && [
     { icon: FaBookOpen, key: "pages", value: selected.totals.pages, count: selected.totals.readings },
     { icon: FaCalendarCheck, key: "days", value: selected.totals.days, count: selected.totals.sessions },
@@ -122,9 +117,6 @@ export default function StatisticsDashboard() {
                 ))}</tbody>
               </table>
             </section>
-            {canClose && user && (
-              <CloseSeason key={user.mosqueId} mosqueId={user.mosqueId} seasons={eligible} />
-            )}
           </>
         )}
       </div>

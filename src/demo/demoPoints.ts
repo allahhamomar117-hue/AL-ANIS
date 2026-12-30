@@ -13,8 +13,8 @@ export const defaultSettings: MosqueSettings = {
   assignmentDone: 25,
   studentBoardEnabled: true,
   studentBoardPausedMessage: "جارٍ تحديث النتائج.",
-  quickAddReasons: ["مكافأة بالدرس", "مكافأة بالدرس الجماعي", "حسن الخلق", "حضور مبكر"],
-  quickDeductReasons: ["خروج من الدرس", "مشاغبة", "كثرة الكلام", "إساءة إلى أستاذ", "إساءة إلى مشرف"],
+  quickAddReasons: ["مشاركة متميزة في الدرس","مشاركة في الدرس الجماعي","مساعدة الزملاء / المعلم","حسن الأدب والالتزام","إتقان الحفظ والمراجعة","مبادرة إيجابية","حضور مبكر ومواظبة"],
+  quickDeductReasons: ["مشاغبة أثناء الدرس","عدم الالتزام بالهدوء","تأخر متكرر","تقصير في الحفظ / المراجعة","عدم احترام التعليمات"],
 };
 
 export function recitationPages(record: Recitation): number {

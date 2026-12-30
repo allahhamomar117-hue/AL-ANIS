@@ -476,7 +476,7 @@ async function checkSeason(mosqueId: number | null, date: string) {
   const closed = await checked(getSupabase().rpc("rpc_is_season_closed", {
     p_mosque_id: mosqueId, p_date: date.length === 7 ? date + "-01" : date,
   }));
-  if (closed) throw new ApiError(409, "الموسم مغلق", "season_closed");
+  if (closed) throw new ApiError(409, "السنة الدراسية مغلقة", "season_closed");
 }
 
 async function routeTables(

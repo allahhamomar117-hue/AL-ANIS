@@ -6,10 +6,15 @@ const MOSQUE_SCOPE_KEY = "anis.mosqueId";
 export type MosqueSelection = number | "all" | null;
 
 export function getSelectedMosqueId(): MosqueSelection {
-  const raw = localStorage.getItem(MOSQUE_SCOPE_KEY);
-  if (raw === "all") return "all";
-  const value = Number(raw);
-  return Number.isSafeInteger(value) && value > 0 ? value : null;
+  try {
+    const raw = localStorage.getItem(MOSQUE_SCOPE_KEY);
+    if (raw === "all") return "all";
+    const value = Number(raw);
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  } catch {
+    // The in-memory demo also works when browser storage is blocked.
+    return null;
+  }
 }
 
 export function setSelectedMosqueId(id: MosqueSelection): void {

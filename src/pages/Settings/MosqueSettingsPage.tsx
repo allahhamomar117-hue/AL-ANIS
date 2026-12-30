@@ -1,3 +1,5 @@
+import CloseSeason from "../Statistics/CloseSeason";
+import { isDemoMode } from "../../demo/demoStore";
 import PageHeader from "../../shared/PageHeader";
 import { ErrorState, LoadingState } from "../../shared/QueryState";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
@@ -38,7 +40,7 @@ const POINT_FIELDS: {
 export default function MosqueSettingsPage() {
   const { t } = useTranslation();
   const { lang = "ar" } = useParams();
-  const { user, updateMosque, isSuperAdmin } = useAuth();
+  const { user, updateMosque, isSuperAdmin, isAllMosques } = useAuth();
   const { notify } = useToast();
   const mosque = user?.mosque;
   const mosqueId = mosque?.id;
@@ -532,6 +534,19 @@ export default function MosqueSettingsPage() {
                   : t("mosqueSettings.quickReasons.save")}
               </button>
             </div>
+          </section>
+        )}
+        {user.role === "SUPER_ADMIN" && !isDemoMode() && (
+          <section className="panel space-y-3 border border-red-300 dark:border-red-900">
+            <h2 className="text-lg font-bold">{t("statistics.season")}</h2>
+            {isAllMosques || !mosque.isActive || mosque.id !== user.mosqueId ? (
+              <p>{t("statistics.close.selectMosque")}</p>
+            ) : (
+              <>
+                <p className="text-sm">{t("statistics.close.description", { mosque: mosque.name })}</p>
+                <CloseSeason key={mosque.id} mosqueId={mosque.id} />
+              </>
+            )}
           </section>
         )}
       </div>
