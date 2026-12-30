@@ -15,11 +15,11 @@ import { LoadingState } from "./QueryState";
  * الخادم، وهذا يجنّب المستخدم صفحةَ 403 بعد أن حمّل الصفحة.
  */
 export default function RequireSuperAdmin({ children }: { children: ReactNode }) {
-  const { isSuperAdmin, canManageUsers, isLoading } = useAuth();
+  const { user, isLoading } = useAuth();
   const { lang = "ar" } = useParams();
 
   if (isLoading) return <LoadingState />;
-  if (!canManageUsers || !isSuperAdmin) return <LoadingRedirect to={`/${lang}`} replace />;
+  if (user?.role !== "SUPER_ADMIN") return <LoadingRedirect to={`/${lang}`} replace />;
 
   return <>{children}</>;
 }

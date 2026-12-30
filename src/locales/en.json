@@ -452,7 +452,7 @@
     "saving": "Saving…",
     "deleting": "Deleting…",
     "forbiddenTitle": "Outside your scope",
-    "forbiddenHint": "This student is not in your halaqat. Pick a student from your own list.",
+    "forbiddenHint": "You do not have permission to access this page or data.",
     "goBack": "Go back"
   },
   "halaqaGroups": {

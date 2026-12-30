@@ -8,11 +8,13 @@ import { LoadingState } from "./QueryState";
  * يحمي مسارات إدارة الحسابات ويعيد من لا يملك صلاحيتها إلى الرئيسية.
  */
 export default function RequireManager({ children }: { children: ReactNode }) {
-  const { canManageUsers, isLoading } = useAuth();
+  const { user, isLoading } = useAuth();
   const { lang = "ar" } = useParams();
 
   if (isLoading) return <LoadingState />;
-  if (!canManageUsers) return <LoadingRedirect to={`/${lang}`} replace />;
+  if (user?.role !== "ADMIN" && user?.role !== "SUPER_ADMIN") {
+    return <LoadingRedirect to={`/${lang}`} replace />;
+  }
 
   return <>{children}</>;
 }
